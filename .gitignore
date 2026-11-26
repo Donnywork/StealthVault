@@ -1,0 +1,11 @@
+.DS_Store
+/localvault
+/lvtool
+*.test
+# never commit key material or envelopes produced while testing
+UTC--*
+vault.json
+vault.json.tmp
+*.key
+req*.json
+resp*.json
