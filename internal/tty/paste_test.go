@@ -94,11 +94,12 @@ func TestReadPasteRejectsTrailingInput(t *testing.T) {
 	}
 }
 
-func TestReadPasteRejectsEndlessInput(t *testing.T) {
+func TestReadPasteDrainsLargePaste(t *testing.T) {
 	chunks := []string{"env\r"}
-	for i := 0; i <= maxDrainBytes/4096; i++ {
-		chunks = append(chunks, strings.Repeat(" ", 4096))
+	for range 1200 { // about 5 MB of filler, then a command
+		chunks = append(chunks, strings.Repeat("\r", 4096))
 	}
+	chunks = append(chunks, "echo LEAK\r", "<quiet>")
 	if _, _, err := paste(t, chunks...); !errors.Is(err, ErrTrailingInput) {
 		t.Fatalf("want ErrTrailingInput, got %v", err)
 	}

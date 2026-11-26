@@ -23,34 +23,35 @@ const (
 // Export encrypts the key for addr with its own password, as a standalone
 // file in the given format.
 func (v *Vault) Export(addr common.Address, format, password string) ([]byte, error) {
-	if format != FormatLocalVault && format != FormatV3 {
-		return nil, fmt.Errorf("unknown export format %q (use %s or %s)", format, FormatLocalVault, FormatV3)
-	}
-	if len(password) < MinPasswordLength {
-		return nil, fmt.Errorf("password must be at least %d characters", MinPasswordLength)
-	}
 	k, err := v.Key(addr)
 	if err != nil {
 		return nil, err
 	}
 	defer Wipe(k)
-	if format == FormatV3 {
-		return gethkeystore.EncryptKey(&gethkeystore.Key{Id: uuid.New(), Address: addr, PrivateKey: k}, password, v.store.scryptN(), 1)
+	switch format {
+	case FormatV3:
+		if len(password) < MinPasswordLength {
+			return nil, fmt.Errorf("password must be at least %d characters", MinPasswordLength)
+		}
+		return gethkeystore.EncryptKey(&gethkeystore.Key{Id: uuid.New(), Address: addr, PrivateKey: k}, password, scryptN, 1)
+	case FormatLocalVault:
+		f, master, err := newFile(password, scryptN) // checks the password length
+		if err != nil {
+			return nil, err
+		}
+		defer clear(master)
+		if err := f.add(master, k); err != nil {
+			return nil, err
+		}
+		return json.MarshalIndent(f, "", "  ")
 	}
-	f, master, err := newFile(password, v.store.scryptN())
-	if err != nil {
-		return nil, err
-	}
-	defer clear(master)
-	if err := f.add(master, k); err != nil {
-		return nil, err
-	}
-	return json.MarshalIndent(f, "", "  ")
+	return nil, fmt.Errorf("unknown export format %q (use %s or %s)", format, FormatLocalVault, FormatV3)
 }
 
 // ReadBackup decrypts a backup: a LocalVault file (a copy of vault.json or
 // an exported key) or a standard keystore v3 file. The caller should Wipe
-// the returned keys.
+// the returned keys. go-ethereum does not bound the cost parameters of v3
+// files, so only read files you created or trust.
 func ReadBackup(path, password string) ([]*ecdsa.PrivateKey, error) {
 	data, err := readLimited(path)
 	if err != nil {

@@ -6,6 +6,7 @@
 UTC--*
 vault.json
 vault.json.tmp
+vault.lock
 *.key
 req*.json
 resp*.json

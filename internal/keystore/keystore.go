@@ -27,6 +27,7 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
 	"golang.org/x/crypto/scrypt"
+	"golang.org/x/sys/unix"
 )
 
 // EnvDir overrides the default vault directory.
@@ -37,14 +38,18 @@ const EnvDir = "LOCALVAULT_KEYSTORE"
 const MinPasswordLength = 8
 
 const (
-	fileFormat      = "localvault-vault"
-	fileVersion     = 1
-	fileName        = "vault.json"
-	maxFileSize     = 1 << 20
-	standardScryptN = 1 << 18 // with r=8: 256 MB and about 1 s per unlock
-	masterKeyAAD    = "localvault/master-key/v1"
-	entryAADPrefix  = "localvault/key/v1/"
+	fileFormat     = "localvault-vault"
+	fileVersion    = 1
+	fileName       = "vault.json"
+	lockName       = "vault.lock"
+	maxFileSize    = 1 << 20
+	masterKeyAAD   = "localvault/master-key/v1"
+	entryAADPrefix = "localvault/key/v1/"
 )
+
+// scryptN is the scrypt cost for new files. With r=8 it needs 256 MB and
+// about 1 s per unlock. Tests lower it.
+var scryptN = 1 << 18
 
 var (
 	ErrNotFound      = errors.New("account not found in vault")
@@ -54,9 +59,6 @@ var (
 // Store is the vault directory.
 type Store struct {
 	Dir string
-	// ScryptN is the scrypt cost for new files; 0 means 2^18. Tests use
-	// small values.
-	ScryptN int
 }
 
 // DefaultDir returns $LOCALVAULT_KEYSTORE, or
@@ -113,41 +115,57 @@ func (s *Store) Accounts() ([]common.Address, error) {
 	return addrs, nil
 }
 
-// Init creates a new, empty vault protected by password.
+// Init starts a new, empty vault protected by password. It is written to
+// disk with the first key added. Call Close when done.
 func (s *Store) Init(password string) (*Vault, error) {
-	if s.Exists() {
-		return nil, fmt.Errorf("a vault already exists at %s", s.Path())
-	}
-	f, master, err := newFile(password, s.scryptN())
+	lock, err := s.lock()
 	if err != nil {
 		return nil, err
 	}
-	v := &Vault{store: s, file: f, master: master}
-	if err := s.save(f); err != nil {
-		v.Close()
+	if s.Exists() {
+		lock.Close()
+		return nil, fmt.Errorf("a vault already exists at %s", s.Path())
+	}
+	f, master, err := newFile(password, scryptN)
+	if err != nil {
+		lock.Close()
 		return nil, err
 	}
-	return v, nil
+	return &Vault{store: s, file: f, master: master, lock: lock}, nil
 }
 
 // Open unlocks the vault with password. Call Close when done.
 func (s *Store) Open(password string) (*Vault, error) {
+	lock, err := s.lock()
+	if err != nil {
+		return nil, err
+	}
 	f, err := s.load()
-	if err != nil {
-		return nil, err
+	if err == nil {
+		var master []byte
+		if master, err = f.unlock(password); err == nil {
+			return &Vault{store: s, file: f, master: master, lock: lock}, nil
+		}
 	}
-	master, err := f.unlock(password)
-	if err != nil {
-		return nil, err
-	}
-	return &Vault{store: s, file: f, master: master}, nil
+	lock.Close()
+	return nil, err
 }
 
-func (s *Store) scryptN() int {
-	if s.ScryptN == 0 {
-		return standardScryptN
+// lock takes the vault's exclusive lock until the returned file is closed,
+// so two LocalVault commands cannot both change the vault and lose a key.
+func (s *Store) lock() (*os.File, error) {
+	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
+		return nil, err
 	}
-	return s.ScryptN
+	f, err := os.OpenFile(filepath.Join(s.Dir, lockName), os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		f.Close()
+		return nil, errors.New("the vault is in use by another localvault command; try again when it finishes")
+	}
+	return f, nil
 }
 
 func (s *Store) load() (*file, error) {
@@ -176,15 +194,20 @@ func (s *Store) save(f *file) error {
 	return os.Rename(tmp, s.Path())
 }
 
-// Vault is an unlocked vault. It holds the master key in memory.
+// Vault is an unlocked vault. It holds the master key in memory and the
+// vault lock.
 type Vault struct {
 	store  *Store
 	file   *file
 	master []byte
+	lock   *os.File
 }
 
-// Close wipes the master key from memory.
-func (v *Vault) Close() { clear(v.master) }
+// Close wipes the master key from memory and releases the lock.
+func (v *Vault) Close() {
+	clear(v.master)
+	v.lock.Close()
+}
 
 // NewKey generates a key from OS randomness and adds it to the vault.
 func (v *Vault) NewKey() (common.Address, error) {
@@ -197,10 +220,12 @@ func (v *Vault) NewKey() (common.Address, error) {
 }
 
 // Import adds keys to the vault and saves it. If any key is already in the
-// vault, nothing is saved.
+// vault, the vault is left unchanged.
 func (v *Vault) Import(keys ...*ecdsa.PrivateKey) error {
+	n := len(v.file.Keys)
 	for _, k := range keys {
 		if err := v.file.add(v.master, k); err != nil {
+			v.file.Keys = v.file.Keys[:n]
 			return err
 		}
 	}

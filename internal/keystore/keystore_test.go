@@ -16,9 +16,11 @@ import (
 
 const pw = "correct horse battery"
 
+func init() { scryptN = 1 << 10 } // fast tests
+
 func testStore(t *testing.T) *Store {
 	t.Helper()
-	return &Store{Dir: filepath.Join(t.TempDir(), "LocalVault", "keystore"), ScryptN: 1 << 10}
+	return &Store{Dir: filepath.Join(t.TempDir(), "LocalVault", "keystore")}
 }
 
 // newVault creates a vault with n keys and returns the store and addresses.
@@ -125,7 +127,7 @@ func TestSwappedEntriesAreDetected(t *testing.T) {
 }
 
 func TestParseFileRejects(t *testing.T) {
-	s, _ := newVault(t, 0)
+	s, _ := newVault(t, 1)
 	good, _ := os.ReadFile(s.Path())
 	for name, change := range map[string][2]string{
 		"format":       {`"localvault-vault"`, `"other"`},
@@ -134,7 +136,7 @@ func TestParseFileRejects(t *testing.T) {
 		"N not pow2":   {`"n": 1024`, `"n": 1000`},
 		"r":            {`"r": 8`, `"r": 1`},
 		"unknown key":  {`"version": 1`, `"version": 1, "extra": 1`},
-		"not an entry": {`"keys": null`, `"keys": [1]`},
+		"not an entry": {`"keys": [`, `"keys": [1,`},
 	} {
 		bad := strings.Replace(string(good), change[0], change[1], 1)
 		if bad == string(good) {
@@ -202,8 +204,8 @@ func TestImport(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	dst, _ := newVault(t, 0)
-	v, err := dst.Open(pw)
+	dst := testStore(t)
+	v, err := dst.Init(pw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,13 +213,46 @@ func TestImport(t *testing.T) {
 	if err := v.Import(keys[0]); err != nil {
 		t.Fatal(err)
 	}
-	// One duplicate refuses the whole import; nothing new is saved.
+	// One duplicate refuses the whole import: nothing new is saved, and the
+	// open vault is unchanged too.
 	if err := v.Import(keys[1], keys[0]); err == nil {
 		t.Fatal("imported a duplicate")
 	}
 	if accts, _ := dst.Accounts(); len(accts) != 1 || accts[0] != addrs[0] {
 		t.Fatalf("after refused import: %v", accts)
 	}
+	if _, err := v.Key(addrs[1]); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("refused key is still in the open vault: %v", err)
+	}
+}
+
+func TestInitWritesNothingUntilFirstKey(t *testing.T) {
+	s := testStore(t)
+	v, err := s.Init(pw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v.Close()
+	if s.Exists() {
+		t.Fatal("an empty vault was written")
+	}
+}
+
+func TestLock(t *testing.T) {
+	s, _ := newVault(t, 1)
+	v, err := s.Open(pw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Open(pw); err == nil || !strings.Contains(err.Error(), "in use") {
+		t.Fatalf("second Open while locked: %v", err)
+	}
+	v.Close()
+	v, err = s.Open(pw) // released by Close
+	if err != nil {
+		t.Fatal(err)
+	}
+	v.Close()
 }
 
 func TestDefaultDirEnv(t *testing.T) {

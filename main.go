@@ -219,6 +219,16 @@ func openVault(t *tty.TTY, st *keystore.Store) (*keystore.Vault, error) {
 	return st.Init(pw)
 }
 
+// checkNew fails early if an output file already exists, so the user is
+// not asked to approve something that cannot be written. An empty path
+// means stdout.
+func checkNew(path string) error {
+	if _, err := os.Lstat(path); path != "" && err == nil {
+		return fmt.Errorf("%s already exists; choose a new file", path)
+	}
+	return nil
+}
+
 // inVault reports whether addr is one of the vault's accounts.
 func inVault(st *keystore.Store, addr common.Address) (bool, error) {
 	accts, err := st.Accounts()
@@ -352,9 +362,12 @@ func cmdInspect(args []string) error {
 func cmdSign(args []string) error {
 	var outPath string
 	st, rest, err := commonFlags("sign", args, func(fs *flag.FlagSet) {
-		fs.StringVar(&outPath, "o", "", "write the response envelope to `FILE` instead of stdout")
+		fs.StringVar(&outPath, "o", "", "write the response envelope to a new `FILE` instead of stdout")
 	})
 	if err != nil {
+		return err
+	}
+	if err := checkNew(outPath); err != nil {
 		return err
 	}
 	lim, err := config.Load(st.Dir)
@@ -416,7 +429,7 @@ func cmdSign(args []string) error {
 
 	t.Printf("Signed. Transaction hash %s\n", resp.Result.Hash)
 	if outPath != "" {
-		if err := os.WriteFile(outPath, out, 0o600); err != nil {
+		if err := keystore.WriteNewFile(outPath, out); err != nil {
 			return err
 		}
 		t.Printf("Response envelope written to %s\n", outPath)
@@ -449,8 +462,8 @@ func cmdExport(args []string) error {
 	} else if !ok {
 		return fmt.Errorf("%w: %s", keystore.ErrNotFound, addr.Hex())
 	}
-	if _, err := os.Lstat(out); err == nil {
-		return fmt.Errorf("%s already exists", out)
+	if err := checkNew(out); err != nil {
+		return err
 	}
 	t, closeTTY, err := openTTY()
 	if err != nil {

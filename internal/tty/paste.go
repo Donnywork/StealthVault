@@ -14,9 +14,6 @@ var ErrRefused = errors.New("paste refused")
 // commands) is treated as hostile and rejected as a whole.
 var ErrTrailingInput = fmt.Errorf("%w: unexpected input after the envelope; paste only the envelope", ErrRefused)
 
-// maxDrainBytes bounds how much trailing input is read and discarded.
-const maxDrainBytes = 4 << 20
-
 // pasteSource is the terminal as seen by readPaste. Read blocks until input
 // arrives; after enterDrain it returns (0, nil) once input has been quiet.
 type pasteSource interface {
@@ -80,21 +77,20 @@ func readLine(src pasteSource, echo io.Writer, max int) (line, rest []byte, err 
 }
 
 // drain reads until the input has been quiet and reports whether anything
-// but whitespace arrived. Endless input counts as trailing input.
+// but whitespace arrived. There is no size cap: stopping early would hand
+// the rest of a large paste to the shell.
 func drain(src pasteSource) (trailing bool, err error) {
 	if err := src.enterDrain(); err != nil {
 		return false, err
 	}
 	buf := make([]byte, 4096)
-	for total := 0; total <= maxDrainBytes; {
+	for {
 		n, err := src.Read(buf)
 		if err != nil || n == 0 {
 			return trailing, err
 		}
 		trailing = trailing || !onlySpace(buf[:n])
-		total += n
 	}
-	return true, nil
 }
 
 func onlySpace(b []byte) bool {

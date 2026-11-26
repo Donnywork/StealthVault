@@ -139,7 +139,8 @@ cat req.json
 ## 4. Inspect without signing
 
 - [ ] **4.1** `nonet ./localvault inspect req.json`
-  **Expect** (the request id and signing hash differ each time):
+  **Expect** (the request id differs each time; the address and signing
+  hash are those of your key):
   ```text
   Request id: 1724a98a6ec9052fabfcfb6503e4f976
   Transaction to sign (decoded by LocalVault from the request bytes)
@@ -282,7 +283,8 @@ Unless a step says otherwise, each command should end with
   `nonet ./localvault inspect other.json` should end with
   `NOTE: 0x2222… is not an account in …; this vault cannot sign it.`
   Then `nonet ./localvault sign other.json; echo "exit=$?"`
-  **Expect:** `account not found in keystore`, `exit=3`, and no review or
+  **Expect:** `rejected: account not found in vault: 0x2222…`, `exit=3`,
+  and no review or
   approval prompt.
 - [ ] **8.10 A tampered response is caught by verification.**
   `sed 's/"id":"[^"]*"/"id":"forged"/' resp.json > bad.json && ./lvtool verify req.json bad.json; echo "exit=$?"`
@@ -358,7 +360,12 @@ This is not required for M0 (broadcasting is WalletChan's job from M1),
 but it proves the signed bytes are valid on chain. Fund `$FROM` with a
 little Sepolia ETH from a faucet. Look up its current nonce in a Sepolia
 explorer (0 for a fresh address). Then build a request with that nonce and
-fees above the current base fee:
+fees above the current base fee.
+
+RPC URLs from Infura, Alchemy and similar services contain an API key, so
+don't type the URL at the shell. Copy it from the provider's page, then run
+`pbpaste > rpc.url && chmod 600 rpc.url`. History records only
+`$(cat rpc.url)`, never the key.
 
 ```sh
 ./lvtool request -from $FROM -to <an address of yours> -value 0.001 -nonce 0 -max-fee 20 -tip 1 > live.json
@@ -367,7 +374,7 @@ nonet ./localvault sign -o live-resp.json live.json   # code + password
 RAW=$(python3 -c "import json;print(json.load(open('live-resp.json'))['result']['signedTx'])")
 curl -s -X POST -H 'content-type: application/json' \
   --data "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"eth_sendRawTransaction\",\"params\":[\"$RAW\"]}" \
-  <your Sepolia RPC URL>
+  "$(cat rpc.url)"
 ```
 
 - [ ] **10.1** **Expect:** the RPC returns the same hash as `live-resp.json`,
