@@ -70,8 +70,9 @@ func (t *TTY) Close() error {
 }
 
 // Printf writes to the terminal.
-func (t *TTY) Printf(format string, args ...any) {
-	fmt.Fprintf(t.f, format, args...)
+func (t *TTY) Printf(format string, args ...any) error {
+	_, err := fmt.Fprintf(t.f, format, args...)
+	return err
 }
 
 // prompt discards pending input, so nothing typed or pasted earlier can
@@ -80,8 +81,7 @@ func (t *TTY) prompt(text string) error {
 	if err := flushInput(t.fd); err != nil {
 		return fmt.Errorf("cannot discard pending terminal input: %w", err)
 	}
-	t.Printf("%s", text)
-	return nil
+	return t.Printf("%s", text)
 }
 
 // codeAlphabet avoids characters that are easy to confuse (0/O, 1/I/L, 2/Z,

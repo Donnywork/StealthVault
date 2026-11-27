@@ -135,11 +135,16 @@ Open **Accounts → Add account**.
   nonet ./localvault sign -o resp.json req.json
   ```
 
-  **Expect:** Check that LocalVault shows Sepolia (11155111), sender **A**,
-  recipient **B**, 0.001 ETH, the nonce (0 for a fresh key), and the gas
-  limit and fees you picked. If they match, type the confirmation code and
-  enter the LocalVault password you set in step 0.1. LocalVault signs with
-  A's key and writes `resp.json`.
+  **Review again in the terminal.** Before asking for approval, `sign`
+  displays “Transaction to sign” with the transfer details it decoded.
+  Compare the full **From** and **To** addresses with **A** and **B**. Check
+  the network (Sepolia, chain ID 11155111), amount (0.001 ETH), nonce,
+  gas limit, and fee caps against your WalletChan review. **Max total cost**
+  is the amount plus the maximum network fee.
+
+  If anything differs, press Enter at the code prompt to reject. If everything
+  matches, type the displayed code, then enter the LocalVault password from
+  step 0.1. **Expect:** LocalVault signs with A's key and writes `resp.json`.
 - [ ] **2.5 Check the response independently (optional).**
   `./lvtool verify req.json resp.json` **Expect:** `OK` and the same fields.
 - [ ] **2.6 Paste and send.** `pbcopy < resp.json`, paste into box 2, click

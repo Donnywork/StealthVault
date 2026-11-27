@@ -394,8 +394,9 @@ func cmdSign(args []string) error {
 		return fmt.Errorf("%w: %w: %s", errRejected, keystore.ErrNotFound, p.From.Hex())
 	}
 
-	t.Printf("\nRequest id: %s\n", p.ID)
-	t.Printf("%s\n", p.Review.Format())
+	if err := t.Printf("\nRequest id: %s\n%s\n", p.ID, p.Review.Format()); err != nil {
+		return fmt.Errorf("cannot display transaction review: %w", err)
+	}
 	ok, err := t.ConfirmCode("sign this transaction")
 	if err != nil {
 		return err
