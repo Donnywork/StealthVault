@@ -7,21 +7,20 @@ account) and the LocalVault vault. The same JSON is moved by copy-paste
 (syntax) and [`internal/signer`](../internal/signer) (transaction semantics
 and response verification).
 
-Status: **v1, implemented in M0**. Only `signTransaction` is implemented;
-`ping` and `getAccounts` are reserved for M3 and currently rejected as
-unknown methods.
+The Go CLI and WalletChan's `add-localvault` branch use v1 for copy-paste
+`signTransaction`. The Go parser rejects `ping` and `getAccounts`, which
+are reserved for M3.
 
 ## Encoding
 
 - UTF-8 JSON object, compact, on a single line, so it copies cleanly.
   Leading/trailing whitespace (such as the newline a paste adds) is ignored.
-- At most **32 768 bytes** (`MaxSize`). Readers cap input *before* parsing.
+- At most **32 768 bytes** (`MaxSize`). See the reader-specific size checks below.
 - Byte strings are `0x`-prefixed hex with an even number of digits.
   Producers emit lowercase; readers accept either case. `0X` is rejected.
 - Integers are JSON numbers without sign, fraction or exponent.
-- Strict decoding. A reader **rejects** an envelope with any of:
-  - a `v` other than the number `1` (checked first, so future versions get a
-    clear error);
+- The Go reference decoder rejects envelopes with any of the following properties.
+  - a `v` other than the number `1`
   - an unknown `method`;
   - an unknown key at any level. Keys are case-sensitive (`"ID"` is unknown,
     not an alias of `"id"`);
@@ -34,7 +33,7 @@ unknown methods.
 | Member | Type | Rule |
 | --- | --- | --- |
 | `v` | number | Must be `1`. |
-| `id` | string | 1–64 characters of `[A-Za-z0-9_-]`. A fresh random value per request (WalletChan: 16 random bytes as hex, or a UUID). The response echoes it. The restricted charset also keeps terminal control characters out of the vault's display. |
+| `id` | string | 1–64 characters of `[A-Za-z0-9_-]`. WalletChan generates 16 random bytes and encodes them as lowercase hex for each request. The response echoes the ID. |
 
 ## `signTransaction` request
 
@@ -44,14 +43,16 @@ unknown methods.
 
 | Member | Type | Rule |
 | --- | --- | --- |
-| `params.chainId` | number | Expected chain. Must equal the chain ID inside `tx` and be in the vault's allowed list (Sepolia `11155111` only in M0). |
-| `params.from` | string | Expected sender: `0x` + 40 hex digits. All-lowercase, all-uppercase or a valid EIP-55 checksum; mixed case with a bad checksum is rejected. Must be an account in the vault's keystore. |
+| `params.chainId` | number | Expected chain. Must equal the chain ID inside `tx`. The only supported chain is Sepolia (`11155111`). |
+| `params.from` | string | Expected sender, `0x` + 40 hex digits. Accepts all-lowercase, all-uppercase or a valid EIP-55 checksum. `inspect` can review an unknown address. `sign` requires a matching account in the vault. |
 | `params.tx` | hex | The **unsigned** EIP-2718 typed transaction, exactly the bytes whose Keccak-256 hash is signed: `0x02 ‖ rlp([chainId, nonce, maxPriorityFeePerGas, maxFeePerGas, gasLimit, to, value, data, accessList])`. At most 8 KiB. |
 
 `chainId` and `from` are expectations to cross-check, never trusted input.
-The vault derives everything it displays from the `tx` bytes.
+The vault decodes the recipient, amount, chain, nonce and fees from `tx`.
+An unsigned transaction carries no sender. The review shows `params.from`,
+and the vault verifies the recovered signer before returning the response.
 
-### Vault acceptance policy (M0)
+### Vault acceptance policy
 
 The vault decodes `tx` strictly (canonical RLP, no trailing bytes, exactly
 nine fields) and checks that the signing hash of the decoded fields equals
@@ -62,22 +63,20 @@ signs only if all of these hold, and otherwise fails closed:
   rejected;
 - chain ID allowed and equal to `params.chainId`;
 - `to` present (no contract creation), `data` empty, `accessList` empty;
-- `21000 ≤ gasLimit ≤ maxGas` and `0 < maxFeePerGas ≤ maxFeePerGasGwei`.
+- `21000 ≤ gasLimit ≤ maxGas`. The fee cap must be positive and at most
+  `maxFeePerGasGwei × 10⁹` wei per gas.
   These are the user's limits from `config.json` in the keystore folder (defaults
   100 000 gas and 1000 gwei; see README "Gas and fee limits"). Nothing in
   the envelope can change them;
 - `maxPriorityFeePerGas ≤ maxFeePerGas`;
 - `nonce < 2^64 − 1` (EIP-2681), all integers ≤ 256 bits.
 
-WalletChan keeps choosing the gas limit and fees as usual: its estimate
-plus 20 % buffer (25 200 gas for a plain transfer) and its Slow / Normal /
-Fast / Custom fee tiers. The vault displays the resulting values and only
-refuses requests above the user's limits. With the defaults, WalletChan's
+WalletChan supplies the reviewed gas limit and fees. For example, a 21 000
+estimate with a 20 % buffer gives 25 200 gas. With the defaults, WalletChan's
 200 000-gas fallback (used when estimation fails) is refused.
 
 A zero value, the zero address or a self-transfer are allowed but shown as
-warnings. ERC-20 transfers will be added once the vault can decode them
-clearly.
+warnings. ERC-20 transfers carry calldata and are refused.
 
 ## Success response
 
@@ -96,17 +95,17 @@ clearly.
 {"v":1,"id":"7f3c9a01","error":{"code":"rejected","message":"User rejected the request"}}
 ```
 
-Exactly one of `result` and `error` is present. Codes: `rejected`,
-`invalidRequest`, `unsupported`, `unknownAccount`, `internal`. In the manual
-copy-paste flow, a rejection simply produces no output; error responses are
-used over Native Messaging (M3).
+Exactly one of `result` and `error` is present. `code` and `message` are
+strings. The CLI emits no response when the user rejects a request.
+WalletChan treats an error response as a failed request. Returning errors
+over Native Messaging is planned for M3.
 
 ## Verifying a response (WalletChan side)
 
 WalletChan must accept a response only if **all** of the following hold
 (reference: `signer.VerifyResponse`, CLI: `lvtool verify`):
 
-1. It parses strictly as above and `id` equals the request's `id`.
+1. The pasted response has the v1 success shape and its `id` equals the stored request's `id`.
 2. `signedTx` decodes as a canonical type-`0x02` transaction (re-encoding
    gives the same bytes).
 3. The unsigned part of `signedTx` is **byte-identical** to the requested
@@ -114,11 +113,12 @@ WalletChan must accept a response only if **all** of the following hold
 4. The sender recovered from the signature (low-S enforced) equals `from`.
 5. `hash` equals `keccak256(signedTx)`.
 
-Then, before broadcasting, WalletChan re-checks the current chain and the
-account's nonce.
+Before broadcasting, WalletChan re-checks the RPC chain ID, the account's
+pending nonce and authorization for the pending request.
 
-Implementation note for M1: viem's `parseTransaction` returns
-`nonce: undefined` for nonce 0, so treat a missing nonce as `0` in the nonce
-check. Comparing `serializeTransaction` of the parsed fields without
-`r`/`s`/`v`/`yParity` against the request `tx` works for check 3 (verified
-with viem 2.21).
+The two JSON readers differ. Go caps raw input and rejects duplicate keys
+and non-integer number spellings. WalletChan receives text from the paste
+field, trims it, caps its UTF-8 size at 32 KiB and uses `JSON.parse`. It
+checks the resulting fields and values. It cannot detect duplicate keys or
+distinguish `1.0` from `1` after parsing. Every successful response still
+has to pass the transaction and signature checks above.

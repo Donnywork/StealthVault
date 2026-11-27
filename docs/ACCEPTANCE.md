@@ -1,7 +1,7 @@
 # M0 acceptance guide
 
-A step-by-step test you run yourself to accept milestone M0. It covers
-the acceptance criterion from the project plan (§5):
+The developer accepted the standalone CLI milestone on 2026-11-26. Use this
+checklist for a fresh M0 regression run. The acceptance criterion is:
 
 > With networking disabled, a fresh testnet key can sign an explicitly
 > approved, supported request envelope through the CLI. The resulting
@@ -124,8 +124,8 @@ a new terminal tab, run the `LV_SRC`, `export` and `nonet` lines again.
 
 ## 3. Build test requests
 
-`lvtool` plays WalletChan's role until M1. It builds the unsigned request
-envelope.
+`lvtool` builds the unsigned request envelope offline for this CLI check.
+For a request from the extension, use the [M1 walkthrough](ACCEPTANCE_M1.md).
 
 ```sh
 TO=0x1111111111111111111111111111111111111111
@@ -139,8 +139,8 @@ cat req.json
 ## 4. Inspect without signing
 
 - [ ] **4.1** `nonet ./localvault inspect req.json`
-  **Expect** (the request id differs each time; the address and signing
-  hash are those of your key):
+  **Expect** the address of your key and a fresh request ID. The signing
+  hash depends on the unsigned transaction fields and is fixed for this example:
   ```text
   Request id: 1724a98a6ec9052fabfcfb6503e4f976
   Transaction to sign (decoded by LocalVault from the request bytes)
@@ -192,7 +192,7 @@ cat req.json
   `{"v":1,"id":"<same id as req.json>","result":{"signedTx":"0x02f875…","hash":"0x…"}}`.
   It contains no private key or password.
 
-- [ ] **6.3 Verify the response the way WalletChan will.**
+- [ ] **6.3 Verify the signed transaction against the request.**
   `./lvtool verify req.json resp.json`
   **Expect:** `OK: response matches request, sender and hash`. The decoded
   `to`, `value 0.01 ETH`, `nonce 0`, `gas 21000`, `maxFee 30 gwei` and
@@ -400,6 +400,8 @@ Only do this after recording results. The throwaway keys are gone once
 `keystore/` and `backup/` are deleted.
 
 ## Results
+
+Use a fresh copy of this table for each run.
 
 | Section | Pass / Fail | Notes |
 | --- | --- | --- |

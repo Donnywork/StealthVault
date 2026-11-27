@@ -6,16 +6,17 @@ transaction, LocalVault decodes it independently, shows the real
 recipient, amount, network and fees, and signs only after you type back a
 one-time code and unlock the key. WalletChan then verifies and broadcasts the result.
 
-> **Status: M0, personal testnet experiment.** Sepolia only, plain
-> EIP-1559 ETH transfers only. Not audited. Use fresh testnet keys only and
-> never import a real seed or production key. See
-> [`../localvault_project_plan.md`](../localvault_project_plan.md).
+> **M0 and M1 are accepted.** The WalletChan `add-localvault` branch uses this
+> CLI for plain EIP-1559 ETH transfers on Sepolia. The CLI still reports
+> `0.0.1-m0`. M2 adds a terminal UI. Use fresh testnet keys only with this
+> unaudited prototype. [WalletChan walkthrough](docs/ACCEPTANCE_M1.md) ·
+> [Workspace roadmap](../localvault_project_plan.md)
 
 *The browser handles the internet. The vault handles the keys.*
 
 ## Build
 
-Requires Go 1.27+ on macOS or Linux (the terminal handling uses their
+Requires Go 1.27.3+ on macOS or Linux (the terminal handling uses their
 ioctls; other platforms do not build).
 
 ```sh
@@ -34,13 +35,15 @@ link HTTP, TLS, RPC, p2p or process-spawning packages.
 | `localvault new` | Generate a key from OS randomness and add it to the vault (creating the vault on first use). Prints the address. |
 | `localvault accounts` | List vault addresses (public only). |
 | `localvault inspect [FILE\|-]` | Decode and review a request without signing. |
-| `localvault sign [-o FILE] [FILE\|-]` | Review, approve and sign. Writes the response envelope to stdout (or `FILE`). |
+| `localvault sign [-o FILE] [FILE\|-]` | Review, approve and sign. Writes the response envelope to stdout or to a new output file. |
 | `localvault export [-format localvault\|v3] ADDRESS FILE` | Export one key with its own password (see "Key storage"). |
 | `localvault verify-backup FILE` | Check that a vault backup or exported key decrypts. |
 | `localvault import FILE` | Add the keys from a vault backup or exported key (LocalVault or keystore v3). |
 
-All commands take `-keystore DIR`. The default is `$LOCALVAULT_KEYSTORE`,
-otherwise `~/Library/Application Support/LocalVault/keystore` on macOS.
+The commands above take `-keystore DIR` before positional arguments. The
+default is `$LOCALVAULT_KEYSTORE` when set. Otherwise the vault uses
+`LocalVault/keystore` under the OS user config directory (`~/Library/Application
+Support` on macOS, `$XDG_CONFIG_HOME` or `~/.config` on Linux).
 
 Requests can come from a file, from piped stdin, or from an interactive
 paste. Approval and passwords are **always** read from the terminal
@@ -67,12 +70,10 @@ envelope is written only when the exit code is `0`.
   refused, not partly used. A paste that stalls for more than half a second
   in the middle (possible over a slow SSH link) could leave its tail for
   the shell, so paste locally.
-- **Nothing reaches the shell.** Pending terminal input is discarded before
-  every prompt, on exit and on Ctrl-C. Text pasted into LocalVault is never
-  left for zsh to run or to record in shell history.
+- **Queued input is discarded** before every prompt, on exit and on Ctrl-C.
 - **Approval needs a fresh code.** To sign, you type back a random
-  four-character code shown with the review. A paste prepared in advance
-  can't contain it.
+  four-character code after reviewing the transaction on `/dev/tty`. If the
+  vault cannot write the review to the terminal, signing stops before approval.
 - **Secrets stay off the command line.** Passwords and approvals are read
   from the terminal with echo off (passwords) and never come from
   arguments, environment or stdin. Nothing sensitive appears in `ps` or in
@@ -93,7 +94,7 @@ any request above your limits. The review prints the limits in effect.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `maxGas` | `100000` | Highest gas limit accepted. A WalletChan transfer uses 25 200 (21 000 plus its 20 % buffer). |
+| `maxGas` | `100000` | Highest gas limit accepted. For example, a 21 000 estimate with a 20 % buffer uses 25 200. |
 | `maxFeePerGasGwei` | `1000` | Highest max fee per gas accepted, in whole gwei. |
 
 To change them, create `config.json` inside the keystore folder, for
@@ -146,9 +147,9 @@ import files you created or trust: go-ethereum does not limit the cost
 settings inside keystore v3 files, so a crafted file could exhaust memory
 or crash the import.
 
-Only one command can change the vault at a time. A second `new`, `import`,
-`sign` or `export` started meanwhile stops with "the vault is in use"
-instead of risking a lost key.
+`new`, `import`, `sign` and `export` acquire an exclusive lock when they
+create or unlock the vault. If another command holds it then, the command
+stops with “the vault is in use”.
 
 ## Backup and recovery
 
@@ -187,8 +188,8 @@ This is the short version. The full checklist, with expected output for
 every step, is in [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md).
 
 `sandbox-exec` (macOS) runs the vault with all network access denied by
-the OS. Until the WalletChan account exists (M1), `lvtool` builds the
-request and checks the response.
+the OS. For this standalone check, `lvtool` builds the request and verifies
+the response. To send through WalletChan, follow the [M1 walkthrough](docs/ACCEPTANCE_M1.md).
 
 ```sh
 nonet() { sandbox-exec -p '(version 1)(allow default)(deny network*)' "$@"; }
@@ -221,6 +222,7 @@ internal/tty/           /dev/tty prompts, raw-mode paste, input flushing
 cmd/lvtool/             dev helper: build requests, verify responses
 docs/ENVELOPE.md        envelope v1 specification
 docs/ACCEPTANCE.md      step-by-step M0 acceptance checklist
+docs/ACCEPTANCE_M1.md   WalletChan setup, copy-paste transfer and storage checks
 ```
 
 ## Security notes
@@ -240,6 +242,6 @@ See §7 of the project plan for the full threat model.
 
 ## License
 
-GPL-3.0-only (provisional; see project plan §8). Linked dependencies are
+LocalVault is licensed under [GPL-3.0-only](LICENSE). Linked dependencies are
 LGPL-3.0 (go-ethereum library packages), BSD-3-Clause, MIT and Apache-2.0,
 all compatible with GPL-3.0.

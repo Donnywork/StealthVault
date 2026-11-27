@@ -1,8 +1,8 @@
 # M1 acceptance guide
 
-A step-by-step test you run yourself to accept milestone M1: the
-WalletChan `localVault` account with copy-paste. It covers the acceptance
-criterion from the project plan (§5):
+The developer confirmed M1 acceptance on 2026-11-27 for the WalletChan
+`localVault` copy-paste account. Use this checklist to repeat the acceptance
+run on the `add-localvault` branch. The acceptance criterion is:
 
 > WalletChan can send a supported Sepolia transfer signed by LocalVault with
 > no private key imported into the browser. The user reviews and approves the
@@ -58,8 +58,8 @@ Get about 0.05 Sepolia ETH for **A** from any Sepolia faucet.
 
 ### 0.3 Build WalletChan
 
-WalletChan's build scripts call `pnpm` directly, so make it available once
-through corepack (it ships with Node):
+Use the Node version selected by the WalletChan checkout and its `packageManager`
+version of pnpm. If using Corepack, enable the pnpm shim before building:
 
 ```sh
 corepack enable pnpm
@@ -145,6 +145,8 @@ Open **Accounts → Add account**.
   If anything differs, press Enter at the code prompt to reject. If everything
   matches, type the displayed code, then enter the LocalVault password from
   step 0.1. **Expect:** LocalVault signs with A's key and writes `resp.json`.
+  For each later signing run, choose a fresh `-o` filename and copy that file.
+  The CLI refuses to overwrite a previous response.
 - [ ] **2.5 Check the response independently (optional).**
   `./lvtool verify req.json resp.json` **Expect:** `OK` and the same fields.
 - [ ] **2.6 Paste and send.** `pbcopy < resp.json`, paste into box 2, click
@@ -173,7 +175,7 @@ shows **no** new transaction.
   (this creates a new request id). Paste `resp-old.json`.
   **Expect:** "This response belongs to a different request".
 - [ ] **3.4 Tampered signature.** Sign the current request into
-  `resp.json`, open it in a text editor, change one hex digit near the end
+  `resp-tamper.json`, open it in a text editor, change one hex digit near the end
   of `signedTx`, save, paste it. **Expect:** an error such as "Signed
   transaction does not match…", "Signature…" or "…signed by a different
   address", and nothing is sent.
@@ -238,9 +240,10 @@ WalletChan as the injected wallet, on Sepolia, connected as `LocalVault A`.
   **Expect:** `false`.
 - [ ] **6.3 Prepared requests are public and short-lived.** Create a
   request (Send → Confirm), then run
-  `chrome.storage.session.get(null).then((s) => console.log(Object.keys(s).filter((k) => k.startsWith("localVaultRequest:"))))`.
-  **Expect:** one `localVaultRequest:<id>` key whose value holds only public
-  fields (`unsignedTx`, `from`, `nonce`, …). Reject the request.
+  `chrome.storage.session.get(null).then((s) => console.log(Object.entries(s).filter(([k]) => k.startsWith("localVaultRequest:"))))`.
+  **Expect:** a `localVaultRequest:<txId>` entry for this pending request with
+  public fields (`unsignedTx`, `from`, `nonce`, …). Earlier rejected reviews
+  can leave public entries for the rest of the browser session. Reject the request.
 - [ ] **6.4 WalletChan never asked for the key.** **Expect:** at no point in
   sections 1–5 did WalletChan ask for a private key or seed phrase for A.
 
@@ -254,6 +257,9 @@ unset LOCALVAULT_KEYSTORE
 Remove the test Chrome profile. Only do this after recording results.
 
 ## Results
+
+The milestone sign-off is recorded above. The table and build fields below
+are for a new run.
 
 | Section | Pass / Fail | Notes |
 | --- | --- | --- |
