@@ -9,7 +9,8 @@ and response verification).
 
 The Go CLI and WalletChan's `add-localvault` branch use v1 for copy-paste
 `signTransaction`. The Go parser rejects `ping` and `getAccounts`, which
-are reserved for M3.
+are reserved for M3. The envelope version is independent of the
+[native vault format](../README.md#key-storage).
 
 ## Encoding
 
@@ -66,7 +67,7 @@ signs only if all of these hold, and otherwise fails closed:
 - `21000 ≤ gasLimit ≤ maxGas`. The fee cap must be positive and at most
   `maxFeePerGasGwei × 10⁹` wei per gas.
   These are the user's limits from `config.json` in the keystore folder (defaults
-  100 000 gas and 1000 gwei; see README "Gas and fee limits"). Nothing in
+  100 000 gas and 50 gwei; see README "Gas and fee limits"). Nothing in
   the envelope can change them;
 - `maxPriorityFeePerGas ≤ maxFeePerGas`;
 - `nonce < 2^64 − 1` (EIP-2681), all integers ≤ 256 bits.
@@ -114,7 +115,9 @@ WalletChan must accept a response only if **all** of the following hold
 5. `hash` equals `keccak256(signedTx)`.
 
 Before broadcasting, WalletChan re-checks the RPC chain ID, the account's
-pending nonce and authorization for the pending request.
+pending nonce, local nonce reservations and authorization for the pending
+request. The response must belong to a request prepared in the same master
+session. See the [M2 history-clearing regression](ACCEPTANCE_M2.md#1-build-the-versions-you-will-test).
 
 The two JSON readers differ. Go caps raw input and rejects duplicate keys
 and non-integer number spellings. WalletChan receives text from the paste

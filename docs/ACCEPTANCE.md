@@ -1,7 +1,9 @@
 # M0 acceptance guide
 
 The developer accepted the standalone CLI milestone on 2026-11-26. Use this
-checklist for a fresh M0 regression run. The acceptance criterion is:
+checklist for a fresh CLI regression run. The
+[M2 guide](ACCEPTANCE_M2.md) covers the current terminal session and WalletChan.
+The M0 acceptance criterion is:
 
 > With networking disabled, a fresh testnet key can sign an explicitly
 > approved, supported request envelope through the CLI. The resulting
@@ -25,8 +27,7 @@ touched.
 ```sh
 cd path/to/localvault        # your checkout of this repository
 LV_SRC=$PWD
-mkdir -p ~/lv-acceptance
-go build -o ~/lv-acceptance/localvault . && go build -o ~/lv-acceptance/lvtool ./cmd/lvtool
+make build OUT_DIR="$HOME/lv-acceptance"
 cd ~/lv-acceptance
 export LOCALVAULT_KEYSTORE=~/lv-acceptance/keystore
 nonet() { sandbox-exec -p '(version 1)(allow default)(deny network*)' "$@"; }
@@ -43,7 +44,7 @@ a new terminal tab, run the `LV_SRC`, `export` and `nonet` lines again.
 
 - [ ] **0.2 Unit tests pass.**
   `(cd "$LV_SRC" && go test -count=1 ./...)`
-  **Expect:** every package `ok`.
+  **Expect:** all packages report `ok` or `[no test files]`.
 
 ## 1. Create a fresh vault and key (offline)
 
@@ -68,20 +69,22 @@ a new terminal tab, run the `LV_SRC`, `export` and `nonet` lines again.
 
 - [ ] **1.4 Address listing.**
   `./localvault accounts`
-  **Expect:** the two addresses from 1.1 and 1.3, without a password
-  prompt. Set the first one for later steps: `FROM=$(./localvault accounts | head -1); echo $FROM`
+  **Expect:** a vault password prompt, then the two addresses from 1.1 and
+  1.3. Set the first one for later steps (this asks for the password again): `FROM=$(./localvault accounts | head -1); echo $FROM`
 
 - [ ] **1.5 Permissions and encryption.**
   `stat -f '%Sp %N' keystore keystore/vault.json`
   **Expect:** `drwx------` on the folder and `-rw-------` on the file.
   Then run `cat keystore/vault.json`.
   **Expect:** `"format": "localvault-vault"`, `"name": "scrypt"`, a
-  `masterKey`, and one entry per address with a `nonce` and `ciphertext`,
-  but no plaintext private key.
+  `masterKey`, and one entry per account with an encrypted `account` and
+  `key`, but no plaintext address or private key.
 
-## 2. Backup, export and recovery (before relying on the key)
+## 2. Vault-copy import and key export compatibility
 
-- [ ] **2.1 Back up the vault.**
+Use the [M2 backup and restore steps](ACCEPTANCE_M2.md#2-create-two-accounts-and-rehearse-recovery-before-funding) for full-vault recovery. This section checks key import and export compatibility.
+
+- [ ] **2.1 Make a vault-copy test fixture.**
   `mkdir -p backup && cp keystore/vault.json backup/`
 
 - [ ] **2.2 The backup decrypts.**
@@ -93,7 +96,7 @@ a new terminal tab, run the `LV_SRC`, `export` and `nonet` lines again.
 - [ ] **2.3 Wrong password is refused.** Repeat 2.2 with a wrong password.
   **Expect:** `wrong password`, exit code 1 (check with `echo $?`).
 
-- [ ] **2.4 Restore into an empty vault.**
+- [ ] **2.4 Import keys into an empty vault.**
   `nonet ./localvault import -keystore ./restore-test backup/vault.json`.
   Enter the backup's (vault) password, then choose a password for the new
   vault, twice. Then run `./localvault accounts -keystore ./restore-test`.
@@ -119,7 +122,7 @@ a new terminal tab, run the `LV_SRC`, `export` and `nonet` lines again.
   prints `$FROM`.
 
 - [ ] **2.8 Export never overwrites.** Repeat 2.7.
-  **Expect:** `backup/one-v3.json already exists`, before any password
+  **Expect:** an error that `backup/one-v3.json` already exists, before any password
   prompt. Clean up with `rm -rf restore-test`.
 
 ## 3. Build test requests
@@ -143,7 +146,7 @@ cat req.json
   hash depends on the unsigned transaction fields and is fixed for this example:
   ```text
   Request id: 1724a98a6ec9052fabfcfb6503e4f976
-  Transaction to sign (decoded by LocalVault from the request bytes)
+  Transaction request (decoded by LocalVault from the request bytes)
     Network:                 Ethereum Sepolia (testnet), chain ID 11155111
     Type:                    EIP-1559 ETH transfer
     From:                    <your address>
@@ -151,12 +154,13 @@ cat req.json
     Amount:                  0.01 ETH  (10000000000000000 wei)
     Nonce:                   0
     Gas limit:               21000
-    Max fee per gas:         30 gwei
-    Max priority fee:        1.5 gwei
-    Max network fee:         0.00063 ETH
-    Max total cost:          0.01063 ETH
+    Max fee per gas:         30 gwei  (base fee + tip, at most)
+    Max priority fee:        1.5 gwei  (tip, part of the max fee)
+    Max network fee:         0.00063 ETH  (gas limit × max fee per gas)
+    Max total cost:          0.01063 ETH  (amount + max network fee)
+    The network fee charged is gas used × (base fee + tip), usually less than the maximum.
     Signing hash:            0x7516e2013f7b0b8f008094326f9a2af88390d3ae0ae56d1366dd9ac793b2f72b
-    Your limits:             gas ≤ 100000, max fee per gas ≤ 1000 gwei
+    Your limits:             gas ≤ 100000, max fee per gas ≤ 50 gwei
   Inspection only. Nothing was signed.
   ```
 - [ ] **4.2 Piped input works.** `cat req.json | nonet ./localvault inspect`
@@ -241,8 +245,8 @@ Unless a step says otherwise, each command should end with
 - [ ] **8.2 Gas limits.** WalletChan's normal gas (25 200) is accepted:
   `./lvtool request -from $FROM -to $TO -value 1 -gas 25200 | nonet ./localvault inspect`
   **Expect:** the review, with `Gas limit: 25200` and
-  `Your limits: gas ≤ 100000, max fee per gas ≤ 1000 gwei`. Below 21000 and
-  above your limit are refused:
+  `Your limits: gas ≤ 100000, max fee per gas ≤ 50 gwei`. Below 21000 and
+  above your limit are refused. The review is still shown, with a `REFUSED:` line:
   `./lvtool request -from $FROM -to $TO -value 1 -gas 20000 | nonet ./localvault inspect; echo "exit=$?"`
   **Expect:** `gas limit 20000 is below the 21000`.
   `./lvtool request -from $FROM -to $TO -value 1 -gas 200000 | nonet ./localvault inspect; echo "exit=$?"`
@@ -251,15 +255,15 @@ Unless a step says otherwise, each command should end with
   `./lvtool request -from $FROM -to $TO -value 1 -max-fee 1 -tip 2 | nonet ./localvault inspect; echo "exit=$?"`
   **Expect:** `maxPriorityFeePerGas exceeds maxFeePerGas`. Then:
   `./lvtool request -from $FROM -to $TO -value 1 -max-fee 2000 | nonet ./localvault inspect; echo "exit=$?"`
-  **Expect:** `maxFeePerGas 2000 gwei is above your maxFeePerGasGwei limit of 1000`.
+  **Expect:** `maxFeePerGas 2000 gwei is above your maxFeePerGasGwei limit of 50`.
 - [ ] **8.3a Your own limits.** The config file lives inside the keystore
   folder, here `~/lv-acceptance/keystore/config.json`:
-  `echo '{"maxGas": 200000, "maxFeePerGasGwei": 50}' > keystore/config.json && chmod 600 keystore/config.json`
+  `echo '{"maxGas": 200000, "maxFeePerGasGwei": 40}' > keystore/config.json && chmod 600 keystore/config.json`
   Repeat the 200000-gas command from 8.2.
-  **Expect:** the review now appears, with
-  `Your limits: gas ≤ 200000, max fee per gas ≤ 50 gwei`. Repeat the
-  default request with `-max-fee 60`.
-  **Expect:** `maxFeePerGas 60 gwei is above your maxFeePerGasGwei limit of 50`.
+  **Expect:** the review, with
+  `Your limits: gas ≤ 200000, max fee per gas ≤ 40 gwei` and no `REFUSED:` line.
+  Repeat the default request with `-max-fee 45`.
+  **Expect:** `maxFeePerGas 45 gwei is above your maxFeePerGasGwei limit of 40`.
   Then `chmod 664 keystore/config.json` and run any `inspect`.
   **Expect:** `config.json is writable by other users` and `exit=1`. Finish
   with `rm keystore/config.json` to return to the defaults.
@@ -280,22 +284,21 @@ Unless a step says otherwise, each command should end with
   **Expect:** `invalid request: cannot decode …` (or `not canonical`).
 - [ ] **8.9 Account not in this vault.**
   `./lvtool request -from 0x2222222222222222222222222222222222222222 -to $TO -value 1 > other.json`
-  `nonet ./localvault inspect other.json` should end with
-  `NOTE: 0x2222… is not an account in …; this vault cannot sign it.`
-  Then `nonet ./localvault sign other.json; echo "exit=$?"`
-  **Expect:** `rejected: account not found in vault: 0x2222…`, `exit=3`,
-  and no review or
-  approval prompt.
+  Run `nonet ./localvault inspect other.json; echo "exit=$?"`. Expect the
+  transfer review, `Inspection only. Nothing was signed.` and `exit=0`.
+  Inspection reads the request without unlocking the encrypted account list.
+  Run `nonet ./localvault sign other.json; echo "exit=$?"`. Review the request,
+  enter its approval code and unlock the vault. Expect `account not found in
+  vault`, `exit=3` and no signed response.
+  In an unlocked `tui` session, choose `sign` and paste the same request.
+  Expect `account not found in vault` before approval and a return to the menu.
 - [ ] **8.10 A tampered response is caught by verification.**
   `sed 's/"id":"[^"]*"/"id":"forged"/' resp.json > bad.json && ./lvtool verify req.json bad.json; echo "exit=$?"`
   **Expect:** `REJECT: response id "forged" does not match …`, `exit=1`.
 
 ## 9. Terminal safeguards
 
-- [ ] **9.1 Clipboard round trip.** `pbcopy < req.json`, then
-  `pbpaste | nonet ./localvault sign | pbcopy`. Type the code and your
-  password when prompted. The prompts appear even though stdin and stdout are piped.
-  Then run `pbpaste > clip.json && ./lvtool verify req.json clip.json`.
+- [ ] **9.1 Clipboard round trip.** Type or paste this whole command before pressing Enter: `pbcopy < req.json && pbpaste | nonet ./localvault sign -o clip-signed.json && pbcopy < clip-signed.json && pbpaste > clip.json && ./lvtool verify req.json clip.json`. Type the code and your password at the terminal prompts.
   **Expect:** `OK: …`.
 
 - [ ] **9.2 Interactive paste longer than 1024 bytes.** Build a valid
@@ -344,13 +347,13 @@ sensitive is ever typed at the shell.
 - [ ] **9.6 Ctrl-C at the password prompt restores the terminal.** Run
   `nonet ./localvault sign req.json`, type the code, then press Ctrl-C at
   the password prompt.
-  **Expect:** `Interrupted. No signature was produced.` and the shell prompt
+  **Expect:** `Interrupted. No signed response was written to the output.` and the shell prompt
   returns. Type a few characters: they **must be visible** (echo restored).
   If they aren't, run `stty sane` and record a failure.
 
 - [ ] **9.7 Ctrl-C during paste.** Run `nonet ./localvault sign; echo "exit=$?"`
   and press Ctrl-C at the paste prompt.
-  **Expect:** `Interrupted. No signature was produced.`, `exit=130`, and
+  **Expect:** `Interrupted. No signed response was written to the output.`, `exit=130`, and
   your typing is visible afterwards. Ctrl-D at the code or password prompt
   behaves the same way.
 
@@ -407,7 +410,7 @@ Use a fresh copy of this table for each run.
 | --- | --- | --- |
 | 0 Setup and tests | | |
 | 1 Create vault and key | | |
-| 2 Backup, export and recovery | | |
+| 2 Vault-copy import and key export | | |
 | 3–4 Request and inspect | | |
 | 5 Reject | | |
 | 6 Approve and verify | | |

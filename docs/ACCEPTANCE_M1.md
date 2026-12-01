@@ -1,8 +1,9 @@
 # M1 acceptance guide
 
 The developer confirmed M1 acceptance on 2026-11-27 for the WalletChan
-`localVault` copy-paste account. Use this checklist to repeat the acceptance
-run on the `add-localvault` branch. The acceptance criterion is:
+`localVault` copy-paste account. Use this checklist to repeat the single-command
+CLI flow on the `add-localvault` branch. Use the [M2 guide](ACCEPTANCE_M2.md)
+for the current terminal session. The M1 acceptance criterion is:
 
 > WalletChan can send a supported Sepolia transfer signed by LocalVault with
 > no private key imported into the browser. The user reviews and approves the
@@ -33,8 +34,7 @@ stop and record it in [Results](#results).
 
 ```sh
 cd path/to/localvault                    # your checkout of this repository
-mkdir -p ~/lv-m1
-go build -o ~/lv-m1/localvault . && go build -o ~/lv-m1/lvtool ./cmd/lvtool
+make build OUT_DIR="$HOME/lv-m1"
 cd ~/lv-m1
 export LOCALVAULT_KEYSTORE=~/lv-m1/keystore
 nonet() { sandbox-exec -p '(version 1)(allow default)(deny network*)' "$@"; }
@@ -49,12 +49,12 @@ again.
 - [ ] **0.1** **Expect:** two addresses. Call the first one **A** and the
   second **B**.
 
-### 0.2 Fund A with Sepolia ETH
+### 0.2 Fund A and B with Sepolia ETH
 
-Get about 0.05 Sepolia ETH for **A** from any Sepolia faucet.
+Get about 0.05 Sepolia ETH for **A** from a Sepolia faucet. Fund **B** with a
+small positive amount so WalletChan's gas estimate fits the default vault limit.
 
-- [ ] **0.2** **Expect:** A's balance shows on
-  `https://sepolia.etherscan.io/address/<A>`.
+- [ ] **0.2** **Expect:** both balances show on Sepolia Etherscan.
 
 ### 0.3 Build WalletChan
 
@@ -124,8 +124,7 @@ Open **Accounts → Add account**.
   containing one line starting with `{"v":1,"id":"…","method":"signTransaction"`,
   an empty "2. Paste the signed response" box, and a disabled **Send signed
   transaction** button. The fee picker can no longer be changed.
-- [ ] **2.4 Sign in LocalVault.** Click the copy icon next to the request and
-  run the commands below. You don't need to specify an account on the command
+- [ ] **2.4 Sign in LocalVault.** Prepare the first command below in the shell and leave it waiting for Enter. Click the copy icon next to the request, return to the shell and press Enter. Then run the second command. You don't need to specify an account on the command
   line. WalletChan puts the sender address (**A**) in `params.from`, and
   LocalVault looks up that address in the keystore from step 0.1. If the
   address is missing, signing stops with `account not found in vault`.
@@ -163,8 +162,7 @@ Each step starts a new Send of 0.001 ETH from A to B and clicks
 **Confirm** to create a fresh request. After each step, check that Activity
 shows **no** new transaction.
 
-- [ ] **3.1 Rejected in the vault.** Copy the request,
-  `pbpaste > req.json && nonet ./localvault sign req.json`, and press Enter
+- [ ] **3.1 Rejected in the vault.** Prepare `pbpaste > req.json && nonet ./localvault sign req.json` in the shell. Copy the request and press Enter to run the command. Press Enter again
   at the confirmation prompt. **Expect:** LocalVault prints nothing to paste.
   In WalletChan, **Send signed transaction** stays disabled; click
   **Reject**. **Expect:** the request disappears.
@@ -206,10 +204,11 @@ WalletChan as the injected wallet, on Sepolia, connected as `LocalVault A`.
   button. Reject; the dapp shows a user-rejected error.
 - [ ] **5.2 Typed data is reject-only.** Click **Sign Typed Data V4**.
   **Expect:** the same reject-only prompt.
-- [ ] **5.3 Dapp ETH transfer works.** Click **Send EIP 1559 Transaction**
-  (a plain ETH transfer). **Expect:** the same copy-paste review as in
-  section 2. Complete it with LocalVault. **Expect:** the dapp receives the
-  transaction hash and it confirms on Sepolia.
+- [ ] **5.3 Dapp ETH transfer works.** Create a plain ETH transfer using the
+  test dapp's **Send form** and the fields in [M2 step 6.2](ACCEPTANCE_M2.md#6-submit-a-dapp-transfer-and-refuse-the-old-response).
+  Use **LocalVault A** as the connected account. Complete the copy-paste review
+  using the CLI from section 2. **Expect:** the dapp receives the transaction
+  hash and it confirms on Sepolia.
 - [ ] **5.4 Batches are refused.** If the dapp offers `wallet_sendCalls`
   (EIP-5792), try it. **Expect:** "Active account does not support batch
   transactions". (Skip if the dapp has no such button.)
@@ -242,7 +241,8 @@ WalletChan as the injected wallet, on Sepolia, connected as `LocalVault A`.
   request (Send → Confirm), then run
   `chrome.storage.session.get(null).then((s) => console.log(Object.entries(s).filter(([k]) => k.startsWith("localVaultRequest:"))))`.
   **Expect:** a `localVaultRequest:<txId>` entry for this pending request with
-  public fields (`unsignedTx`, `from`, `nonce`, …). Earlier rejected reviews
+  public transaction fields (`unsignedTx`, `from`, `nonce`, …) and a master
+  session binding in the current build. Earlier rejected reviews
   can leave public entries for the rest of the browser session. Reject the request.
 - [ ] **6.4 WalletChan never asked for the key.** **Expect:** at no point in
   sections 1–5 did WalletChan ask for a private key or seed phrase for A.
