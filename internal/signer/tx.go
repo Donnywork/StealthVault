@@ -30,8 +30,13 @@ var allowedChains = map[uint64]string{
 	SepoliaChainID: "Ethereum Sepolia (testnet)",
 }
 
-// TransferGas is the minimum gas of a plain ETH transfer.
+// TransferGas is the reference cost of an ETH transfer to a distinct,
+// existing address without code, and LocalVault's gas-limit floor.
 const TransferGas = 21000
+
+// BufferedTransferGas is WalletChan's request for such a transfer: its
+// 21000 estimate plus a 20% buffer.
+const BufferedTransferGas = TransferGas * 12 / 10
 
 // Limits are the user's ceilings on gas and fees (see package config).
 // WalletChan picks the actual values (its Slow/Normal/Fast tiers); the vault
@@ -41,10 +46,11 @@ type Limits struct {
 	MaxFeePerGas *big.Int // highest accepted maxFeePerGas, in wei
 }
 
-// DefaultLimits allow WalletChan's normal transfers (21000 gas plus its 20%
-// estimation buffer) with plenty of room, and refuse absurd values.
+// DefaultLimits are also the recommended limits. They allow WalletChan's
+// normal transfers with room for fee spikes and simple smart-account
+// recipients, and cap the worst-case network fee at 0.005 ETH.
 func DefaultLimits() Limits {
-	return Limits{MaxGas: 100_000, MaxFeePerGas: big.NewInt(1000_000_000_000)} // 1000 gwei
+	return Limits{MaxGas: 100_000, MaxFeePerGas: big.NewInt(50_000_000_000)} // 50 gwei
 }
 
 // Errors returned by Prepare. They are wrapped with details.
@@ -69,8 +75,8 @@ type unsignedDynamicFeeTx struct {
 	AccessList types.AccessList
 }
 
-// Prepared is a request that passed decoding and policy checks and is ready
-// to be shown to the user.
+// Prepared is a decoded request and its review. Check Refused before asking
+// for approval; Sign refuses it as well.
 type Prepared struct {
 	ID       string
 	From     common.Address
@@ -79,9 +85,11 @@ type Prepared struct {
 	Review   Review
 }
 
-// Prepare decodes and validates a signTransaction request. It does not
-// touch the keystore; the caller must still check that From is a vault
-// account.
+// Prepare decodes a signTransaction request and builds its review. It fails
+// only when the request cannot be decoded. A request that breaks the policy
+// or the user's limits is still returned, so the user can inspect it, with
+// the reasons in Review.Refusals. It does not touch the keystore; the
+// caller must still check that From is a vault account.
 func Prepare(req *envelope.Request, lim Limits) (*Prepared, error) {
 	if req == nil || req.Method != envelope.MethodSignTransaction || req.Params == nil {
 		return nil, fmt.Errorf("%w: not a signTransaction request", ErrInvalid)
@@ -92,19 +100,12 @@ func Prepare(req *envelope.Request, lim Limits) (*Prepared, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, ok := allowedChains[p.ChainID]; !ok {
-		return nil, fmt.Errorf("%w: chain ID %d is not allowed (allowed: Sepolia %d)", ErrUnsupported, p.ChainID, SepoliaChainID)
-	}
-
 	tx, err := decodeUnsigned(p.Tx)
 	if err != nil {
 		return nil, err
 	}
 	if !tx.ChainId().IsUint64() || tx.ChainId().Uint64() != p.ChainID {
 		return nil, fmt.Errorf("%w: transaction chain ID %s does not match params.chainId %d", ErrInvalid, tx.ChainId(), p.ChainID)
-	}
-	if err := checkPolicy(tx, lim); err != nil {
-		return nil, err
 	}
 
 	return &Prepared{
@@ -135,7 +136,10 @@ func decodeUnsigned(raw []byte) (*types.Transaction, error) {
 	if err := rlp.DecodeBytes(raw[1:], &u); err != nil {
 		return nil, fmt.Errorf("%w: cannot decode unsigned EIP-1559 transaction: %v", ErrInvalid, err)
 	}
-	for name, v := range map[string]*big.Int{"chainId": u.ChainID, "maxPriorityFeePerGas": u.GasTipCap, "maxFeePerGas": u.GasFeeCap, "value": u.Value} {
+	if err := checkChainID(u.ChainID); err != nil {
+		return nil, err
+	}
+	for name, v := range map[string]*big.Int{"maxPriorityFeePerGas": u.GasTipCap, "maxFeePerGas": u.GasFeeCap, "value": u.Value} {
 		if v == nil || v.Sign() < 0 || v.BitLen() > 256 {
 			return nil, fmt.Errorf("%w: %s out of range", ErrInvalid, name)
 		}
@@ -155,6 +159,15 @@ func decodeUnsigned(raw []byte) (*types.Transaction, error) {
 		return nil, fmt.Errorf("%w: signing hash mismatch", ErrInvalid)
 	}
 	return tx, nil
+}
+
+// The envelope represents chain IDs as uint64 and the London signer requires
+// a positive ID. Check both before passing an untrusted ID to the signer.
+func checkChainID(id *big.Int) error {
+	if id == nil || id.Sign() <= 0 || !id.IsUint64() {
+		return fmt.Errorf("%w: transaction chain ID must be a positive uint64", ErrInvalid)
+	}
+	return nil
 }
 
 // EncodeUnsigned returns the unsigned EIP-2718 encoding of an EIP-1559
@@ -180,39 +193,54 @@ func EncodeUnsigned(tx *types.Transaction) ([]byte, error) {
 	return append([]byte{types.DynamicFeeTxType}, payload...), nil
 }
 
-// checkPolicy enforces the M0 supported-transaction policy: ordinary
-// EIP-1559 ETH transfers within the user's limits. It fails closed on
-// anything else.
-func checkPolicy(tx *types.Transaction, lim Limits) error {
+// Refused returns the first reason the vault will not sign p, or nil.
+func (p *Prepared) Refused() error {
+	if len(p.Review.Refusals) == 0 {
+		return nil
+	}
+	return p.Review.Refusals[0]
+}
+
+// checkPolicy enforces the supported-transaction policy: ordinary EIP-1559
+// ETH transfers on an allowed network within the user's limits. It returns
+// every violation, and the vault signs only when there is none.
+func checkPolicy(tx *types.Transaction, lim Limits) []error {
+	var errs []error
+	refuse := func(kind error, format string, args ...any) {
+		errs = append(errs, fmt.Errorf("%w: "+format, append([]any{kind}, args...)...))
+	}
+	if _, ok := allowedChains[tx.ChainId().Uint64()]; !ok {
+		refuse(ErrUnsupported, "chain ID %d is not allowed (allowed: Sepolia %d)", tx.ChainId().Uint64(), SepoliaChainID)
+	}
 	if tx.To() == nil {
-		return fmt.Errorf("%w: contract creation is not supported", ErrUnsupported)
+		refuse(ErrUnsupported, "contract creation is not supported")
 	}
 	if len(tx.Data()) != 0 {
-		return fmt.Errorf("%w: transaction carries %d bytes of calldata; contract calls (including token transfers) are not supported yet", ErrUnsupported, len(tx.Data()))
+		refuse(ErrUnsupported, "transaction carries %d bytes of calldata; contract calls (including token transfers) are not supported yet", len(tx.Data()))
 	}
 	if len(tx.AccessList()) != 0 {
-		return fmt.Errorf("%w: access lists are not supported", ErrUnsupported)
+		refuse(ErrUnsupported, "access lists are not supported")
 	}
 	if tx.Gas() < TransferGas {
-		return fmt.Errorf("%w: gas limit %d is below the %d required for a transfer", ErrInvalid, tx.Gas(), TransferGas)
+		refuse(ErrInvalid, "gas limit %d is below the %d required for a transfer", tx.Gas(), TransferGas)
 	}
 	if tx.Gas() > lim.MaxGas {
-		return fmt.Errorf("%w: gas limit %d is above your maxGas limit of %d", ErrUnsupported, tx.Gas(), lim.MaxGas)
+		refuse(ErrUnsupported, "gas limit %d is above your maxGas limit of %d (see localvault config)", tx.Gas(), lim.MaxGas)
 	}
 	if tx.Nonce() == math.MaxUint64 {
-		return fmt.Errorf("%w: nonce 2^64-1 is invalid (EIP-2681)", ErrInvalid)
+		refuse(ErrInvalid, "nonce 2^64-1 is invalid (EIP-2681)")
 	}
 	if tx.GasFeeCap().Sign() == 0 {
-		return fmt.Errorf("%w: maxFeePerGas is zero", ErrInvalid)
+		refuse(ErrInvalid, "maxFeePerGas is zero")
 	}
 	if tx.GasFeeCap().Cmp(lim.MaxFeePerGas) > 0 {
-		return fmt.Errorf("%w: maxFeePerGas %s gwei is above your maxFeePerGasGwei limit of %s", ErrUnsupported,
+		refuse(ErrUnsupported, "maxFeePerGas %s gwei is above your maxFeePerGasGwei limit of %s (see localvault config)",
 			FormatUnits(tx.GasFeeCap(), 9), FormatUnits(lim.MaxFeePerGas, 9))
 	}
 	if tx.GasTipCap().Cmp(tx.GasFeeCap()) > 0 {
-		return fmt.Errorf("%w: maxPriorityFeePerGas exceeds maxFeePerGas", ErrInvalid)
+		refuse(ErrInvalid, "maxPriorityFeePerGas exceeds maxFeePerGas")
 	}
-	return nil
+	return errs
 }
 
 // parseAddress accepts all-lowercase, all-uppercase or valid EIP-55

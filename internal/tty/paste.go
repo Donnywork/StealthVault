@@ -1,9 +1,14 @@
 package tty
 
 import (
+	"bufio"
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // ErrRefused marks a paste that was rejected because of its content.
@@ -21,83 +26,109 @@ type pasteSource interface {
 	enterDrain() error
 }
 
-// readPaste reads one line of printable ASCII (echoing it), then reads
-// until the input is quiet. It fails if the line was refused or anything
-// but whitespace followed it. Either way, nothing from the paste is left to
-// answer a later prompt or reach the shell.
-func readPaste(src pasteSource, echo io.Writer, max int) ([]byte, error) {
-	line, rest, lineErr := readLine(src, echo, max)
-	trailing, err := drain(src)
+type lineMode uint8
+
+const (
+	cliRequest lineMode = iota // allow leading empty lines in a CLI paste
+	sessionRequest
+	pathInput
+)
+
+// All raw prompts consume the tail before a later prompt can receive it.
+func readInput(src pasteSource, echo io.Writer, max int, mode lineMode) ([]byte, error) {
+	reader := bufio.NewReader(src)
+	line, lineErr := readInputLine(reader, echo, max, mode)
+	rest, _ := reader.Peek(reader.Buffered())
+	tailErr, err := drain(src, rest)
 	switch {
+	case errors.Is(err, ErrInterrupted) || tailErr == ErrInterrupted:
+		return nil, ErrInterrupted
 	case lineErr != nil:
 		return nil, lineErr
 	case err != nil:
 		return nil, err
-	case trailing || !onlySpace(rest):
-		return nil, ErrTrailingInput
+	case tailErr != nil:
+		return nil, tailErr
 	}
 	return line, nil
 }
 
-// readLine reads up to the first non-empty line. It returns the line and
-// any bytes that arrived after it in the same read.
-func readLine(src pasteSource, echo io.Writer, max int) (line, rest []byte, err error) {
-	buf := make([]byte, 4096)
+// Raw input avoids the kernel's canonical line limit. Requests use printable
+// ASCII. File prompts also accept printable Unicode and line-editing keys.
+func readInputLine(reader *bufio.Reader, echo io.Writer, max int, mode lineMode) ([]byte, error) {
+	var line []byte
 	for {
-		n, err := src.Read(buf)
+		r, size, err := reader.ReadRune()
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
-		if n == 0 {
-			return nil, nil, io.ErrUnexpectedEOF
-		}
-		for i, c := range buf[:n] {
-			switch {
-			case c == '\r' || c == '\n':
-				if len(line) > 0 {
-					return line, buf[i+1 : n], nil
-				}
-			case c == 0x03 || c == 0x04: // Ctrl-C, Ctrl-D
-				return nil, nil, ErrInterrupted
-			case c == 0x7f || c == 0x08: // Backspace
-				if len(line) > 0 {
-					line = line[:len(line)-1]
-					echo.Write([]byte("\b \b"))
-				}
-			case c < 0x20 || c > 0x7e:
-				return nil, nil, fmt.Errorf("%w: input contains control or non-ASCII characters", ErrRefused)
-			case len(line) >= max:
-				return nil, nil, fmt.Errorf("%w: input exceeds %d bytes", ErrRefused, max)
-			default:
-				line = append(line, c)
-				echo.Write([]byte{c})
+		switch {
+		case r == '\r' || r == '\n':
+			if mode != cliRequest || len(line) > 0 {
+				return line, nil
+			}
+		case r == 3 || r == 4: // Ctrl-C, Ctrl-D
+			return nil, ErrInterrupted
+		case mode == pathInput && (r == 0x1a || r == 0x1c): // Ctrl-Z, Ctrl-backslash
+			return nil, ErrInterrupted
+		case r == 0x7f || r == '\b' || (mode == pathInput && (r == 0x15 || r == 0x17)):
+			cut := eraseStart(line, r)
+			if _, err := io.WriteString(echo, strings.Repeat("\b \b", utf8.RuneCount(line[cut:]))); err != nil {
+				return nil, err
+			}
+			line = line[:cut]
+		case mode != pathInput && (r < 0x20 || r > 0x7e):
+			return nil, fmt.Errorf("%w: input contains control or non-ASCII characters", ErrRefused)
+		case (r == utf8.RuneError && size == 1) || !unicode.IsPrint(r):
+			return nil, fmt.Errorf("%w: enter a printable path or paste its quoted spelling", ErrRefused)
+		case len(line)+size > max:
+			return nil, fmt.Errorf("%w: input exceeds %d bytes", ErrRefused, max)
+		default:
+			start := len(line)
+			line = utf8.AppendRune(line, r)
+			if _, err := echo.Write(line[start:]); err != nil {
+				return nil, err
 			}
 		}
 	}
 }
 
-// drain reads until the input has been quiet and reports whether anything
-// but whitespace arrived. There is no size cap: stopping early would hand
-// the rest of a large paste to the shell.
-func drain(src pasteSource) (trailing bool, err error) {
-	if err := src.enterDrain(); err != nil {
-		return false, err
-	}
-	buf := make([]byte, 4096)
-	for {
-		n, err := src.Read(buf)
-		if err != nil || n == 0 {
-			return trailing, err
-		}
-		trailing = trailing || !onlySpace(buf[:n])
+func eraseStart(line []byte, key rune) int {
+	switch key {
+	case 0x15: // Ctrl-U clears the line.
+		return 0
+	case 0x17: // Ctrl-W erases trailing space and the preceding word.
+		word := bytes.TrimRightFunc(line, unicode.IsSpace)
+		return len(bytes.TrimRightFunc(word, func(r rune) bool { return !unicode.IsSpace(r) }))
+	default:
+		_, size := utf8.DecodeLastRune(line)
+		return len(line) - size
 	}
 }
 
-func onlySpace(b []byte) bool {
-	for _, c := range b {
-		if c != ' ' && c != '\t' && c != '\r' && c != '\n' {
-			return false
-		}
+// drain reports the strongest input outcome separately from I/O errors so
+// Close can discard the tail and readInput can honor a late Ctrl-C or Ctrl-D.
+func drain(src pasteSource, rest []byte) (tailErr, readErr error) {
+	if err := src.enterDrain(); err != nil {
+		return nil, err
 	}
-	return true
+	buf := make([]byte, 4096)
+	for {
+		for _, c := range rest {
+			switch c {
+			case 0x03, 0x04:
+				tailErr = ErrInterrupted
+			case ' ', '\t', '\r', '\n':
+			default:
+				if tailErr == nil {
+					tailErr = ErrTrailingInput
+				}
+			}
+		}
+		n, err := src.Read(buf)
+		if err != nil || n == 0 {
+			return tailErr, err
+		}
+		rest = buf[:n]
+	}
 }

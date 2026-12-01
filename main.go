@@ -12,7 +12,8 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
-	"slices"
+	"path/filepath"
+	"sync/atomic"
 	"syscall"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -21,12 +22,13 @@ import (
 
 	"github.com/Donnywork/localvault/internal/config"
 	"github.com/Donnywork/localvault/internal/envelope"
+	"github.com/Donnywork/localvault/internal/filecheck"
 	"github.com/Donnywork/localvault/internal/keystore"
 	"github.com/Donnywork/localvault/internal/signer"
 	"github.com/Donnywork/localvault/internal/tty"
 )
 
-const version = "0.0.1-m0"
+const version = "0.0.2-m2"
 
 // Exit codes.
 const (
@@ -37,34 +39,9 @@ const (
 	exitInterrupt = 130 // Ctrl-C, Ctrl-D or a termination signal
 )
 
-const interruptedMsg = "\nInterrupted. No signature was produced."
-
-const usage = `localvault - offline Ethereum signing vault (M0, Sepolia only)
-
-Usage:
-  localvault new                     Generate a new key and add it to the vault
-                                     (creates the vault on first use)
-  localvault accounts                List vault addresses (public only)
-  localvault inspect [FILE|-]        Decode and review a request without signing
-  localvault sign [-o FILE] [FILE|-] Review, approve and sign a request;
-                                     writes the response envelope to stdout
-  localvault export [-format localvault|v3] ADDRESS FILE
-                                     Export one key with its own password:
-                                     localvault = scrypt + AES-256-GCM (default),
-                                     v3 = standard keystore file (AES-128)
-  localvault verify-backup FILE      Check that a backup or export decrypts
-  localvault import FILE             Add the keys from a backup or export
-  localvault version
-
-Requests are read from FILE, from stdin when piped (pbpaste | localvault sign),
-or by interactive paste. Approval and passwords are always read from the
-terminal, never from arguments or stdin.
-
-Every command accepts -keystore DIR, the vault folder (default:
-$LOCALVAULT_KEYSTORE or ~/Library/Application Support/LocalVault/keystore).
-It holds vault.json and the optional gas and fee limits in config.json; see
-README.
-`
+const interruptedMsg = "\nInterrupted. No signed response was written."
+const signInterruptedMsg = "\nInterrupted. No signed response was written to the output. If you approved the request, check history in the unlocked TUI before signing again."
+const sessionInterruptedMsg = "\nInterrupted. Vault session closed. If you approved a request, reopen history before signing again."
 
 // errRejected marks outcomes that produced no signature on purpose.
 var errRejected = errors.New("rejected")
@@ -75,52 +52,56 @@ func main() {
 
 func run(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprint(os.Stderr, usage)
+		printUsage(os.Stderr)
 		return exitUsage
 	}
-	cmd, rest := args[0], args[1:]
-	var err error
-	switch cmd {
-	case "new":
-		err = cmdNew(rest)
-	case "accounts":
-		err = cmdAccounts(rest)
-	case "inspect":
-		err = cmdInspect(rest)
-	case "sign":
-		err = cmdSign(rest)
-	case "export":
-		err = cmdExport(rest)
-	case "verify-backup":
-		err = cmdVerifyBackup(rest)
-	case "import":
-		err = cmdImport(rest)
-	case "version", "-version", "--version":
-		fmt.Println("localvault", version)
-		return exitOK
+	name, rest := args[0], args[1:]
+	switch name {
 	case "help", "-h", "-help", "--help":
-		fmt.Print(usage)
-		return exitOK
-	default:
-		fmt.Fprintf(os.Stderr, "localvault: unknown command %q\n\n%s", cmd, usage)
+		if len(rest) == 0 {
+			printUsage(os.Stdout)
+			return exitOK
+		}
+		if len(rest) != 1 {
+			fmt.Fprintln(os.Stderr, "Usage: localvault help [COMMAND]")
+			return exitUsage
+		}
+		name, rest = rest[0], []string{"--help"}
+	case "-version", "--version":
+		name = "version"
+	}
+	cmd, ok := findCommand(name)
+	if !ok {
+		fmt.Fprintf(os.Stderr, "localvault: unknown command %q\n\n", name)
+		printUsage(os.Stderr)
 		return exitUsage
 	}
+	err := cmd.run(rest)
 	switch {
 	case err == nil:
 		return exitOK
 	case errors.Is(err, flag.ErrHelp):
 		return exitOK
 	case errors.Is(err, tty.ErrInterrupted):
-		fmt.Fprintln(os.Stderr, interruptedMsg)
+		switch name {
+		case "tui":
+			fmt.Fprintln(os.Stderr, sessionInterruptedMsg)
+		case "sign":
+			fmt.Fprintln(os.Stderr, signInterruptedMsg)
+		default:
+			fmt.Fprintln(os.Stderr, interruptedMsg)
+		}
 		return exitInterrupt
+	case err == errUsage: // flag already printed the diagnostic and usage
+		return exitUsage
 	case errors.Is(err, errUsage):
-		fmt.Fprintf(os.Stderr, "localvault %s: %v\n", cmd, err)
+		fmt.Fprintf(os.Stderr, "localvault %s: %v\n", name, err)
 		return exitUsage
 	case errors.Is(err, errRejected), errors.Is(err, signer.ErrUnsupported), errors.Is(err, signer.ErrInvalid):
-		fmt.Fprintf(os.Stderr, "localvault %s: %v\nNo signature was produced.\n", cmd, err)
+		fmt.Fprintf(os.Stderr, "localvault %s: %v\nNo signature was produced.\n", name, err)
 		return exitRejected
 	default:
-		fmt.Fprintf(os.Stderr, "localvault %s: %v\n", cmd, err)
+		fmt.Fprintf(os.Stderr, "localvault %s: %v\n", name, err)
 		return exitError
 	}
 }
@@ -133,13 +114,12 @@ func usageErr(msg string) error {
 
 // commonFlags parses -keystore and returns the store and positional args.
 func commonFlags(name string, args []string, extra func(*flag.FlagSet)) (*keystore.Store, []string, error) {
-	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	fs.SetOutput(os.Stderr)
-	dir := fs.String("keystore", "", "keystore directory")
+	fs := commandFlags(name)
+	dir := fs.String("keystore", "", "use vault directory `DIR`")
 	if extra != nil {
 		extra(fs)
 	}
-	if err := fs.Parse(args); err != nil {
+	if err := parseFlags(fs, args); err != nil {
 		return nil, nil, err
 	}
 	if *dir == "" {
@@ -149,7 +129,17 @@ func commonFlags(name string, args []string, extra func(*flag.FlagSet)) (*keysto
 		}
 		*dir = d
 	}
-	st := &keystore.Store{Dir: *dir}
+	// All file joins inside a store start from its physical directory.
+	// Keep restore's raw final component for its exclusive-destination check.
+	path := *dir
+	if name != "restore" && name != "verify-backup" {
+		var err error
+		path, err = filecheck.VaultPath(path, "")
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+	st := &keystore.Store{Dir: path}
 	if w := st.PermissionWarning(); w != "" {
 		fmt.Fprintln(os.Stderr, "WARNING:", w)
 	}
@@ -158,27 +148,40 @@ func commonFlags(name string, args []string, extra func(*flag.FlagSet)) (*keysto
 
 // openTTY opens the terminal and restores it if the process is interrupted
 // (for example Ctrl-C while echo is disabled for a password).
-func openTTY() (*tty.TTY, func(), error) {
+func openTTY() (*tty.TTY, func() error, error) {
+	return openTerminal(interruptedMsg, nil)
+}
+
+// For CLI signing, the signal handler and the publisher share one decision.
+// The winner owns the exit outcome through terminal cleanup.
+func openTerminal(interruptMessage string, claimOutcome func() bool, extraSignals ...os.Signal) (*tty.TTY, func() error, error) {
 	t, err := tty.Open()
 	if err != nil {
 		return nil, nil, err
 	}
 	sigs := make(chan os.Signal, 1)
-	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT)
+	signal.Notify(sigs, append([]os.Signal{os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT}, extraSignals...)...)
 	done := make(chan struct{})
+	stopped := make(chan struct{})
 	go func() {
+		defer close(stopped)
 		select {
 		case <-sigs:
-			t.Restore()
-			fmt.Fprintln(os.Stderr, interruptedMsg)
+			if claimOutcome != nil && !claimOutcome() {
+				return
+			}
+			t.Close()
+			fmt.Fprintln(os.Stderr, interruptMessage)
 			os.Exit(exitInterrupt)
 		case <-done:
 		}
 	}()
-	return t, func() {
+	return t, func() error {
+		err := t.Close()
 		signal.Stop(sigs)
 		close(done)
-		t.Close()
+		<-stopped
+		return err
 	}, nil
 }
 
@@ -211,28 +214,12 @@ func openVault(t *tty.TTY, st *keystore.Store) (*keystore.Vault, error) {
 		}
 		return st.Open(pw)
 	}
-	t.Printf("Creating a new vault in %s\n", st.Dir)
+	t.Printf("Creating a new vault in %q. The first account saves this vault and its password.\n", st.Dir)
 	pw, err := newPassword(t, "vault password")
 	if err != nil {
 		return nil, err
 	}
 	return st.Init(pw)
-}
-
-// checkNew fails early if an output file already exists, so the user is
-// not asked to approve something that cannot be written. An empty path
-// means stdout.
-func checkNew(path string) error {
-	if _, err := os.Lstat(path); path != "" && err == nil {
-		return fmt.Errorf("%s already exists; choose a new file", path)
-	}
-	return nil
-}
-
-// inVault reports whether addr is one of the vault's accounts.
-func inVault(st *keystore.Store, addr common.Address) (bool, error) {
-	accts, err := st.Accounts()
-	return slices.Contains(accts, addr), err
 }
 
 func cmdNew(args []string) error {
@@ -242,6 +229,12 @@ func cmdNew(args []string) error {
 	}
 	if len(rest) != 0 {
 		return usageErr("new takes no arguments")
+	}
+	if err := filecheck.WritableDir(filepath.Clean(st.Dir), true); err != nil {
+		return err
+	}
+	if err := st.CheckAvailable(true); err != nil {
+		return err
 	}
 	t, closeTTY, err := openTTY()
 	if err != nil {
@@ -260,7 +253,7 @@ func cmdNew(args []string) error {
 		return err
 	}
 	t.Printf("Added a new key to %s\n", st.Path())
-	t.Printf("Back up the vault now; see README \"Backup and recovery\".\n")
+	t.Printf("Back up this vault with %s\n", vaultCommand("backup", st.Dir))
 	fmt.Println(addr.Hex())
 	return nil
 }
@@ -273,15 +266,29 @@ func cmdAccounts(args []string) error {
 	if len(rest) != 0 {
 		return usageErr("accounts takes no arguments")
 	}
-	accts, err := st.Accounts()
+	if !st.Exists() {
+		fmt.Fprintf(os.Stderr, "No vault in %q. Create one with %s\n", st.Dir, vaultCommand("new", st.Dir))
+		return nil
+	}
+	if err := st.CheckAvailable(false); err != nil {
+		return err
+	}
+	// Addresses are encrypted, so listing them needs the vault password.
+	t, closeTTY, err := openTTY()
 	if err != nil {
 		return err
 	}
-	if len(accts) == 0 {
-		fmt.Fprintf(os.Stderr, "No accounts in %s. Create one with: localvault new\n", st.Dir)
-		return nil
+	defer closeTTY()
+	pw, err := t.ReadPassword("Vault password: ")
+	if err != nil {
+		return err
 	}
-	for _, a := range accts {
+	v, err := st.Open(pw)
+	if err != nil {
+		return err
+	}
+	defer v.Close()
+	for _, a := range v.Accounts() {
 		fmt.Println(a.Hex())
 	}
 	return nil
@@ -307,13 +314,14 @@ func readRequest(rest []string, t *tty.TTY) (*envelope.Request, error) {
 		data, err = envelope.ReadAll(os.Stdin)
 	default:
 		if t == nil {
-			var closeTTY func()
-			if t, closeTTY, err = openTTY(); err != nil {
+			var closeTTY func() error
+			t, closeTTY, err = openTTY()
+			if err != nil {
 				return nil, err
 			}
 			defer closeTTY()
 		}
-		data, err = t.ReadPaste("Paste the request envelope and press Enter:\n", envelope.MaxSize)
+		data, err = t.ReadPaste("Paste the request envelope and press Enter:", envelope.MaxSize, false)
 	}
 	if errors.Is(err, envelope.ErrTooLarge) || errors.Is(err, tty.ErrRefused) {
 		return nil, fmt.Errorf("%w: %v", signer.ErrInvalid, err)
@@ -333,11 +341,11 @@ func cmdInspect(args []string) error {
 	if err != nil {
 		return err
 	}
-	lim, err := config.Load(st.Dir)
+	req, err := readRequest(rest, nil)
 	if err != nil {
 		return err
 	}
-	req, err := readRequest(rest, nil)
+	lim, err := config.Load(st.Dir)
 	if err != nil {
 		return err
 	}
@@ -347,13 +355,8 @@ func cmdInspect(args []string) error {
 	}
 	fmt.Printf("Request id: %s\n", p.ID)
 	fmt.Print(p.Review.Format())
-	ok, err := inVault(st, p.From)
-	if err != nil {
+	if err := p.Refused(); err != nil {
 		return err
-	}
-	if !ok {
-		fmt.Printf("  NOTE: %s is not an account in %s; this vault cannot sign it.\n", p.From.Hex(), st.Dir)
-		return nil
 	}
 	fmt.Println("Inspection only. Nothing was signed.")
 	return nil
@@ -367,42 +370,48 @@ func cmdSign(args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := checkNew(outPath); err != nil {
+	if outPath != "" {
+		outPath, err = st.OutputPath(outPath)
+		if err != nil {
+			return err
+		}
+	}
+	// A named input or invalid argument list can be checked without a terminal.
+	// Keep one terminal and signal handler throughout interactive paste and approval.
+	var req *envelope.Request
+	if len(rest) > 0 && (rest[0] != "-" || len(rest) > 1) {
+		req, err = readRequest(rest, nil)
+		if err != nil {
+			return err
+		}
+	}
+	if err := st.CheckAvailable(false); err != nil {
 		return err
 	}
-	lim, err := config.Load(st.Dir)
-	if err != nil {
+	if err := st.CheckSigningStorage(nil); err != nil {
 		return err
 	}
-	t, closeTTY, err := openTTY()
+	var decided atomic.Bool
+	claimOutcome := func() bool { return decided.CompareAndSwap(false, true) }
+	t, closeTTY, err := openTerminal(signInterruptedMsg, claimOutcome)
 	if err != nil {
 		return err
 	}
 	defer closeTTY()
 
-	req, err := readRequest(rest, t)
+	if req == nil {
+		req, err = readRequest(rest, t)
+		if err != nil {
+			return err
+		}
+	}
+	lim, err := config.Load(st.Dir)
 	if err != nil {
 		return err
 	}
-	p, err := signer.Prepare(req, lim)
+	p, err := reviewForSigning(t, nil, req, lim)
 	if err != nil {
 		return err
-	}
-	if ok, err := inVault(st, p.From); err != nil {
-		return err
-	} else if !ok {
-		return fmt.Errorf("%w: %w: %s", errRejected, keystore.ErrNotFound, p.From.Hex())
-	}
-
-	if err := t.Printf("\nRequest id: %s\n%s\n", p.ID, p.Review.Format()); err != nil {
-		return fmt.Errorf("cannot display transaction review: %w", err)
-	}
-	ok, err := t.ConfirmCode("sign this transaction")
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return fmt.Errorf("%w by user", errRejected)
 	}
 	pw, err := t.ReadPassword("Vault password: ")
 	if err != nil {
@@ -412,35 +421,52 @@ func cmdSign(args []string) error {
 	if err != nil {
 		return err
 	}
-	key, err := v.Key(p.From)
-	v.Close()
+	defer v.Close()
+	if err := st.CheckSigningStorage(v); err != nil {
+		return err
+	}
+	resp, err := signApproved(v, p)
 	if err != nil {
 		return err
 	}
-	resp, err := signer.Sign(p, key)
-	keystore.Wipe(key)
-	if err != nil {
-		return err
+	if decided.Load() {
+		return tty.ErrInterrupted
 	}
-	out, err := envelope.Encode(resp)
+	out, err := recordSigned(v, req, lim, resp)
 	if err != nil {
 		return err
 	}
 	out = append(out, '\n')
 
-	t.Printf("Signed. Transaction hash %s\n", resp.Result.Hash)
-	if outPath != "" {
-		if err := keystore.WriteNewFile(outPath, out); err != nil {
-			return err
+	if outPath == "" {
+		// A downstream reader can close before the response arrives. Receive
+		// SIGPIPE so Write returns EPIPE and we can report the stored response.
+		brokenPipe := make(chan os.Signal, 1)
+		signal.Notify(brokenPipe, syscall.SIGPIPE)
+		defer signal.Stop(brokenPipe)
+		if term.IsTerminal(int(os.Stdout.Fd())) {
+			if err := t.Printf("Response envelope (copy it into WalletChan):\n"); err != nil {
+				return storedResponseError(resp, err)
+			}
 		}
-		t.Printf("Response envelope written to %s\n", outPath)
-		return nil
 	}
-	if term.IsTerminal(int(os.Stdout.Fd())) {
-		t.Printf("Response envelope (copy it into WalletChan):\n")
+	// A signal may win throughout the history commit. Only the actual
+	// output operation takes ownership of the outcome, through cleanup.
+	if !claimOutcome() {
+		return tty.ErrInterrupted
 	}
-	_, err = os.Stdout.Write(out)
-	return err
+	if outPath != "" {
+		if _, err := st.WriteOutput(outPath, out); err != nil {
+			return storedResponseError(resp, err)
+		}
+		t.Printf("Signed. Transaction hash %s\nResponse envelope written to %q\n", resp.Result.Hash, outPath)
+	} else {
+		if _, err := os.Stdout.Write(out); err != nil {
+			return storedResponseError(resp, err)
+		}
+		t.Printf("Signed. Transaction hash %s\n", resp.Result.Hash)
+	}
+	return nil
 }
 
 func cmdExport(args []string) error {
@@ -458,12 +484,11 @@ func cmdExport(args []string) error {
 		return usageErr("-format must be localvault or v3")
 	}
 	addr, out := common.HexToAddress(rest[0]), rest[1]
-	if ok, err := inVault(st, addr); err != nil {
+	out, err = st.OutputPath(out)
+	if err != nil {
 		return err
-	} else if !ok {
-		return fmt.Errorf("%w: %s", keystore.ErrNotFound, addr.Hex())
 	}
-	if err := checkNew(out); err != nil {
+	if err := st.CheckAvailable(false); err != nil {
 		return err
 	}
 	t, closeTTY, err := openTTY()
@@ -481,6 +506,9 @@ func cmdExport(args []string) error {
 		return err
 	}
 	defer v.Close()
+	if !v.Has(addr) {
+		return fmt.Errorf("%w: %s", keystore.ErrNotFound, addr.Hex())
+	}
 	t.Printf("The exported file is protected by its own password.\n")
 	epw, err := newPassword(t, "export password")
 	if err != nil {
@@ -490,10 +518,10 @@ func cmdExport(args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := keystore.WriteNewFile(out, data); err != nil {
+	if _, err := st.WriteOutput(out, data); err != nil {
 		return err
 	}
-	t.Printf("Exported %s to %s (%s format).\n", addr.Hex(), out, format)
+	t.Printf("Exported %s to %q (%s format).\n", addr.Hex(), out, format)
 	t.Printf("Anyone with this file and its password controls the key; store it safely.\n")
 	return nil
 }
@@ -506,6 +534,10 @@ func cmdVerifyBackup(args []string) error {
 	if len(rest) != 1 {
 		return usageErr("verify-backup takes exactly one FILE")
 	}
+	source, err := keystore.InspectBackup(rest[0])
+	if err != nil {
+		return err
+	}
 	t, closeTTY, err := openTTY()
 	if err != nil {
 		return err
@@ -515,7 +547,15 @@ func cmdVerifyBackup(args []string) error {
 	if err != nil {
 		return err
 	}
-	keys, err := keystore.ReadBackup(rest[0], pw)
+	if source.Archive {
+		summary, err := keystore.ReadArchive(rest[0], pw, "")
+		if err != nil {
+			return err
+		}
+		fmt.Printf("Archive verified (%s).\n", summary)
+		return nil
+	}
+	keys, err := source.Keys(pw)
 	if err != nil {
 		return err
 	}
@@ -535,6 +575,16 @@ func cmdImport(args []string) error {
 	if len(rest) != 1 {
 		return usageErr("import takes exactly one FILE")
 	}
+	source, err := openImportSource(rest[0])
+	if err != nil {
+		return err
+	}
+	if err := filecheck.WritableDir(filepath.Clean(st.Dir), true); err != nil {
+		return err
+	}
+	if err := st.CheckAvailable(true); err != nil {
+		return err
+	}
 	t, closeTTY, err := openTTY()
 	if err != nil {
 		return err
@@ -544,7 +594,7 @@ func cmdImport(args []string) error {
 	if err != nil {
 		return err
 	}
-	keys, err := keystore.ReadBackup(rest[0], pw)
+	keys, err := source.Keys(pw)
 	if err != nil {
 		return err
 	}

@@ -10,12 +10,15 @@
 package tty
 
 import (
+	"bytes"
 	"crypto/rand"
+	"encoding/base64"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"strings"
+	"sync"
+	"time"
 
 	"golang.org/x/sys/unix"
 	"golang.org/x/term"
@@ -27,9 +30,12 @@ var ErrInterrupted = errors.New("interrupted")
 
 // TTY is the controlling terminal.
 type TTY struct {
-	f     *os.File
-	fd    int
-	saved *term.State // terminal state at Open, restored on exit
+	f            *os.File
+	fd           int
+	saved        *term.State // terminal state at Open, restored on exit
+	inputMu      sync.Mutex  // one owner of input and terminal modes, including the exit drain
+	stopR, stopW *os.File    // closing stopW wakes a blocked prompt
+	closed       bool        // guarded by inputMu
 }
 
 // Open opens /dev/tty for reading and writing.
@@ -38,7 +44,7 @@ func Open() (*TTY, error) {
 	if err != nil {
 		return nil, fmt.Errorf("no controlling terminal: approval must be given interactively (%v)", err)
 	}
-	fd := int(f.Fd()) // Fd also switches the descriptor to blocking mode
+	fd := int(f.Fd())
 	if !term.IsTerminal(fd) {
 		f.Close()
 		return nil, errors.New("/dev/tty is not a terminal")
@@ -52,21 +58,36 @@ func Open() (*TTY, error) {
 		f.Close()
 		return nil, fmt.Errorf("cannot discard pending terminal input: %w", err)
 	}
-	return &TTY{f: f, fd: fd, saved: st}, nil
+	r, w, err := os.Pipe()
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
+	if fd >= unix.FD_SETSIZE || r.Fd() >= unix.FD_SETSIZE {
+		f.Close()
+		r.Close()
+		w.Close()
+		return nil, errors.New("too many open files to monitor terminal input")
+	}
+	return &TTY{f: f, fd: fd, saved: st, stopR: r, stopW: w}, nil
 }
 
-// Restore discards pending input and puts the terminal back into the state
-// it had at Open. It only issues ioctls, so it is safe to call from a
-// signal handler goroutine, also more than once.
-func (t *TTY) Restore() {
-	_ = flushInput(t.fd)
-	_ = term.Restore(t.fd, t.saved)
-}
-
-// Close restores the terminal and closes it.
+// Close interrupts any active prompt, consumes arriving input until quiet,
+// then restores the original mode. The signal handler uses the same path.
 func (t *TTY) Close() error {
-	t.Restore()
-	return t.f.Close()
+	t.stopW.Close()
+	t.inputMu.Lock()
+	defer t.inputMu.Unlock()
+	if t.closed {
+		return nil
+	}
+	t.closed = true
+	t.stopR.Close()
+	_, err := term.MakeRaw(t.fd)
+	if err == nil {
+		_, err = drain(&terminalSource{fd: t.fd, stopFD: -1}, nil)
+	}
+	return errors.Join(err, flushInput(t.fd), term.Restore(t.fd, t.saved), t.f.Close())
 }
 
 // Printf writes to the terminal.
@@ -75,9 +96,51 @@ func (t *TTY) Printf(format string, args ...any) error {
 	return err
 }
 
+// Copy delivers public data to the user's clipboard. A terminal may ignore
+// OSC 52, so only a successful native write can confirm delivery.
+func (t *TTY) Copy(data []byte) (confirmed bool, err error) {
+	if copyToLocalClipboard(data) {
+		return true, nil
+	}
+	return false, t.Printf("\x1b]52;c;%s\x07", base64.StdEncoding.EncodeToString(data))
+}
+
+// ReadLine reads a short menu command in canonical mode. Keep the
+// bound below the OS line limit so a truncated answer is never acted on.
+func (t *TTY) ReadLine(prompt string) (string, error) {
+	t.inputMu.Lock()
+	defer t.inputMu.Unlock()
+	var buf [513]byte
+	return t.canonicalLine(prompt, buf[:])
+}
+
+func (t *TTY) canonicalLine(prompt string, buf []byte) (string, error) {
+	if err := t.prompt(prompt); err != nil {
+		return "", err
+	}
+	n, err := t.source().Read(buf)
+	if n == 0 && err == nil {
+		return "", ErrInterrupted
+	}
+	if err != nil {
+		return "", err
+	}
+	line, complete := bytes.CutSuffix(buf[:n], []byte{'\n'})
+	if !complete {
+		if n < len(buf) {
+			return "", ErrInterrupted // Ctrl-D after a partial line
+		}
+		return "", fmt.Errorf("%w: use at most %d bytes and press Enter", ErrRefused, len(buf)-1)
+	}
+	return string(line), nil
+}
+
 // prompt discards pending input, so nothing typed or pasted earlier can
 // answer it, and prints text.
 func (t *TTY) prompt(text string) error {
+	if t.closed {
+		return ErrInterrupted
+	}
 	if err := flushInput(t.fd); err != nil {
 		return fmt.Errorf("cannot discard pending terminal input: %w", err)
 	}
@@ -108,37 +171,42 @@ func (t *TTY) ConfirmCode(action string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if err := t.prompt(fmt.Sprintf("To %s, type the code %s and press Enter (anything else rejects): ", action, code)); err != nil {
-		return false, err
-	}
-	// In canonical mode one read returns at most one line. Anything beyond
-	// the buffer stays queued and is discarded by the next flush.
-	buf := make([]byte, 64)
-	n, err := t.f.Read(buf)
-	if errors.Is(err, io.EOF) {
-		return false, ErrInterrupted
+	answer, err := t.ReadLine(fmt.Sprintf("To %s, type the code %s and press Enter (anything else rejects): ", action, code))
+	if errors.Is(err, ErrRefused) {
+		return false, nil
 	}
 	if err != nil {
 		return false, err
 	}
-	return strings.EqualFold(strings.TrimSpace(string(buf[:n])), code), nil
+	return strings.EqualFold(strings.TrimSpace(answer), code), nil
 }
 
 // ReadPassword prompts for a password without echo, after discarding any
 // pending input.
 func (t *TTY) ReadPassword(prompt string) (string, error) {
-	if err := t.prompt(prompt); err != nil {
-		return "", err
-	}
-	pw, err := term.ReadPassword(t.fd)
-	t.Printf("\n")
-	if errors.Is(err, io.EOF) {
+	t.inputMu.Lock()
+	defer t.inputMu.Unlock()
+	if t.closed {
 		return "", ErrInterrupted
 	}
+	// Keep line editing and EOF in the terminal driver. One canonical read
+	// distinguishes Enter from Ctrl-D, including Ctrl-D after partial input.
+	saved, err := unix.IoctlGetTermios(t.fd, getTermios)
 	if err != nil {
 		return "", err
 	}
-	return string(pw), nil
+	hidden := *saved
+	hidden.Lflag |= unix.ICANON | unix.ISIG
+	hidden.Lflag &^= unix.ECHO | unix.ECHONL
+	hidden.Iflag |= unix.ICRNL
+	if err := unix.IoctlSetTermios(t.fd, setTermios, &hidden); err != nil {
+		return "", err
+	}
+	defer unix.IoctlSetTermios(t.fd, setTermios, saved)
+	defer t.Printf("\n")
+	var buf [8192]byte // larger than a canonical input line on macOS or Linux
+	defer clear(buf[:])
+	return t.canonicalLine(prompt, buf[:])
 }
 
 // ReadPaste reads one pasted line of up to max bytes in raw mode, then
@@ -148,9 +216,25 @@ func (t *TTY) ReadPassword(prompt string) (string, error) {
 // Raw mode avoids the 1024-byte limit of canonical terminal input on macOS.
 // Enter finishes the line, Backspace deletes, Ctrl-C or Ctrl-D aborts, and
 // any other control or non-ASCII byte is refused.
-func (t *TTY) ReadPaste(prompt string, max int) ([]byte, error) {
-	if err := t.prompt(prompt); err != nil {
-		return nil, err
+func (t *TTY) ReadPaste(prompt string, max int, blankCancels bool) ([]byte, error) {
+	mode := cliRequest
+	if blankCancels {
+		mode = sessionRequest
+	}
+	return t.readRawLine(prompt+"\r\n", max, mode)
+}
+
+// ReadPath accepts even a fully escaped spelling of a platform-length path.
+func (t *TTY) ReadPath(prompt string) (string, error) {
+	b, err := t.readRawLine(prompt, 4*unix.PathMax+2, pathInput)
+	return string(b), err
+}
+
+func (t *TTY) readRawLine(prompt string, max int, mode lineMode) ([]byte, error) {
+	t.inputMu.Lock()
+	defer t.inputMu.Unlock()
+	if t.closed {
+		return nil, ErrInterrupted
 	}
 	st, err := term.MakeRaw(t.fd)
 	if err != nil {
@@ -161,24 +245,53 @@ func (t *TTY) ReadPaste(prompt string, max int) ([]byte, error) {
 		_ = term.Restore(t.fd, st)
 		t.Printf("\r\n")
 	}()
-	return readPaste(&rawSource{fd: t.fd}, t.f, max)
+	if err := t.prompt(prompt); err != nil {
+		return nil, err
+	}
+	return readInput(t.source(), t.f, max, mode)
 }
 
-// rawSource reads the terminal with read(2) directly so VMIN/VTIME apply.
-type rawSource struct{ fd int }
+func (t *TTY) source() *terminalSource {
+	return &terminalSource{fd: t.fd, stopFD: int(t.stopR.Fd())}
+}
 
-func (r *rawSource) Read(p []byte) (int, error) {
+type terminalSource struct {
+	fd, stopFD int
+	draining   bool
+}
+
+func (r *terminalSource) Read(p []byte) (int, error) {
 	for {
-		n, err := unix.Read(r.fd, p)
+		// Darwin supports select, but not poll, on /dev/tty.
+		var readable unix.FdSet
+		readable.Set(r.fd)
+		if r.stopFD >= 0 {
+			readable.Set(r.stopFD)
+		}
+		var timeout *unix.Timeval
+		if r.draining {
+			quiet := unix.NsecToTimeval((500 * time.Millisecond).Nanoseconds())
+			timeout = &quiet
+		}
+		n, err := unix.Select(max(r.fd, r.stopFD)+1, &readable, nil, nil, timeout)
 		if err == unix.EINTR {
 			continue
 		}
-		if n < 0 {
-			n = 0
+		if err != nil || n == 0 {
+			return 0, err
 		}
-		return n, err
+		if r.stopFD >= 0 && readable.IsSet(r.stopFD) {
+			return 0, ErrInterrupted
+		}
+		n, err = unix.Read(r.fd, p)
+		if err == unix.EAGAIN || err == unix.EINTR {
+			continue
+		}
+		return max(n, 0), err
 	}
 }
 
-// enterDrain switches the raw terminal to "return after 0.5 s of silence".
-func (r *rawSource) enterDrain() error { return setReadTimeout(r.fd, 5) }
+func (r *terminalSource) enterDrain() error {
+	r.draining = true
+	return nil
+}

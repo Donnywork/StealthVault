@@ -77,7 +77,7 @@ func TestSignAndVerify(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := p.Review
-	if r.To != recipient || r.Value.String() != "10000000000000000" || r.Nonce != 7 || r.GasLimit != 21000 ||
+	if r.To == nil || *r.To != recipient || r.Value.String() != "10000000000000000" || r.Nonce != 7 || r.GasLimit != 21000 ||
 		r.ChainID != SepoliaChainID || r.From != from || len(r.Warnings) != 0 {
 		t.Fatalf("unexpected review: %+v", r)
 	}
@@ -186,6 +186,21 @@ func TestVerifyResponseRejectsTampering(t *testing.T) {
 
 func hashOf(tx *types.Transaction) []byte { h := tx.Hash(); return h[:] }
 
+func TestVerifyResponseRejectsZeroChainID(t *testing.T) {
+	inner := transferTx()
+	inner.ChainID = new(big.Int)
+	tx := types.NewTx(inner)
+	raw, err := tx.MarshalBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := request(recipient, SepoliaChainID, unsignedBytes(t, inner))
+	resp := &envelope.Response{ID: req.ID, Result: &envelope.SignTransactionResult{SignedTx: raw, Hash: hashOf(tx)}}
+	if _, err := VerifyResponse(req, resp); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("expected invalid chain ID, got %v", err)
+	}
+}
+
 func TestPrepareRejects(t *testing.T) {
 	_, from := newKey(t)
 	mod := func(f func(*types.DynamicFeeTx)) []byte {
@@ -230,6 +245,7 @@ func TestPrepareRejects(t *testing.T) {
 		{"type 3", from.Hex(), SepoliaChainID, append([]byte{0x03}, good[1:]...), ErrUnsupported},
 		{"type 4", from.Hex(), SepoliaChainID, append([]byte{0x04}, good[1:]...), ErrUnsupported},
 		{"mainnet", from.Hex(), 1, mod(func(tx *types.DynamicFeeTx) { tx.ChainID = big.NewInt(1) }), ErrUnsupported},
+		{"zero transaction chain ID", from.Hex(), SepoliaChainID, mod(func(tx *types.DynamicFeeTx) { tx.ChainID = new(big.Int) }), ErrInvalid},
 		{"params chain differs from tx", from.Hex(), SepoliaChainID, mod(func(tx *types.DynamicFeeTx) { tx.ChainID = big.NewInt(1) }), ErrInvalid},
 		{"calldata", from.Hex(), SepoliaChainID, mod(func(tx *types.DynamicFeeTx) { tx.Data = []byte{0xa9, 0x05, 0x9c, 0xbb} }), ErrUnsupported},
 		{"contract creation", from.Hex(), SepoliaChainID, mod(func(tx *types.DynamicFeeTx) { tx.To = nil }), ErrUnsupported},
@@ -252,13 +268,62 @@ func TestPrepareRejects(t *testing.T) {
 		{"type byte only", from.Hex(), SepoliaChainID, []byte{0x02}, ErrInvalid},
 		{"bad checksum", badChecksum(from), SepoliaChainID, good, ErrInvalid},
 	}
+	key, _ := newKey(t)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			_, err := Prepare(requestFrom(c.from, c.chainID, c.tx), DefaultLimits())
+			p, err := Prepare(requestFrom(c.from, c.chainID, c.tx), DefaultLimits())
+			if err == nil {
+				// Decoded but refused: still reviewable, never signable.
+				if !strings.Contains(p.Review.Format(), "REFUSED: ") {
+					t.Fatalf("review does not show the refusal:\n%s", p.Review.Format())
+				}
+				if _, signErr := Sign(p, key); !errors.Is(signErr, c.want) {
+					t.Fatalf("Sign did not refuse: %v", signErr)
+				}
+				err = p.Refused()
+			}
 			if !errors.Is(err, c.want) {
 				t.Fatalf("got %v, want %v", err, c.want)
 			}
 		})
+	}
+}
+
+// prepareErr returns the decoding error or the first policy refusal.
+func prepareErr(req *envelope.Request, lim Limits) error {
+	p, err := Prepare(req, lim)
+	if err != nil {
+		return err
+	}
+	return p.Refused()
+}
+
+// TestRefusedRequestIsReviewable checks that a request above the limits
+// shows its full review, including what it would cost.
+func TestRefusedRequestIsReviewable(t *testing.T) {
+	_, from := newKey(t)
+	tx := transferTx()
+	tx.Gas = 248_869
+	tx.GasFeeCap = big.NewInt(1_254_400_008)
+	tx.GasTipCap = big.NewInt(1_254_399_984)
+	p, err := Prepare(request(from, SepoliaChainID, unsignedBytes(t, tx)), DefaultLimits())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !errors.Is(p.Refused(), ErrUnsupported) || len(p.Review.Refusals) != 1 || len(p.Review.Warnings) != 1 {
+		t.Fatalf("refusals %v, warnings %q", p.Review.Refusals, p.Review.Warnings)
+	}
+	text := p.Review.Format()
+	for _, want := range []string{
+		"0.000312181275590952 ETH  (gas limit × max fee per gas)",
+		"0.010312181275590952 ETH  (amount + max network fee)",
+		"WARNING: gas limit 248869 is above the 25200",
+		"extra gas to create the account",
+		"REFUSED: unsupported request: gas limit 248869 is above your maxGas limit of 100000",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("review missing %q:\n%s", want, text)
+		}
 	}
 }
 
@@ -279,21 +344,21 @@ func TestLimits(t *testing.T) {
 	_, from := newKey(t)
 	tx := transferTx()
 	tx.Gas = 25_200 // WalletChan: 21000 estimate + 20% buffer
-	if _, err := Prepare(request(from, SepoliaChainID, unsignedBytes(t, tx)), DefaultLimits()); err != nil {
+	if err := prepareErr(request(from, SepoliaChainID, unsignedBytes(t, tx)), DefaultLimits()); err != nil {
 		t.Fatal(err)
 	}
 	tx.Gas = 200_000 // WalletChan's fallback when estimation fails
 	raw := unsignedBytes(t, tx)
-	if _, err := Prepare(request(from, SepoliaChainID, raw), DefaultLimits()); !errors.Is(err, ErrUnsupported) {
+	if err := prepareErr(request(from, SepoliaChainID, raw), DefaultLimits()); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("default limits accepted 200000 gas: %v", err)
 	}
 	lim := DefaultLimits()
 	lim.MaxGas = 200_000
-	if _, err := Prepare(request(from, SepoliaChainID, raw), lim); err != nil {
+	if err := prepareErr(request(from, SepoliaChainID, raw), lim); err != nil {
 		t.Fatalf("raised maxGas still refused: %v", err)
 	}
 	lim.MaxFeePerGas = big.NewInt(29_000_000_000) // below the tx's 30 gwei
-	if _, err := Prepare(request(from, SepoliaChainID, raw), lim); !errors.Is(err, ErrUnsupported) {
+	if err := prepareErr(request(from, SepoliaChainID, raw), lim); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("lowered fee limit accepted 30 gwei: %v", err)
 	}
 }

@@ -13,10 +13,13 @@ import (
 	"github.com/Donnywork/localvault/internal/envelope"
 )
 
-// Sign signs a prepared, user-approved transaction and returns the success
+// Sign signs a prepared, user-approved transaction that the policy allows and returns the success
 // response envelope. The result is verified with the same checks WalletChan
 // applies (verifySigned) before it is returned.
 func Sign(p *Prepared, key *ecdsa.PrivateKey) (*envelope.Response, error) {
+	if err := p.Refused(); err != nil {
+		return nil, err
+	}
 	if crypto.PubkeyToAddress(key.PublicKey) != p.From {
 		return nil, errors.New("key does not belong to the requested from address")
 	}
@@ -73,6 +76,9 @@ func verifySigned(unsigned []byte, from common.Address, signedRaw, hash []byte) 
 	}
 	if signed.Type() != types.DynamicFeeTxType {
 		return nil, fmt.Errorf("signed transaction has type 0x%02x, want 0x02", signed.Type())
+	}
+	if err := checkChainID(signed.ChainId()); err != nil {
+		return nil, err
 	}
 	reencoded, err := signed.MarshalBinary()
 	if err != nil {

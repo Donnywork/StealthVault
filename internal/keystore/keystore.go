@@ -3,12 +3,12 @@
 //
 //	password   --scrypt------> wrapping key
 //	wrapping key --AES-256-GCM--> master key (32 random bytes)
-//	master key --AES-256-GCM--> each private key
+//	master key --AES-256-GCM--> each account address and private key
 //
-// Addresses are stored in clear so accounts can be listed without the
-// password. Each encrypted entry is bound to its address (GCM additional
-// data), so entries cannot be swapped. Single keys can be exported as a
-// one-key vault file or as a standard keystore v3 file (see backup.go).
+// Without the password the file reveals only how many accounts it holds.
+// Each encrypted private key is bound to its address (GCM additional data),
+// so entries cannot be swapped. Single keys can be exported as a one-key
+// vault file or as a standard keystore v3 file (see backup.go).
 package keystore
 
 import (
@@ -23,6 +23,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
+
+	"github.com/Donnywork/localvault/internal/filecheck"
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
@@ -38,13 +41,15 @@ const EnvDir = "LOCALVAULT_KEYSTORE"
 const MinPasswordLength = 8
 
 const (
-	fileFormat     = "localvault-vault"
-	fileVersion    = 1
-	fileName       = "vault.json"
-	lockName       = "vault.lock"
-	maxFileSize    = 1 << 20
-	masterKeyAAD   = "localvault/master-key/v1"
-	entryAADPrefix = "localvault/key/v1/"
+	fileFormat       = filecheck.VaultFormat
+	fileVersion      = 2
+	fileName         = filecheck.VaultFile
+	lockName         = filecheck.VaultLock
+	maxFileSize      = 2 << 20
+	masterKeyAAD     = "localvault/master-key/v1"
+	trackedMasterAAD = "localvault/master-key/with-history-checkpoint/v2"
+	entryAADPrefix   = "localvault/key/v1/"
+	accountAAD       = "localvault/account/v2"
 )
 
 // scryptN is the scrypt cost for new files. With r=8 it needs 256 MB and
@@ -58,7 +63,8 @@ var (
 
 // Store is the vault directory.
 type Store struct {
-	Dir string
+	Dir             string
+	syncAfterRename func(string) error // defaults to syncDir
 }
 
 // DefaultDir returns $LOCALVAULT_KEYSTORE, or
@@ -85,6 +91,23 @@ func (s *Store) Exists() bool {
 	return !errors.Is(err, os.ErrNotExist)
 }
 
+// CheckAvailable checks the public file and the lock before asking for a
+// password. Init and Open acquire the exclusive lock again for actual use.
+func (s *Store) CheckAvailable(allowNew bool) error {
+	_, err := s.load()
+	if err != nil && !(allowNew && errors.Is(err, os.ErrNotExist)) {
+		return err
+	}
+	lock, err := s.openLock(0)
+	if errors.Is(err, os.ErrNotExist) {
+		return filecheck.WritableDir(filepath.Clean(s.Dir), allowNew)
+	}
+	if err != nil {
+		return err
+	}
+	return lock.Close()
+}
+
 // PermissionWarning reports if the directory is accessible to other users.
 // It returns "" when permissions are fine or the directory does not exist.
 func (s *Store) PermissionWarning() string {
@@ -93,26 +116,9 @@ func (s *Store) PermissionWarning() string {
 		return ""
 	}
 	if fi.Mode().Perm()&0o077 != 0 {
-		return fmt.Sprintf("vault directory %s has permissions %v; run: chmod 700 %q", s.Dir, fi.Mode().Perm(), s.Dir)
+		return fmt.Sprintf("vault directory %q has permissions %v; set its permissions to 700", s.Dir, fi.Mode().Perm())
 	}
 	return ""
-}
-
-// Accounts lists the vault's addresses without needing the password. A
-// missing vault has no accounts.
-func (s *Store) Accounts() ([]common.Address, error) {
-	f, err := s.load()
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	addrs := make([]common.Address, len(f.Keys))
-	for i, e := range f.Keys {
-		addrs[i] = e.Address
-	}
-	return addrs, nil
 }
 
 // Init starts a new, empty vault protected by password. It is written to
@@ -131,7 +137,7 @@ func (s *Store) Init(password string) (*Vault, error) {
 		lock.Close()
 		return nil, err
 	}
-	return &Vault{store: s, file: f, master: master, lock: lock}, nil
+	return &Vault{store: s, file: f, master: master, lock: lock, unsaved: true}, nil
 }
 
 // Open unlocks the vault with password. Call Close when done.
@@ -141,35 +147,44 @@ func (s *Store) Open(password string) (*Vault, error) {
 		return nil, err
 	}
 	f, err := s.load()
-	if err == nil {
-		var master []byte
-		if master, err = f.unlock(password); err == nil {
-			return &Vault{store: s, file: f, master: master, lock: lock}, nil
-		}
+	if err != nil {
+		lock.Close()
+		return nil, err
 	}
-	lock.Close()
-	return nil, err
+	master, err := f.unlock(password)
+	if err != nil {
+		lock.Close()
+		return nil, err
+	}
+	return &Vault{store: s, file: f, master: master, lock: lock}, nil
 }
 
 // lock takes the vault's exclusive lock until the returned file is closed,
 // so two LocalVault commands cannot both change the vault and lose a key.
 func (s *Store) lock() (*os.File, error) {
-	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
+	if err := filecheck.EnsureVaultDir(s.Dir); err != nil {
 		return nil, err
 	}
-	f, err := os.OpenFile(filepath.Join(s.Dir, lockName), os.O_RDWR|os.O_CREATE, 0o600)
+	return s.openLock(os.O_CREATE)
+}
+
+func (s *Store) openLock(flags int) (*os.File, error) {
+	f, err := filecheck.OpenLockFile(filepath.Join(s.Dir, lockName), flags)
 	if err != nil {
 		return nil, err
 	}
 	if err := unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
 		f.Close()
-		return nil, errors.New("the vault is in use by another localvault command; try again when it finishes")
+		if errors.Is(err, unix.EWOULDBLOCK) {
+			return nil, errors.New("the vault is in use by another localvault command; try again when it finishes")
+		}
+		return nil, err
 	}
 	return f, nil
 }
 
 func (s *Store) load() (*file, error) {
-	data, err := readLimited(s.Path())
+	data, err := memberBytes(s.Path(), maxFileSize)
 	if err != nil {
 		return nil, err
 	}
@@ -178,35 +193,88 @@ func (s *Store) load() (*file, error) {
 
 // save replaces the vault file atomically, so a crash leaves either the old
 // or the new vault, never a partial one.
-func (s *Store) save(f *file) error {
+func (s *Store) save(f *file, publish func(string, string) error) error {
 	data, err := json.MarshalIndent(f, "", "  ")
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
+	data = append(data, '\n')
+	if len(data) > maxFileSize {
+		// A legacy vault can fit before adding its first checkpoint. Reclaim
+		// indentation before refusing the upgraded file at the same size cap.
+		compact, err := json.Marshal(f)
+		if err != nil {
+			return err
+		}
+		if len(compact)+1 > maxFileSize {
+			return fmt.Errorf("vault would exceed its %d-byte size limit", maxFileSize)
+		}
+		data = append(compact, '\n')
+	}
+	if err := filecheck.EnsureVaultDir(s.Dir); err != nil {
 		return err
 	}
-	tmp := s.Path() + ".tmp"
-	_ = os.Remove(tmp)
-	if err := WriteNewFile(tmp, append(data, '\n')); err != nil {
+	tmp, err := os.CreateTemp(filepath.Dir(s.Path()), ".vault-*.tmp")
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, s.Path())
+	defer os.Remove(tmp.Name())
+	if err := writeAndSync(tmp, data); err != nil {
+		return err
+	}
+	if err := publish(tmp.Name(), s.Path()); err != nil {
+		return err
+	}
+	sync := s.syncAfterRename
+	if sync == nil {
+		sync = syncDir
+	}
+	if err := sync(s.Dir); err != nil {
+		return &publishedError{err}
+	}
+	return nil
 }
+
+type publishedError struct{ error }
+
+func (e *publishedError) Error() string {
+	return "vault.json was replaced, but its directory could not be synced: " + e.error.Error()
+}
+func (e *publishedError) Unwrap() error { return e.error }
 
 // Vault is an unlocked vault. It holds the master key in memory and the
 // vault lock.
 type Vault struct {
-	store  *Store
-	file   *file
-	master []byte
-	lock   *os.File
+	store   *Store
+	file    *file
+	master  []byte
+	lock    *os.File
+	unsaved bool // first publication must never replace an existing file
 }
 
 // Close wipes the master key from memory and releases the lock.
 func (v *Vault) Close() {
 	clear(v.master)
+	v.master = nil
 	v.lock.Close()
+}
+
+// CheckPassword asks for fresh proof of the vault password before exporting
+// a key from an already unlocked signing session.
+func (v *Vault) CheckPassword(password string) error {
+	master, err := v.file.unwrapMaster(password)
+	clear(master)
+	return err
+}
+
+// Accounts lists the vault's addresses.
+func (v *Vault) Accounts() []common.Address {
+	return slices.Clone(v.file.addrs)
+}
+
+// Has reports whether addr is one of the vault's accounts.
+func (v *Vault) Has(addr common.Address) bool {
+	return v.file.find(addr) >= 0
 }
 
 // NewKey generates a key from OS randomness and adds it to the vault.
@@ -222,14 +290,31 @@ func (v *Vault) NewKey() (common.Address, error) {
 // Import adds keys to the vault and saves it. If any key is already in the
 // vault, the vault is left unchanged.
 func (v *Vault) Import(keys ...*ecdsa.PrivateKey) error {
-	n := len(v.file.Keys)
+	// Stage the append. A session may keep using this Vault after a failed
+	// save, so publish new entries only after their atomic write succeeds.
+	next := *v.file
+	next.Keys = slices.Clip(v.file.Keys)
+	next.addrs = slices.Clip(v.file.addrs)
 	for _, k := range keys {
-		if err := v.file.add(v.master, k); err != nil {
-			v.file.Keys = v.file.Keys[:n]
+		if err := next.add(v.master, k); err != nil {
 			return err
 		}
 	}
-	return v.store.save(v.file)
+	return v.replace(&next)
+}
+
+func (v *Vault) replace(next *file) error {
+	publish := os.Rename
+	if v.unsaved {
+		publish = renameNew
+	}
+	err := v.store.save(next, publish)
+	var published *publishedError
+	if err == nil || errors.As(err, &published) {
+		v.unsaved = false
+		v.file = next // a retry must start from the file visible after rename
+	}
+	return err
 }
 
 // Key decrypts the private key for addr. The caller should Wipe it.
@@ -249,30 +334,56 @@ func Wipe(k *ecdsa.PrivateKey) {
 // WriteNewFile creates path with mode 0600, failing if it already exists,
 // and writes data durably.
 func WriteNewFile(path string, data []byte) error {
+	if err := writeNewFileData(path, data); err != nil {
+		return err
+	}
+	if err := syncDir(outputParent(path)); err != nil {
+		return fmt.Errorf("%q was created, but its directory could not be synced: %w", path, err)
+	}
+	return nil
+}
+
+// Keep link/.. intact so staging and syncing use the directory the kernel
+// resolves when creating the output file.
+func outputParent(path string) string {
+	dir, _ := filepath.Split(path)
+	if dir == "" {
+		return "."
+	}
+	return dir
+}
+
+func writeNewFileData(path string, data []byte) error {
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return err
 	}
-	_, err = f.Write(data)
+	if err := writeAndSync(f, data); err != nil {
+		os.Remove(path)
+		return err
+	}
+	return nil
+}
+
+func writeAndSync(f *os.File, data []byte) error {
+	_, err := f.Write(data)
 	if err == nil {
 		err = f.Sync()
 	}
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		os.Remove(path)
-	}
-	return err
+	return errors.Join(err, f.Close())
 }
 
 // file is the JSON vault format. Byte fields are base64.
 type file struct {
-	Format    string  `json:"format"`
-	Version   int     `json:"version"`
-	KDF       kdf     `json:"kdf"`
-	MasterKey sealed  `json:"masterKey"`
-	Keys      []entry `json:"keys"`
+	Format            string  `json:"format"`
+	Version           int     `json:"version"`
+	KDF               kdf     `json:"kdf"`
+	MasterKey         sealed  `json:"masterKey"`
+	Keys              []entry `json:"keys"`
+	HistoryCheckpoint *sealed `json:"historyCheckpoint,omitempty"`
+
+	addrs         []common.Address // decrypted addresses of Keys, set by unlock
+	trackedMaster sealed           // prepared during legacy unlock for its first tracked signing operation
 }
 
 type kdf struct {
@@ -289,8 +400,8 @@ type sealed struct {
 }
 
 type entry struct {
-	Address common.Address `json:"address"`
-	Key     sealed         `json:"key"`
+	Account sealed `json:"account"`
+	Key     sealed `json:"key"`
 }
 
 // newFile creates an empty vault file with a fresh master key, wrapped
@@ -308,7 +419,10 @@ func newFile(password string, n int) (*file, []byte, error) {
 		return nil, nil, err
 	}
 	defer clear(wrap)
-	if f.MasterKey, err = seal(wrap, master, []byte(masterKeyAAD)); err != nil {
+	if f.MasterKey, err = seal(wrap, master, []byte(trackedMasterAAD)); err != nil {
+		return nil, nil, err
+	}
+	if err = f.setHistoryHead(master, zeroHistoryHead); err != nil {
 		return nil, nil, err
 	}
 	return f, master, nil
@@ -318,33 +432,97 @@ func parseFile(data []byte) (*file, error) {
 	var f file
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&f); err != nil {
+	err := dec.Decode(&f)
+	// Older formats also have unknown entry fields. Report the version first.
+	if f.Format == fileFormat && f.Version != fileVersion {
+		return nil, fmt.Errorf("unsupported LocalVault file version %d (expected %d)", f.Version, fileVersion)
+	}
+	if err != nil {
 		return nil, fmt.Errorf("not a LocalVault file: %w", err)
 	}
-	if f.Format != fileFormat || f.Version != fileVersion {
-		return nil, fmt.Errorf("not a LocalVault file (format %q, version %d)", f.Format, f.Version)
+	if f.Format != fileFormat {
+		return nil, fmt.Errorf("not a LocalVault file (format %q)", f.Format)
+	}
+	if len(bytes.Trim(data[dec.InputOffset():], " \t\r\n")) != 0 {
+		return nil, errors.New("unexpected data after LocalVault file")
 	}
 	// Bound the cost so a planted file cannot exhaust memory.
 	k := f.KDF
 	if k.Name != "scrypt" || k.R != 8 || k.P != 1 || k.N < 2 || k.N > 1<<20 || k.N&(k.N-1) != 0 || len(k.Salt) < 16 {
 		return nil, errors.New("unsupported key derivation parameters in vault file")
 	}
+	if !f.MasterKey.hasSize(32) {
+		return nil, errors.New("invalid encrypted master key in vault file")
+	}
+	for i, e := range f.Keys {
+		if !e.Account.hasSize(common.AddressLength) || !e.Key.hasSize(32) {
+			return nil, fmt.Errorf("invalid encrypted account or key in vault entry %d", i+1)
+		}
+	}
+	if f.HistoryCheckpoint != nil && !f.HistoryCheckpoint.hasSize(8+32) {
+		return nil, errors.New("invalid encrypted history checkpoint in vault file")
+	}
 	return &f, nil
+}
+
+// Native v2 seals use 12-byte AES-GCM nonces and 16-byte tags.
+func (s sealed) hasSize(plaintextSize int) bool {
+	return len(s.Nonce) == 12 && len(s.Ciphertext) == plaintextSize+16
 }
 
 func (k kdf) derive(password string) ([]byte, error) {
 	return scrypt.Key([]byte(password), k.Salt, k.N, k.R, k.P, 32)
 }
 
+// unlock returns the master key and decrypts the account addresses.
 func (f *file) unlock(password string) ([]byte, error) {
+	master, err := f.decryptMaster(password, true)
+	if err != nil {
+		return nil, err
+	}
+	f.addrs = make([]common.Address, len(f.Keys))
+	seen := make(map[common.Address]struct{}, len(f.Keys))
+	for i, e := range f.Keys {
+		b, err := open(master, e.Account, []byte(accountAAD))
+		if err != nil || len(b) != common.AddressLength {
+			clear(master)
+			return nil, fmt.Errorf("vault entry %d is corrupt or was tampered with", i+1)
+		}
+		addr := common.BytesToAddress(b)
+		if _, exists := seen[addr]; exists {
+			clear(master)
+			return nil, fmt.Errorf("vault entry %d contains a duplicate account address", i+1)
+		}
+		seen[addr] = struct{}{}
+		f.addrs[i] = addr
+	}
+	return master, nil
+}
+
+func (f *file) unwrapMaster(password string) ([]byte, error) {
+	return f.decryptMaster(password, false)
+}
+
+func (f *file) decryptMaster(password string, prepareUpgrade bool) ([]byte, error) {
 	wrap, err := f.KDF.derive(password)
 	if err != nil {
 		return nil, err
 	}
 	defer clear(wrap)
-	master, err := open(wrap, f.MasterKey, []byte(masterKeyAAD))
+	aad := masterKeyAAD
+	if f.HistoryCheckpoint != nil {
+		aad = trackedMasterAAD
+	}
+	master, err := open(wrap, f.MasterKey, []byte(aad))
 	if err != nil || len(master) != 32 {
 		return nil, ErrWrongPassword
+	}
+	if prepareUpgrade && f.HistoryCheckpoint == nil {
+		f.trackedMaster, err = seal(wrap, master, []byte(trackedMasterAAD))
+		if err != nil {
+			clear(master)
+			return nil, err
+		}
 	}
 	return master, nil
 }
@@ -356,11 +534,16 @@ func (f *file) add(master []byte, k *ecdsa.PrivateKey) error {
 	}
 	priv := crypto.FromECDSA(k)
 	defer clear(priv)
+	account, err := seal(master, addr.Bytes(), []byte(accountAAD))
+	if err != nil {
+		return err
+	}
 	s, err := seal(master, priv, entryAAD(addr))
 	if err != nil {
 		return err
 	}
-	f.Keys = append(f.Keys, entry{Address: addr, Key: s})
+	f.Keys = append(f.Keys, entry{Account: account, Key: s})
+	f.addrs = append(f.addrs, addr)
 	return nil
 }
 
@@ -369,6 +552,11 @@ func (f *file) key(master []byte, addr common.Address) (*ecdsa.PrivateKey, error
 	if i < 0 {
 		return nil, fmt.Errorf("%w: %s", ErrNotFound, addr.Hex())
 	}
+	return f.keyAt(master, i)
+}
+
+func (f *file) keyAt(master []byte, i int) (*ecdsa.PrivateKey, error) {
+	addr := f.addrs[i]
 	priv, err := open(master, f.Keys[i].Key, entryAAD(addr))
 	if err != nil {
 		return nil, fmt.Errorf("vault entry for %s is corrupt or was tampered with", addr.Hex())
@@ -383,12 +571,7 @@ func (f *file) key(master []byte, addr common.Address) (*ecdsa.PrivateKey, error
 }
 
 func (f *file) find(addr common.Address) int {
-	for i, e := range f.Keys {
-		if e.Address == addr {
-			return i
-		}
-	}
-	return -1
+	return slices.Index(f.addrs, addr)
 }
 
 func entryAAD(addr common.Address) []byte {
@@ -430,14 +613,11 @@ func newGCM(key []byte) (cipher.AEAD, error) {
 
 // readLimited reads a regular file of at most maxFileSize bytes.
 func readLimited(path string) ([]byte, error) {
-	f, err := os.Open(path)
+	f, err := regularFile(path, 0)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() {
-		return nil, fmt.Errorf("%s is not a regular file", path)
-	}
 	data, err := io.ReadAll(io.LimitReader(f, maxFileSize+1))
 	if err != nil {
 		return nil, err

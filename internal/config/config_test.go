@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Donnywork/localvault/internal/signer"
@@ -81,5 +82,74 @@ func TestLoadRejectsWritableByOthers(t *testing.T) {
 		if _, err := Load(write(t, `{}`, mode)); err == nil {
 			t.Fatalf("accepted mode %v", mode)
 		}
+	}
+}
+
+func TestSet(t *testing.T) {
+	dir := write(t, `{"maxFeePerGasGwei": 20}`, 0o600)
+	cur, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Set(dir, cur, "maxGas", 150_000); err != nil {
+		t.Fatal(err)
+	}
+	lim, err := Load(dir)
+	if err != nil || lim.MaxGas != 150_000 || lim.MaxFeePerGas.String() != "20000000000" {
+		t.Fatalf("after set: %+v, %v", lim, err)
+	}
+	fi, err := os.Stat(Path(dir))
+	if err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("mode %v, %v", fi.Mode(), err)
+	}
+	// A missing file is created with only the changed setting.
+	empty := t.TempDir()
+	if err := Set(empty, signer.DefaultLimits(), "maxFeePerGasGwei", 80); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(Path(empty)); string(data) != "{\"maxFeePerGasGwei\":80}\n" {
+		t.Fatalf("new file %q", data)
+	}
+}
+
+func TestSetRejects(t *testing.T) {
+	dir := write(t, `{"maxGas": 30000}`, 0o600)
+	for key, v := range map[string]uint64{"maxGas": 20_999, "maxFeePerGasGwei": 0, "maxgas": 50_000} {
+		if err := Set(dir, signer.DefaultLimits(), key, v); err == nil {
+			t.Errorf("accepted %s=%d", key, v)
+		}
+	}
+	if lim, err := Load(dir); err != nil || lim.MaxGas != 30_000 {
+		t.Fatalf("file changed: %+v, %v", lim, err)
+	}
+	if err := Set(write(t, `{}`, 0o666), signer.DefaultLimits(), "maxGas", 50_000); err == nil {
+		t.Fatal("edited a file writable by others")
+	}
+}
+
+func TestConcurrentApprovals(t *testing.T) {
+	dir := t.TempDir()
+	reviewed := signer.DefaultLimits()
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	for key, value := range map[string]uint64{"maxGas": 200_000, "maxFeePerGasGwei": 100} {
+		go func() {
+			<-start
+			results <- Set(dir, reviewed, key, value)
+		}()
+	}
+	close(start)
+	saved := 0
+	for range 2 {
+		err := <-results
+		if err == nil {
+			saved++
+		} else if !strings.Contains(err.Error(), "limits changed during approval") {
+			t.Fatal(err)
+		}
+	}
+	lim, err := Load(dir)
+	if saved != 1 || err != nil || lim.MaxGas*lim.MaxFeePerGas.Uint64() != 10_000_000_000_000_000 {
+		t.Fatalf("expected exactly one approved 0.01 ETH ceiling, got %d saves, limits %+v, error %v", saved, lim, err)
 	}
 }

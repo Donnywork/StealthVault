@@ -52,7 +52,7 @@ func paste(t *testing.T, chunks ...string) (string, string, error) {
 		}
 	}
 	var echo bytes.Buffer
-	line, err := readPaste(ft, &echo, 64)
+	line, err := readInput(ft, &echo, 64, cliRequest)
 	if len(ft.chunks) != 0 {
 		t.Fatalf("input left unread for the shell: %q", ft.chunks)
 	}
@@ -94,6 +94,19 @@ func TestReadPasteRejectsTrailingInput(t *testing.T) {
 	}
 }
 
+func TestInterruptAfterPasteEnter(t *testing.T) {
+	for name, chunks := range map[string][]string{
+		"same read":  {"env\r\x04", "remaining bytes", "<quiet>"},
+		"later read": {"env\n", "extra", "\x03", "remaining bytes", "<quiet>"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, _, err := paste(t, chunks...); !errors.Is(err, ErrInterrupted) {
+				t.Fatalf("expected a drained interrupt, got %v", err)
+			}
+		})
+	}
+}
+
 func TestReadPasteDrainsLargePaste(t *testing.T) {
 	chunks := []string{"env\r"}
 	for range 1200 { // about 5 MB of filler, then a command
@@ -120,5 +133,34 @@ func TestReadPasteRejectsBadBytes(t *testing.T) {
 				t.Fatalf("accepted %q (echo %q)", in, echo)
 			}
 		})
+	}
+}
+
+func TestBlankPasteCancelsOnlyAfterDraining(t *testing.T) {
+	for _, tc := range []struct {
+		input string
+		err   error
+	}{{"\r", nil}, {"\ryes\n", ErrTrailingInput}} {
+		ft := &fakeTerm{t: t, chunks: [][]byte{[]byte(tc.input), nil}}
+		var echo bytes.Buffer
+		data, err := readInput(ft, &echo, 64, sessionRequest)
+		if !errors.Is(err, tc.err) || len(data) != 0 || len(ft.chunks) != 0 {
+			t.Fatalf("blank paste %q: data=%q err=%v left=%d", tc.input, data, err, len(ft.chunks))
+		}
+	}
+}
+
+func TestPathInputPreservesLongUnicodePaths(t *testing.T) {
+	path := strings.Repeat("a/長/", 250) + "backup file.lvbackup"
+	chunks := [][]byte{[]byte(path + "é"), {0x7f, '\r'}, nil}
+	term := &fakeTerm{t: t, chunks: chunks}
+	var echo bytes.Buffer
+	line, err := readInput(term, &echo, 4096, pathInput)
+	if err != nil || string(line) != path || len(term.chunks) != 0 {
+		t.Fatalf("path has %d bytes after reading %d, err=%v", len(line), len(path), err)
+	}
+	term.chunks = [][]byte{[]byte("archive\nmore input\n"), nil}
+	if _, err := readInput(term, &echo, 4096, pathInput); !errors.Is(err, ErrTrailingInput) {
+		t.Fatalf("accepted trailing input after a path: %v", err)
 	}
 }
