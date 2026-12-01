@@ -1,4 +1,6 @@
 .DS_Store
+/.tools/
+.ruff_cache/
 /localvault
 /lvtool
 *.test
@@ -6,7 +8,11 @@
 UTC--*
 vault.json
 vault.json.tmp
+.vault-*.tmp
+.localvault-archive-*
 vault.lock
+history.sqlite*
+*.lvbackup
 *.key
 req*.json
 resp*.json

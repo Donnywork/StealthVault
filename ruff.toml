@@ -1,0 +1,6 @@
+target-version = "py39"
+line-length = 100
+include = ["*.py", "*.pyi"]
+
+[lint]
+extend-select = ["B", "C901", "I"]
