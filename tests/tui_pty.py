@@ -123,9 +123,10 @@ class Terminal(contextlib.AbstractContextManager):
                 else b"No signed response was written"
             )
         self.expect(b"VAULT_EXIT=" + str(expected_code).encode() + rb"\r\n")
-        assert termios.tcgetattr(self.slave) == self.original_mode, "terminal mode not restored"
         self.line(b"sentinel")
         assert self.expect(rb"NEXT=<([^\r\n]*)>")[1] == b"sentinel", "paste left for shell"
+        # macOS can keep PENDIN set after restoring canonical mode until the next read.
+        assert termios.tcgetattr(self.slave) == self.original_mode, "terminal mode not restored"
         assert self.proc.wait(timeout=5) == expected_code
 
     def delayed_tail(self):
