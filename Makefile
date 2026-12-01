@@ -7,7 +7,7 @@ RUFF := $(TOOL_DIR)/bin/ruff
 # Include platform-specific Go files on either OS.
 GO_FILES = find . -type d \( -name .git -o -name .tools -o -name vendor \) -prune -o -type f -name '*.go'
 
-.PHONY: help check build fmt fmt-check lint test
+.PHONY: help check build fmt fmt-check lint test test-go test-pty
 
 help: ## List available commands
 	@printf 'Usage: make <command>\n\n'
@@ -36,8 +36,12 @@ lint: $(RUFF) ## Run Go and Python lint checks and verify module metadata
 	go mod tidy -diff
 	$(RUFF) check .
 
-test: ## Run Go race tests and interactive terminal tests
+test: test-go test-pty ## Run Go race tests and interactive terminal tests
+
+test-go:
 	go test -race ./...
+
+test-pty:
 	python3 tests/tui_pty.py
 
 $(RUFF):

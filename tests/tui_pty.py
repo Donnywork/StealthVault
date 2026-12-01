@@ -123,6 +123,9 @@ class Terminal(contextlib.AbstractContextManager):
                 else b"No signed response was written"
             )
         self.expect(b"VAULT_EXIT=" + str(expected_code).encode() + rb"\r\n")
+        # A readiness check processes macOS's transient PENDIN flag after canonical
+        # mode is restored, without consuming input or letting the shell exit.
+        select.select([self.slave], [], [], 0)
         assert termios.tcgetattr(self.slave) == self.original_mode, "terminal mode not restored"
         self.line(b"sentinel")
         assert self.expect(rb"NEXT=<([^\r\n]*)>")[1] == b"sentinel", "paste left for shell"
