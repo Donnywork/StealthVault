@@ -33,9 +33,9 @@ cd "$RUN"
 ./localvault tui -vault "$RUN/recipient.lvault"
 ```
 
-At the vault’s `>` prompt, enter one command at a time. SA1 creates `recipient.lvault` on the first account save.
+At the vault’s `>` prompt, enter one command at a time.
 
-1. Type `unlock`. Choose a new vault password and repeat it.
+1. Type `unlock`. Choose a new vault password and repeat it to create `recipient.lvault`.
 2. Type `new`. Save the printed **account address** (`0x…`). You’ll add it to WalletChan.
 3. Type `stealth`, then `init`, then `1` to select the account. Save the full **meta-address** (`st:eth:0x…`) for registration in step 3.
 4. Leave the source unlocked. In a second terminal in the run directory, run `cp recipient.lvault recipient-copy.lvault` and `./localvault verify recipient-copy.lvault`. Enter the original password. Open `./localvault tui -vault recipient-copy.lvault`, unlock, then use `stealth → show → 1` to compare the meta-address. Use this renamed copy for registration, scanning and withdrawal below.

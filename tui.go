@@ -65,12 +65,16 @@ func (s *vaultSession) lock() {
 }
 
 func (s *vaultSession) menu() string {
-	vault := fmt.Sprintf("Active vault: %q\n", s.store.File)
 	if s.vault == nil {
-		return vault + "[Locked]  unlock | verify | quit (q)"
+		label := "Active vault"
+		if _, err := os.Lstat(s.store.File); errors.Is(err, os.ErrNotExist) {
+			label = "Creating new vault"
+		}
+		return fmt.Sprintf("%s: %q\n[Locked]  unlock | verify | quit (q)", label, s.store.File)
 	}
-	if !s.vault.Saved() {
-		return vault + "[Setup]  new | import | verify | lock | quit (q)\nChoose new or import to save the first account. Lock or quit to discard setup."
+	vault := fmt.Sprintf("Active vault: %q\n", s.store.File)
+	if !s.vault.HasAccounts() {
+		return vault + "[Unlocked]  new | import | verify | lock | quit (q)\nChoose new or import to add the first account."
 	}
 	menu := vault + "[Unlocked]  sign | history (Transaction history) | accounts | stealth | new | import | export | verify | config | lock | quit (q)"
 	if s.response != nil {
@@ -153,6 +157,10 @@ func (s *vaultSession) action(choice string) error {
 			if err != nil {
 				return err
 			}
+			if err := v.SaveIfNew(); err != nil {
+				v.Close()
+				return err
+			}
 			s.vault = v
 			s.store.File = v.Path()
 		}
@@ -170,8 +178,8 @@ func (s *vaultSession) action(choice string) error {
 		}
 		return errors.New("choose a command from the menu")
 	}
-	if !s.vault.Saved() && choice != "new" && choice != "import" {
-		return errors.New("choose new or import to save the first account")
+	if !s.vault.HasAccounts() && choice != "new" && choice != "import" {
+		return errors.New("choose new or import to add the first account")
 	}
 	switch choice {
 	case "sign":

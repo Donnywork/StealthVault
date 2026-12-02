@@ -21,7 +21,9 @@ The 32-byte scrypt result wraps a fresh random 32-byte master using AES-256-GCM.
 
 ## Payload
 
-The fixed prefix contains `maxGas`, `maxFeePerGasGwei` and the history high-water ID (8 bytes each), then the account and history record counts (4 bytes each). All five fields are required. New vaults materialize both current default limits. At least one account must exist in a published snapshot.
+The fixed prefix contains `maxGas`, `maxFeePerGasGwei` and the history high-water ID (8 bytes each), then the account and history record counts (4 bytes each). All five fields are required. New vaults materialize both current default limits. A vault with zero accounts has zero history records and a zero high-water ID. Its payload consists only of the fixed prefix.
+
+Earlier version 1 readers can open the vault once the first account has been added.
 
 Each account, followed by each record in ascending ID order, occupies one frame. A frame contains a 4-byte byte count followed by one UTF-8 JSON object of exactly that length, including optional JSON whitespace. The final frame ends at EOF. All seals use standard padded base64 for their 12-byte `nonce` and their `ciphertext` with appended tag.
 

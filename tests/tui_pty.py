@@ -12,11 +12,13 @@ import shlex
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import termios
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 VERIFY_PROMPT = b"Vault file to verify (Enter to go back): "
 
@@ -275,6 +277,51 @@ class TestTUI(unittest.TestCase):
                             self.assertIn(message, output)
                 t.menu(b"q")
                 t.finish(0)
+
+    def test_quit_after_creating_empty_vault(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp).resolve()
+            config = d / ("Library/Application Support" if sys.platform == "darwin" else ".config")
+            env = {
+                "HOME": str(d),
+                "XDG_CONFIG_HOME": "",
+                "LOCALVAULT_FILE": "",
+                "LOCALVAULT_KEYSTORE": "",
+            }
+            pw = b"throwaway vault password"
+            for arg, path in (
+                (None, config / "LocalVault/personal.lvault"),
+                ("vault", d / "vault"),
+            ):
+                with self.subTest(arg=arg), patch.dict(os.environ, env):
+                    with Terminal(self.vault, arg, cwd=d) as t:
+                        creating = re.escape(os.fsencode(f'Creating new vault: "{path}"'))
+                        active = re.escape(os.fsencode(f'Active vault: "{path}"'))
+                        t.expect(creating)
+                        t.menu(b"unlock")
+                        t.answer(b"New vault password: ", pw)
+                        t.answer(b"Repeat vault password: ", b"mismatch")
+                        t.expect(b"passwords do not match")
+                        t.expect(creating)
+                        self.assertFalse(path.exists())
+                        t.menu(b"unlock")
+                        t.answer(b"New vault password: ", pw)
+                        t.answer(b"Repeat vault password: ", pw)
+                        t.expect(active)
+                        self.assertTrue(path.is_file())
+                        t.menu(b"q")
+                        t.finish(0)
+                    with Terminal(self.vault, arg, cwd=d) as t:
+                        t.expect(active)
+                        t.menu(b"unlock")
+                        t.answer(b"Vault password: ", pw)
+                        t.expect(b"Choose new or import to add the first account")
+                        t.menu(b"q")
+                        t.finish(0)
+                    with Terminal(self.vault, path, "verify") as t:
+                        t.answer(b"Vault password: ", pw)
+                        t.expect(b"0 accounts, 0 transaction records")
+                        t.finish(0)
 
     def test_cli_publication(self):
         with tempfile.TemporaryDirectory() as tmp, contextlib.ExitStack() as resources:
@@ -647,7 +694,7 @@ class TestTUI(unittest.TestCase):
                     t.expect(prompt)
                     t.line(b"throwaway-test-password")
                 setup = t.expect(rb"(?s)^(.*?)\r\n> ")[1]
-                self.assertIn(b"[Setup]  new | import", setup)
+                self.assertIn(b"[Unlocked]  new | import", setup)
                 self.assertNotIn(b"history", setup)
                 t.line(b"config")
                 t.expect(b"choose new or import")

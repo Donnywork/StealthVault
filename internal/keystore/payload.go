@@ -73,7 +73,7 @@ func decodeFile(data []byte) (*file, error) {
 	}
 	f.HighWater = int64(be.Uint64(data[16:]))
 	keys, records := be.Uint32(data[24:]), be.Uint32(data[28:])
-	if keys == 0 || int64(records) > f.HighWater {
+	if (keys == 0 && f.HighWater != 0) || int64(records) > f.HighWater {
 		return nil, errors.New("invalid account count or history high-water ID")
 	}
 	data = data[32:]
