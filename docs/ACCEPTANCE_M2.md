@@ -33,7 +33,7 @@ Use two terminal tabs and a fresh Chrome profile. **Vault** is the tab with the 
   "$RUN/localvault" version
   ```
 
-  **Expect** Go 1.27.3 or newer, passing format, lint and Go race checks, `OK` at the end of the terminal test, and `localvault 0.0.2-m2`. The first run installs the pinned Python formatter. The terminal test uses its own temporary vault and exercises long pastes, concurrent settings approvals, and interruption during CLI response output. On macOS, run `go test -count=1 -v ./internal/tty -run TestNativePasteboardRoundTrip` in the local desktop session and check for a pass. It uses a private pasteboard. If the pasteboard is unavailable, record the skip and verify the first paste in step 4.4. Stop on a failing check and record its output.
+  **Expect** Go 1.27.3 or newer, passing format, lint and Go race checks, and `OK` at the end of the terminal test. Record the output of `"$RUN/localvault" version` in the results table. The first run installs the pinned Python formatter. The terminal test uses its own temporary vault and exercises long pastes, concurrent settings approvals, and interruption during CLI response output. On macOS, run `go test -count=1 -v ./internal/tty -run TestNativePasteboardRoundTrip` in the local desktop session and check for a pass. It uses a private pasteboard. If the pasteboard is unavailable, record the skip and verify the first paste in step 4.4. Stop on a failing check and record its output.
 
 - [ ] **1.3 Build and load WalletChan.** In **Shell**, use the checkout’s Node and pnpm versions. With nvm and Corepack installed:
 

@@ -297,6 +297,11 @@ func TestRecordValidationBeyondFirstPage(t *testing.T) {
 		{"zero ID", func(f *file) { f.Records[0].ID = 0 }},
 		{"low high-water", func(f *file) { f.HighWater = 0 }},
 		{"history without accounts", func(f *file) { f.Keys = nil }},
+		{"positive high-water in empty vault", func(f *file) {
+			f.Keys = nil
+			f.Records = nil
+			f.HighWater = 1
+		}},
 		{"wrong response", func(f *file) { f.Records[0].Response = []byte("{}") }},
 		{"invalid limits", func(f *file) { f.Settings.MaxGas = 0 }},
 		{"duplicate accounts", func(f *file) { f.Keys = append(f.Keys, f.Keys[0]) }},

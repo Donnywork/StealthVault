@@ -323,6 +323,33 @@ class TestTUI(unittest.TestCase):
                         t.expect(b"0 accounts, 0 transaction records")
                         t.finish(0)
 
+    def test_retry_after_failed_first_save(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "vault"
+            pw = b"throwaway vault password"
+            with Terminal(self.vault, path) as t:
+                t.menu(b"unlock")
+                t.answer(b"New vault password: ", pw)
+                t.expect(b"Repeat vault password: ")
+                # Occupy the reserved path just before the TUI publishes its first snapshot.
+                path.write_bytes(b"existing file")
+                t.line(pw)
+                t.expect(rb"Error: [^\r\n]*file exists")
+                t.expect(rb"\[Locked\]")
+                self.assertEqual(path.read_bytes(), b"existing file")
+
+                path.unlink()
+                t.menu(b"unlock")
+                t.answer(b"New vault password: ", pw)
+                t.answer(b"Repeat vault password: ", pw)
+                t.expect(rb"\[Unlocked\]")
+                t.menu(b"q")
+                t.finish(0)
+            with Terminal(self.vault, path, "verify") as t:
+                t.answer(b"Vault password: ", pw)
+                t.expect(b"0 accounts, 0 transaction records")
+                t.finish(0)
+
     def test_cli_publication(self):
         with tempfile.TemporaryDirectory() as tmp, contextlib.ExitStack() as resources:
             d = Path(tmp).resolve()
