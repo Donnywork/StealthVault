@@ -179,7 +179,7 @@ type Vault struct {
 	digest [sha256.Size]byte // complete snapshot used to build the session
 }
 
-func (v *Vault) Saved() bool              { return v.lock.Exists() }
+func (v *Vault) HasAccounts() bool        { return len(v.file.Keys) > 0 }
 func (v *Vault) Path() string             { return v.lock.Path() }
 func (v *Vault) Matches(path string) bool { return v.lock.Matches(path) }
 func (v *Vault) Close() {
@@ -212,12 +212,17 @@ func (v *Vault) SetLimit(key string, value uint64) error {
 	return v.replace(&next)
 }
 
+// SaveIfNew publishes a newly initialized vault, even before its first account.
+func (v *Vault) SaveIfNew() error {
+	if v.lock.Exists() {
+		return nil
+	}
+	return v.replace(v.file)
+}
+
 func (v *Vault) replace(next *file) error {
 	if len(v.master) == 0 {
 		return errors.New("vault is locked. Reopen it before saving")
-	}
-	if len(next.Keys) == 0 {
-		return errors.New("choose new or import to save the first account")
 	}
 	plain, err := next.encode(v.store.limit() - snapshot.HeaderSize - snapshot.TagSize)
 	if err != nil {

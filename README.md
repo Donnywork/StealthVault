@@ -103,7 +103,7 @@ Run `./localvault tui` from the build directory. Use `-vault FILE` to select
 a different vault. Type a menu command and press Enter. Use `q` or `quit` to
 exit. `unlock` prompts for the vault password. `accounts` lists the addresses
 once the vault is unlocked.
-For a new vault, `new` or `import` saves the first account and its password. Locking or quitting before that discards the setup.
+If the selected file is missing, the TUI shows `Creating new vault`. Choose `unlock` and confirm a new password to save the empty vault. You can quit with `q` and return later to add the first account with `new` or `import`.
 
 1. Copy the request from WalletChan. Choose `sign`, paste the one-line JSON,
    and press Enter. To go back, press Enter with the paste field empty. Check the full addresses, amount, fees and maximum cost.
