@@ -20,16 +20,14 @@ recovery. Plan on about 20 minutes. Tick each box as you go. If any
 
 ## 0. Setup
 
-All work happens in a scratch folder with its own keystore, so your default
-keystore (`~/Library/Application Support/LocalVault/keystore`) is never
-touched.
+These commands select `personal.lvault` in the scratch folder. The default macOS vault is `~/Library/Application Support/LocalVault/personal.lvault`.
 
 ```sh
 cd path/to/localvault        # your checkout of this repository
 LV_SRC=$PWD
 make build OUT_DIR="$HOME/lv-acceptance"
 cd ~/lv-acceptance
-export LOCALVAULT_KEYSTORE=~/lv-acceptance/keystore
+export LOCALVAULT_FILE=~/lv-acceptance/personal.lvault
 nonet() { sandbox-exec -p '(version 1)(allow default)(deny network*)' "$@"; }
 ```
 
@@ -51,15 +49,13 @@ a new terminal tab, run the `LV_SRC`, `export` and `nonet` lines again.
 - [ ] **1.1** `nonet ./localvault new`
   This is the first run, so it creates the vault. Enter a vault password of
   at least 8 characters, twice. Keep it; you need it below.
-  **Expect:** `Creating a new vault in …/keystore`, `Added a new key to
-  …/keystore/vault.json`, then the address on its own line (`0x…`, mixed
-  case).
+  Check the displayed vault path and record the mixed-case account address.
 
 - [ ] **1.2 Password rules.** Use a scratch folder so your vault is not
-  touched: `nonet ./localvault new -keystore ./pw-test` and enter `short`.
+  touched: `nonet ./localvault new -vault ./pw-test.lvault` and enter `short`.
   **Expect:** `vault password must be at least 8 characters`. Run it again
   with two different passwords.
-  **Expect:** `passwords do not match`. Then `ls pw-test` fails (nothing
+  **Expect:** `passwords do not match`. Then `ls pw-test.lvault` fails (nothing
   was created).
 
 - [ ] **1.3 Second key, same password.** `nonet ./localvault new`, then
@@ -73,57 +69,15 @@ a new terminal tab, run the `LV_SRC`, `export` and `nonet` lines again.
   1.3. Set the first one for later steps (this asks for the password again): `FROM=$(./localvault accounts | head -1); echo $FROM`
 
 - [ ] **1.5 Permissions and encryption.**
-  `stat -f '%Sp %N' keystore keystore/vault.json`
-  **Expect:** `drwx------` on the folder and `-rw-------` on the file.
-  Then run `cat keystore/vault.json`.
-  **Expect:** `"format": "localvault-vault"`, `"name": "scrypt"`, a
-  `masterKey`, and one entry per account with an encrypted `account` and
-  `key`, but no plaintext address or private key.
+  Run `stat -f '%Sp %N' personal.lvault` on macOS. Expect mode `-rw-------`. Inspect the eight-byte file identifier with `hexdump -C -n 8 personal.lvault`.
 
-## 2. Vault-copy import and key export compatibility
+## 2. Verify a vault copy and exchange one key
 
-Use the [M2 backup and restore steps](ACCEPTANCE_M2.md#2-create-two-accounts-and-rehearse-recovery-before-funding) for full-vault recovery. This section checks key import and export compatibility.
-
-- [ ] **2.1 Make a vault-copy test fixture.**
-  `mkdir -p backup && cp keystore/vault.json backup/`
-
-- [ ] **2.2 The backup decrypts.**
-  `nonet ./localvault verify-backup backup/vault.json`, then your vault
-  password.
-  **Expect:** `OK: backup/vault.json decrypts to 2 key(s):` and both
-  addresses.
-
-- [ ] **2.3 Wrong password is refused.** Repeat 2.2 with a wrong password.
-  **Expect:** `wrong password`, exit code 1 (check with `echo $?`).
-
-- [ ] **2.4 Import keys into an empty vault.**
-  `nonet ./localvault import -keystore ./restore-test backup/vault.json`.
-  Enter the backup's (vault) password, then choose a password for the new
-  vault, twice. Then run `./localvault accounts -keystore ./restore-test`.
-  **Expect:** `Imported 0x…` twice, and `accounts` prints the same two
-  addresses as 1.4.
-
-- [ ] **2.5 No duplicates.** Run the same `import` again (backup password,
-  then the restore-test vault password).
-  **Expect:** `account 0x… is already in the vault`.
-
-- [ ] **2.6 Export one key, AES-256 (default).**
-  `nonet ./localvault export $FROM backup/one.json`. Enter your vault
-  password, then a new export password, twice.
-  **Expect:** `Exported 0x… to backup/one.json (localvault format)`. Then
-  `nonet ./localvault verify-backup backup/one.json` with the export
-  password shows exactly `$FROM`.
-
-- [ ] **2.7 Export one key, standard keystore v3 (AES-128).**
-  `nonet ./localvault export -format v3 $FROM backup/one-v3.json`, same
-  prompts. Then `grep -o '"cipher":"[^"]*"' backup/one-v3.json`.
-  **Expect:** `"cipher":"aes-128-ctr"`. If Foundry is installed,
-  `cast wallet address --keystore backup/one-v3.json` (export password)
-  prints `$FROM`.
-
-- [ ] **2.8 Export never overwrites.** Repeat 2.7.
-  **Expect:** an error that `backup/one-v3.json` already exists, before any password
-  prompt. Clean up with `rm -rf restore-test`.
+- [ ] Copy the vault with `cp personal.lvault recovered.lvault`. Run `nonet ./localvault verify recovered.lvault` and enter the original password. Expect two verified accounts. Repeat with a wrong password and expect exit code 1.
+- [ ] Run `./localvault accounts -vault recovered.lvault` and compare both addresses. Try `./localvault import -vault unused.lvault recovered.lvault`. Expect guidance to open the file with `-vault FILE` and an absent destination.
+- [ ] Export with `nonet ./localvault export "$FROM" one.key`. Choose a dedicated export password. Run `nonet ./localvault import -vault native-test.lvault one.key` and compare the imported address with `$FROM`. Repeating the import should report a duplicate.
+- [ ] Repeat with `export -format v3 "$FROM" one-v3.json` and `import -vault web3-test.lvault one-v3.json`. If Foundry is installed, check `cast wallet address --keystore one-v3.json`.
+- [ ] Repeat the export using the same output name. Expect an existing-file error before the password prompt.
 
 ## 3. Build test requests
 
@@ -169,7 +123,7 @@ cat req.json
 ## 5. Reject: no signature
 
 - [ ] **5.1** `nonet ./localvault sign req.json > reject.out; echo "exit=$?"`
-  Check the review. At `To sign this transaction, type the code XXXX …`,
+  Enter the vault password and check the review. At `To sign this transaction, type the code XXXX …`,
   just press Enter.
   **Expect:** `rejected by user`, `No signature was produced.` and `exit=3`.
   Then run `wc -c reject.out`, which **must** be `0`.
@@ -179,15 +133,13 @@ cat req.json
   code also rejects. Run it once more and note that the code changes on
   every run.
 
-- [ ] **5.3 Wrong password gives no signature.** Repeat 5.1, type the
-  shown code, then enter a wrong password.
+- [ ] **5.3 Wrong password gives no signature.** Repeat 5.1 with a wrong vault password.
   **Expect:** `wrong password`, `exit=1`, and an empty output file.
 
 ## 6. Approve and sign (the main acceptance check)
 
 - [ ] **6.1** `nonet ./localvault sign -o resp.json req.json`
-  Check the review, type the shown code (case doesn't matter), then enter
-  your password.
+  Unlock, check the review and type the shown code.
   **Expect:** `Signed. Transaction hash 0x…` and
   `Response envelope written to resp.json`.
 
@@ -256,17 +208,7 @@ Unless a step says otherwise, each command should end with
   **Expect:** `maxPriorityFeePerGas exceeds maxFeePerGas`. Then:
   `./lvtool request -from $FROM -to $TO -value 1 -max-fee 2000 | nonet ./localvault inspect; echo "exit=$?"`
   **Expect:** `maxFeePerGas 2000 gwei is above your maxFeePerGasGwei limit of 50`.
-- [ ] **8.3a Your own limits.** The config file lives inside the keystore
-  folder, here `~/lv-acceptance/keystore/config.json`:
-  `echo '{"maxGas": 200000, "maxFeePerGasGwei": 40}' > keystore/config.json && chmod 600 keystore/config.json`
-  Repeat the 200000-gas command from 8.2.
-  **Expect:** the review, with
-  `Your limits: gas ≤ 200000, max fee per gas ≤ 40 gwei` and no `REFUSED:` line.
-  Repeat the default request with `-max-fee 45`.
-  **Expect:** `maxFeePerGas 45 gwei is above your maxFeePerGasGwei limit of 40`.
-  Then `chmod 664 keystore/config.json` and run any `inspect`.
-  **Expect:** `config.json is writable by other users` and `exit=1`. Finish
-  with `rm keystore/config.json` to return to the defaults.
+- [ ] **8.3a Stored limits.** Use `nonet ./localvault config set maxGas 200000` and `nonet ./localvault config set maxFeePerGasGwei 40`. Unlock and confirm each change. Repeat the 200000-gas review from 8.2 with `inspect -vault "$LOCALVAULT_FILE"`. Check for a limit of 200000 gas and 40 gwei. Plain `inspect` should still use the defaults. Use the same config commands to set 100000 and 50 for the remaining checks.
 - [ ] **8.4 Unknown version.**
   `sed 's/"v":1/"v":2/' req.json | nonet ./localvault inspect; echo "exit=$?"`
   **Expect:** `unsupported envelope version`.
@@ -298,7 +240,7 @@ Unless a step says otherwise, each command should end with
 
 ## 9. Terminal safeguards
 
-- [ ] **9.1 Clipboard round trip.** Type or paste this whole command before pressing Enter: `pbcopy < req.json && pbpaste | nonet ./localvault sign -o clip-signed.json && pbcopy < clip-signed.json && pbpaste > clip.json && ./lvtool verify req.json clip.json`. Type the code and your password at the terminal prompts.
+- [ ] **9.1 Clipboard round trip.** Type or paste this whole command before pressing Enter: `pbcopy < req.json && pbpaste | nonet ./localvault sign -o clip-signed.json && pbcopy < clip-signed.json && pbpaste > clip.json && ./lvtool verify req.json clip.json`. Enter the vault password, review the transaction and type the approval code.
   **Expect:** `OK: …`.
 
 - [ ] **9.2 Interactive paste longer than 1024 bytes.** Build a valid
@@ -306,8 +248,7 @@ Unless a step says otherwise, each command should end with
   `python3 -c "import sys;s=open('req.json').read().strip();print(s.replace(',\"method\"',','+' '*1500+'\"method\"'),end='')" | pbcopy`
   Run `nonet ./localvault sign -o long.json`. At
   `Paste the request envelope and press Enter:`, press ⌘V, then Enter.
-  **Expect:** the review appears about half a second after Enter (not a
-  parse error). Press Enter at the code prompt to reject.
+  **Expect:** the vault prompts for its password. Unlock, check the review and press Enter at the code prompt to reject.
 
 These attack tests build a hostile clipboard with a command, so nothing
 sensitive is ever typed at the shell.
@@ -345,15 +286,15 @@ sensitive is ever typed at the shell.
   a clean shell prompt, and `ls /tmp/lv-leaked` failing as in 9.5.
 
 - [ ] **9.6 Ctrl-C at the password prompt restores the terminal.** Run
-  `nonet ./localvault sign req.json`, type the code, then press Ctrl-C at
+  `nonet ./localvault sign req.json`, then press Ctrl-C at
   the password prompt.
-  **Expect:** `Interrupted. No signed response was written to the output.` and the shell prompt
+  **Expect:** `Interrupted. No signed response was written.` and the shell prompt
   returns. Type a few characters: they **must be visible** (echo restored).
   If they aren't, run `stty sane` and record a failure.
 
 - [ ] **9.7 Ctrl-C during paste.** Run `nonet ./localvault sign; echo "exit=$?"`
   and press Ctrl-C at the paste prompt.
-  **Expect:** `Interrupted. No signed response was written to the output.`, `exit=130`, and
+  **Expect:** `Interrupted. No signed response was written.`, `exit=130`, and
   your typing is visible afterwards. Ctrl-D at the code or password prompt
   behaves the same way.
 
@@ -372,7 +313,7 @@ don't type the URL at the shell. Copy it from the provider's page, then run
 
 ```sh
 ./lvtool request -from $FROM -to <an address of yours> -value 0.001 -nonce 0 -max-fee 20 -tip 1 > live.json
-nonet ./localvault sign -o live-resp.json live.json   # code + password
+nonet ./localvault sign -o live-resp.json live.json   # password + code
 ./lvtool verify live.json live-resp.json
 RAW=$(python3 -c "import json;print(json.load(open('live-resp.json'))['result']['signedTx'])")
 curl -s -X POST -H 'content-type: application/json' \
@@ -396,11 +337,11 @@ curl -s -X POST -H 'content-type: application/json' \
 
 ```sh
 cd ~ && rm -rf ~/lv-acceptance /tmp/lv-viem /tmp/lv-leaked
-unset LOCALVAULT_KEYSTORE
+unset LOCALVAULT_FILE
 ```
 
 Only do this after recording results. The throwaway keys are gone once
-`keystore/` and `backup/` are deleted.
+the disposable vault files are deleted.
 
 ## Results
 

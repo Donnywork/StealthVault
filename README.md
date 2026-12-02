@@ -64,16 +64,17 @@ LocalVault can send a Sepolia stealth payment to a meta-address and scan for pay
 | `localvault config` | Show and explain the gas and fee limits. `config set KEY VALUE` changes one after a typed confirmation. |
 | `localvault inspect [FILE\|-]` | Decode and review a request without signing, including any reasons it would be refused. |
 | `localvault sign [-o FILE] [FILE\|-]` | Review, approve and sign. Writes the response envelope to stdout or to a new output file. |
-| `localvault backup [FILE]` | Save the keys, signing history, and fee limits in one encrypted `.lvbackup` file. Omit `FILE` to choose a path interactively, or type `backup` in the unlocked TUI. |
-| `localvault restore -keystore NEW_DIR FILE` | Verify the backup and restore the complete vault into a new directory. Also available as `restore` in the TUI. |
-| `localvault verify-backup FILE` | Check a saved backup or key file without restoring it. |
+| `localvault verify FILE` | Unlock the selected file read-only and verify every private key, profile, setting and transaction record. |
+| `localvault history clear -vault FILE -older-than 30d` | Preview removal across all accounts, then confirm. Use `-all` to clear every transaction. |
 | `localvault export [-format localvault\|v3] ADDRESS FILE` | Export one key with its own password (see "Key storage"). |
-| `localvault import FILE` | Add keys from a native vault copy or a single-key export. |
+| `localvault import FILE` | Add one ordinary account from an encrypted key export. |
 
-Use `localvault help COMMAND` for arguments and flags. Place `-keystore DIR` before positional arguments. The
-default is `$LOCALVAULT_KEYSTORE` when set. Otherwise the vault uses
-`LocalVault/keystore` under the OS user config directory (`~/Library/Application
+Use `localvault help COMMAND` for arguments and flags. Place `-vault FILE` before positional arguments. The
+default is `$LOCALVAULT_FILE` when set. Otherwise the vault uses
+`LocalVault/personal.lvault` under the OS user config directory (`~/Library/Application
 Support` on macOS, `$XDG_CONFIG_HOME` or `~/.config` on Linux).
+
+**Upgrading from 0.0.4-sa1.** Keep the previous executable and its vault directory together for access to stealth profiles and transaction history. Version 0.0.5-sa1 stores a vault in one file. To transfer an ordinary account, use the previous executable to run `localvault export -format v3 ADDRESS account.json`, then use the new executable to run `localvault import -vault personal.lvault account.json`. The export has its own password. Select the new file with `-vault FILE` or `LOCALVAULT_FILE`. If you used `LOCALVAULT_KEYSTORE`, unset it once you have chosen your new default.
 
 CLI signing requests can come from a file, from piped stdin, or from an interactive
 paste. Approval and passwords are **always** read from the terminal
@@ -98,7 +99,7 @@ The TUI also reports these details if response display or clipboard delivery fai
 
 ### Terminal session
 
-Run `./localvault tui` from the build directory. Use `-keystore DIR` to select
+Run `./localvault tui` from the build directory. Use `-vault FILE` to select
 a different vault. Type a menu command and press Enter. Use `q` or `quit` to
 exit. `unlock` prompts for the vault password. `accounts` lists the addresses
 once the vault is unlocked.
@@ -126,7 +127,7 @@ keeps the previous response. Submitting a new request clears the previous
 response, even if the request is refused. Locking or quitting also clears it.
 Copies in the clipboard, saved files and terminal scrollback remain. `lock` releases the vault for another process.
 
-### Offline signing history
+### Transaction history
 
 Unlock the TUI and type `history` to see signatures from both the TUI and
 `localvault sign`, newest first. Each **Signed** entry shows the local signing
@@ -139,33 +140,16 @@ pending request. Check WalletChan **Activity** for submission and confirmation.
 WalletChan keeps unresolved LocalVault submissions when you clear transaction
 history so it can continue tracking the receipt and reserve the nonce.
 
-Before approval the CLI checks the schema of any existing signing history.
-The unlocked TUI also checks its owner and checkpoint before asking for a request.
-Recording starts with the first approval using this build. Before releasing
-a response, LocalVault commits it to `history.sqlite` beside `vault.json`.
-Each record uses AES-256-GCM with a separate key derived from the vault master
-key using HKDF-SHA256. The file reveals record counts, order and sizes.
-The vault keeps an authenticated checkpoint so it can detect a missing database
-or deleted entries. A matching older vault and history restore the state at the
-time of that backup. If recording fails, LocalVault reports the error and
-withholds the response. If the database recorded the signature but the vault
-checkpoint failed, the message includes the request ID and transaction hash.
-Resolve the storage error and open `history` to recover the response before
-signing again.
+Both signing interfaces unlock the selected file before review. Each approved transaction saves its request, exact response bytes, signing time and effective policy in that file before delivery. A failed output write leaves the response recoverable. If LocalVault reports uncertain durability, reopen **Transaction history** and look for the reported request ID and hash before signing again. Personal messages support Show, Copy and Save while their session response is cached. Stealth scans are read-only.
 
-`config` shows the gas and fee limits in effect. At file prompts you can
-type a relative or absolute path, expand an initial `~/`, or paste the quoted
-path from a saved-file message. Single quotes and backslash escapes preserve
-spaces, including a space at the end of a filename. Backup, export and response
-files need a new filename in an existing writable directory. LocalVault protects
-the key, settings, lock and history paths in other vaults as well as the active
-one, including during setup and restore.
-Restore can create missing parent directories for the new vault. Paste a request only
-after `sign`.
+Use `clear` on any history page, or use the CLI. The preview shows the full path, cutoff with local time and offset, and counts across all accounts. Empty Enter cancels. A record at the cutoff survives. A clear preserves the IDs of surviving records and the next signature receives a new ID.
 
-`export` requires the vault password again and encrypts the key with a separate
-export password. After `new` or `import`, use `backup` to save a fresh
-`.lvbackup` file. The `verify` menu action can check a saved backup while locked.
+```sh
+localvault history clear -vault personal.lvault -older-than 30d
+localvault history clear -vault personal.lvault -all
+```
+
+At file prompts, enter an absolute or relative path or paste the quoted path from a save receipt. Export and response files need a fresh name in an existing directory. After creating a key or profile, importing a key or changing stored settings, copy the complete vault file to back up the new state.
 
 ### Terminal safeguards
 
@@ -226,129 +210,31 @@ raised limit again when you no longer need it.
 
 **Inspecting a refused request.** The transaction review shows `WARNING:` lines
 for unusual values and `REFUSED:` lines for policy or fee-limit violations.
-These violations stop signing before approval. CLI `inspect` skips account
-membership checks. CLI `sign` checks the sender after approval and unlock.
-The unlocked TUI checks the sender before showing the review. See the
-[unknown-sender walkthrough](docs/ACCEPTANCE.md#8-policy-and-malformed-input-rejections).
+These violations stop signing before approval. Standalone `inspect` uses built-in defaults, including when `LOCALVAULT_FILE` is set. Use `inspect -vault FILE REQUEST` to unlock the file and review with its stored limits. Both signing interfaces check the selected sender and profile before approval.
 
-**Changing a limit.** `localvault config` shows the settings file, the
-current and recommended values, and the worst-case fee. `localvault config
-set maxGas 150000`, or `config` in the TUI, explains the limit, shows the old
-and new worst-case fee, warns when the value is outside the recommended range,
-and saves only after you type the displayed code. If either limit changes
-during approval, repeat the review with the current values.
+**Changing a limit.** Unlock with `localvault config -vault FILE` to see current and recommended values. Use `localvault config -vault FILE set maxGas 150000` or choose `config` in the unlocked TUI. Review the old and new worst-case fee, then type the confirmation code. Every vault stores both effective limits from its first save.
 
-The file is `config.json` inside the keystore folder, for example
-`~/Library/Application Support/LocalVault/keystore/config.json`. That folder
-is private to you (`0700`), so other users cannot plant or change the file.
-You can also edit it directly:
+## Key storage and exchange
 
-```json
-{"maxGas": 100000, "maxFeePerGasGwei": 50}
-```
+The vault file contains account keys, stealth profiles, settings and Transaction history. Its inclusive size limit is 134,217,728 bytes. If a save would exceed the limit, clear older transactions and retry. The previous file stays usable. The vault password wraps a random 256-bit master key using scrypt and AES-GCM. Each save encrypts the complete snapshot with a fresh nonce. The format and a small test vector are documented in the [file format reference](docs/VAULT_FORMAT.md).
 
-Both keys are optional; missing keys use the defaults. Unknown keys,
-non-integer values and files writable by other users are refused (`chmod 600
-config.json`). Settings come only from this file, never from a request.
+Vault files and staged snapshots have mode `0600`. First-time setup reserves the selected filename while you enter a password. Other vaults, response files and key exports can use the same folder. Setup uses an empty lock file in `/tmp` for each name. Names differing only by case or equivalent Unicode spelling share a reservation. A competing session for the same file sees `Vault is in use`. Use `lock` or quit to release it. Cancelling setup leaves any newly created folders available for reuse. Each saved vault is locked across atomic replacement, and each independent copy has its own lock. If you restore a different snapshot over an unlocked file, LocalVault refuses the next save and asks you to reopen it.
 
-## Key storage
+**Export one account.** `localvault export ADDRESS FILE` writes a versioned LocalVault single-key export under a separate password. Use `-format v3` for standard Web3 Secret Storage exchange with geth or Foundry. Import either format with `localvault import FILE`. Use trusted Web3 exports because the source file specifies the cost of deriving its decryption key. A single-key export contains the ordinary account key. To move a stealth profile and its history, copy the full vault.
 
-All keys live in one encrypted file, `vault.json`, in the vault folder
-(default `~/Library/Application Support/LocalVault/keystore`). Like a
-password manager, one password protects every key:
+Earlier native single-key exports and one-account directory vaults share an ambiguous encoding. To transfer an ordinary key from those releases, open the original vault with its original binary and export with `-format v3`. Keep that release and its files to access earlier history and profiles.
 
-```text
-vault password --scrypt (N=2^18, r=8, p=1, 256 MB)--> wrapping key
-wrapping key   --AES-256-GCM--> master key (32 random bytes)
-master key     --AES-256-GCM--> each address and each private key
-```
+## Copy and recover a vault
 
-- The master key is random and never stored unencrypted. Changing the
-  password later only needs the master key re-wrapped.
-- This build opens native v3 vault files up to 2 MiB. Start SA1 with fresh
-  Sepolia keys in a new directory. To recover account keys from native v1 or
-  v2, use the original build and its `export -format v3 ADDRESS FILE`
-  command. Import that Web3 file into a fresh vault and compare the address.
-  Keep the original vault and backup to access its history with the original build.
-- Each account can have one stealth profile. It holds independently generated
-  spending and viewing keys sealed under the vault master with that account’s
-  address as authenticated data. The file reveals which entries have profiles.
-  The TUI’s `stealth` menu creates a profile once and copies its public
-  `st:eth:0x…` address. Make a fresh full backup before sharing this address.
-- The folder is `0700` and the file `0600`. Every save replaces the file
-  atomically.
-- The vault password must be at least 8 characters, and longer is better:
-  if the file leaks, the password is what an attacker must guess.
-- The signer wipes the account key after each signature. The CLI closes the
-  vault after signing. The TUI retains the master key for the unlocked session
-  and wipes it on normal lock or exit. Wiping in Go is best effort.
-
-**Exporting one key.** `localvault export ADDRESS FILE` writes the account
-key under its own export password. Use a full backup for stealth profiles.
-Both single-key export formats support account recovery:
-
-| `-format` | Encryption | Opens in |
-| --- | --- | --- |
-| `localvault` (default) | scrypt + AES-256-GCM, a one-key vault file | LocalVault |
-| `v3` | scrypt + AES-128-CTR, standard Web3 Secret Storage (keystore v3) | geth, Foundry `cast wallet`, most wallets |
-
-`import` accepts both formats, as well as a copy of native v3 `vault.json`. Importing a native vault copy
-re-encrypts its account keys and associated profiles under the destination password. Only
-import files you created or trust: go-ethereum does not limit the cost
-settings inside keystore v3 files, so a crafted file could exhaust memory
-or crash the import.
-
-An unlocked TUI session holds the vault lock. A second command that needs
-to open that vault reports “the vault is in use” before asking for a
-password or signing approval. Use `lock` in the first session to release it.
-
-## Backup and recovery
-
-**Back up.** Type `backup` in the unlocked TUI. From the shell, lock or quit
-the TUI first and run `localvault backup`. The prompt shows the current
-directory. Enter a relative path such as `localvault.lvbackup` to save there,
-or an absolute path to save elsewhere. Press Enter on a blank line to cancel.
-
-Enter your vault password to save the keys, signing history, and configured
-fee limits in one file. Store it separately from the vault, such as on Google
-Drive or an encrypted USB drive. Keep the password separately and use a fresh
-filename for each backup. You can paste the full path from the saved message
-into `verify` or `restore`. To pass the path when starting a backup, run
+Copy the saved vault using Finder or `cp`, even while the source is unlocked. Choose a fresh destination name. A copy sees one complete saved version, including all profiles, limits and transactions at that save. For example, from the directory containing your vault:
 
 ```sh
-localvault backup "$HOME/Downloads/localvault.lvbackup"
+cp personal.lvault 'recovery copy.lvault'
+localvault verify 'recovery copy.lvault'
+localvault tui -vault 'recovery copy.lvault'
 ```
 
-**Restore.** Type `restore` in the TUI and enter the `.lvbackup` path. LocalVault
-checks the file before asking for a new vault directory and the backup password.
-Both paths can be relative to the terminal's working directory or absolute.
-The prompt shows the resolved destination before you enter the backup
-password. After verification, the locked menu shows the recovered directory under
-**Active vault**. Type `unlock` and use `accounts`, `history`, or `config` to
-inspect it. Relative file paths still use the terminal's working directory.
-To reopen the recovered vault later, run the command printed when restore finishes.
-
-To restore from the shell, use:
-
-```sh
-localvault restore -keystore "$HOME/lv-restored" localvault.lvbackup
-localvault tui -keystore "$HOME/lv-restored"
-```
-
-Rehearse a restore and compare the addresses before funding them. If you only
-need to check a saved backup, use `verify` in the TUI or run
-`localvault verify-backup FILE`. At the TUI file prompt, enter a path relative
-to the displayed current directory or an absolute path. Enter on a blank line
-returns to the menu. An unreadable file, an unrecognized key file, or an unsupported archive
-header produces an error before the password prompt. Checking the encrypted
-contents of a recognized file requires its password.
-
-The version 1 archive carries the native v3 `vault.json`, a consistent
-snapshot of `history.sqlite` (if present), and `config.json` (if present).
-The archive uses AES-256-GCM and a key derived from the vault password with
-scrypt and a fresh salt. It supports history snapshots up to 64 MiB. Create
-a fresh backup after adding keys or stealth profiles, signing transactions you want to keep,
-or changing your fee limits.
+Use the original password. In the copy, unlock, open `history`, select the transaction by ID and choose `save`. Compare the recovered bytes with the delivered response using `cmp`, then use `lvtool verify REQUEST_FILE RESPONSE_FILE` to check the transaction and sender. Clearing history on one copy affects that file alone.
 
 ## M0 acceptance walkthrough (networking disabled)
 
@@ -362,7 +248,7 @@ follow the [M2 walkthrough](docs/ACCEPTANCE_M2.md).
 
 ```sh
 nonet() { sandbox-exec -p '(version 1)(allow default)(deny network*)' "$@"; }
-export LOCALVAULT_KEYSTORE=~/lv-demo/keystore   # a throwaway keystore
+export LOCALVAULT_FILE=~/lv-demo/personal.lvault   # a throwaway keystore
 
 nonet ./localvault new                          # choose a password
 FROM=$(./localvault accounts | head -1)
@@ -371,7 +257,7 @@ FROM=$(./localvault accounts | head -1)
 
 nonet ./localvault inspect req.json             # review only
 nonet ./localvault sign req.json                # press Enter: rejected, exit 3, no output
-nonet ./localvault sign -o resp.json req.json   # type the shown code, then password
+nonet ./localvault sign -o resp.json req.json   # unlock, review and type the code
 ./lvtool verify req.json resp.json              # OK + decoded fields
 ```
 
@@ -384,15 +270,16 @@ nonet ./localvault sign -o resp.json req.json   # type the shown code, then pass
 ```text
 main.go, help.go        CLI commands, argument parsing and help
 approval.go             shared terminal review, approval and signing
-archive_commands.go     backup, verification and restore commands
+history_clear.go        shared Transaction history cleanup and confirmation
 tui*.go                 persistent session menu and account actions
 limits.go               config command: explain, show and change gas and fee limits
 internal/envelope/      v1 request/response format, strict parsing
 internal/signer/        tx decoding, M0 policy, review, signing, response verification
 internal/keystore/      encrypted vault (scrypt + AES-256-GCM), export/import
-internal/history/       encrypted SQLite signing records and response recovery
-internal/bundle/        encrypted backup container
-internal/config/        optional gas and fee limits (<keystore>/config.json)
+internal/history/       historical review and transaction verification
+internal/snapshot/      authenticated file codec
+internal/vaultlock/     lock acquisition and durable publication
+internal/config/        validation of stored gas and fee limits
 internal/tty/           /dev/tty prompts, raw-mode paste, input flushing
 cmd/lvtool/             dev helper: build requests, verify responses
 docs/ENVELOPE.md        envelope v1 specification

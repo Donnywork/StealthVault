@@ -20,7 +20,7 @@ pnpm install --frozen-lockfile &&
   "$RUN/localvault" version
 ```
 
-Continue when the last line says `localvault 0.0.4-sa1`. An older SA1 binary can report `unknown field "params.payment"` for a private send. Launch the rebuilt binary with the same `-keystore` directory. If the RPC reports an error, use the [gas setup troubleshooting](SA1_RELEASE_CHECKS.md#gas-setup-troubleshooting).
+Continue when the last line says `localvault 0.0.5-sa1`. An older SA1 binary can report `unknown field "params.payment"` for a private send. Run `"$RUN/localvault" help verify` and confirm it takes a vault file. Launch the rebuilt binary with `-vault FILE`. If the RPC reports an error, use the [gas setup troubleshooting](SA1_RELEASE_CHECKS.md#gas-setup-troubleshooting).
 
 In a test Chrome profile, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select `walletchan/apps/extension/build`. If already loaded, click **Reload**. Open WalletChan and unlock or finish onboarding.
 
@@ -30,15 +30,15 @@ Launch the vault from the same terminal.
 
 ```sh
 cd "$RUN"
-./localvault tui -keystore "$RUN/vault"
+./localvault tui -vault "$RUN/recipient.lvault"
 ```
 
-At the vault’s `>` prompt, enter one command at a time. SA1 creates a native v3 vault in this run’s `vault` directory.
+At the vault’s `>` prompt, enter one command at a time. SA1 creates `recipient.lvault` on the first account save.
 
 1. Type `unlock`. Choose a new vault password and repeat it.
 2. Type `new`. Save the printed **account address** (`0x…`). You’ll add it to WalletChan.
 3. Type `stealth`, then `init`, then `1` to select the account. Save the full **meta-address** (`st:eth:0x…`) for registration in step 3.
-4. Type `backup`, enter `recipient.lvbackup` and confirm your vault password. Wait for **Encrypted backup saved**. This backup includes the stealth keys. Leave the vault unlocked.
+4. Leave the source unlocked. In a second terminal in the run directory, run `cp recipient.lvault recipient-copy.lvault` and `./localvault verify recipient-copy.lvault`. Enter the original password. Open `./localvault tui -vault recipient-copy.lvault`, unlock, then use `stealth → show → 1` to compare the meta-address. Use this renamed copy for registration, scanning and withdrawal below.
 
 ## 3. Register the recipient in WalletChan
 
@@ -67,6 +67,8 @@ The recipient signs once to publish the link between their ordinary account addr
 5. Choose **Send** on the address home. Select ETH, enter **0.001** and a test destination, then **Review send**. Compare the sender and maximum fee. Copy the request, choose `sign` in the terminal and approve the decoded transaction. Paste the response into WalletChan and choose **Verify and broadcast**.
 6. Check the receipt in **Activity**. Verify the Sepolia transaction’s sender, destination and amount. Once finalized, confirm the updated address balance on the main account home.
 
+After approving the withdrawal, use `save` to save its response as `withdrawal.json`. Keep the corresponding WalletChan request as `withdrawal-request.json`. From the run directory copy `recipient-copy.lvault` to `after-withdrawal.lvault`. Verify it with `./localvault verify after-withdrawal.lvault`, then unlock `./localvault tui -vault after-withdrawal.lvault`. In **Transaction history**, select the withdrawal and save its response as `recovered.json`. Compare `cmp withdrawal.json recovered.json` and run `./lvtool verify withdrawal-request.json recovered.json`. Check the recovered one-time sender and hash.
+
 To test **Swap**, request an ETH/USDC quote from the address home. Compare the input, minimum output, beneficiary, fee and expiry in the terminal. A USDC sale may require signing the exact router allowance before obtaining a fresh quote. A usable quote requires Sepolia pool liquidity.
 
 To test **Sign**, review a personal message, approve it in the vault and verify the response. For an injected dapp, choose **Use this address with dapps**, select the address for the site and initiate a Sepolia `personal_sign` request. Complete the exchange in WalletChan’s confirmation screen. Verify the returned signature against that address and the original bytes.
@@ -75,4 +77,4 @@ To test **Sign**, review a personal message, approve it in the vault and verify 
 
 Only use this if you want the **same ordinary account address**. In your old M2 vault, choose `export`, select the account, enter `v3` for the format, and save the file with an export password. This is Ethereum’s standard encrypted **single-key file**. SA1 can decrypt it and store the same private key in its new vault, so the public address stays the same.
 
-In step 2, after `unlock`, choose `import` in place of `new`. Enter the file’s full path and its export password. Check the printed address against the old one, then continue with `stealth → init`. Keep the M2 vault or its backup for old history and settings. The new stealth profile is recovered from the SA1 backup you make **after** `init`.
+In step 2, after `unlock`, choose `import` in place of `new`. Enter the file’s full path and its export password. Check the printed address against the old one, then continue with `stealth → init`. Keep the M2 vault or its backup for old history and settings. The new stealth profile is recovered from the full vault copy you make **after** `init`.

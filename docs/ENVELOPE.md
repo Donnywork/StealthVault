@@ -68,7 +68,7 @@ signs only if all of these hold, and otherwise fails closed:
 - `to` present, `accessList` empty, and `data` empty for ordinary ETH transfers. The SA1 operations below have their own calldata checks.
 - `21000 ≤ gasLimit ≤ maxGas`. The fee cap must be positive and at most
   `maxFeePerGasGwei × 10⁹` wei per gas.
-  These are the user's limits from `config.json` in the keystore folder (defaults
+  These are the user's limits from the selected encrypted vault file (creation defaults
   100 000 gas and 50 gwei; see README "Gas and fee limits"). Nothing in
   the envelope can change them;
 - `maxPriorityFeePerGas ≤ maxFeePerGas`;
@@ -115,7 +115,7 @@ The reply carries the original `v` and `id` and `result.signature` with 65 bytes
 In the unlocked TUI choose **stealth**, then **scan**. Paste one envelope.
 The vault checks each announcement against every profile using the view tag
 and derived address. It returns only public account and stealth address pairs.
-A scan leaves signing history and vault storage untouched.
+A scan leaves Transaction history and vault storage untouched.
 
 ```json
 {"v":1,"id":"scan1","method":"stealthScan","params":{"chainId":11155111,"announcements":[{"stealthAddress":"0x1111111111111111111111111111111111111111","ephemeralPubKey":"0x0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798","viewTag":0}]}}

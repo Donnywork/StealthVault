@@ -36,7 +36,7 @@ stop and record it in [Results](#results).
 cd path/to/localvault                    # your checkout of this repository
 make build OUT_DIR="$HOME/lv-m1"
 cd ~/lv-m1
-export LOCALVAULT_KEYSTORE=~/lv-m1/keystore
+export LOCALVAULT_FILE=~/lv-m1/personal.lvault
 nonet() { sandbox-exec -p '(version 1)(allow default)(deny network*)' "$@"; }
 nonet ./localvault new        # key A: the LocalVault account (choose a password)
 nonet ./localvault new        # key B: a recipient for test transfers
@@ -134,7 +134,7 @@ Open **Accounts → Add account**.
   nonet ./localvault sign -o resp.json req.json
   ```
 
-  **Review again in the terminal.** Before asking for approval, `sign`
+  **Unlock and review in the terminal.** Enter the vault password from step 0.1. Before asking for approval, `sign`
   displays “Transaction to sign” with the transfer details it decoded.
   Compare the full **From** and **To** addresses with **A** and **B**. Check
   the network (Sepolia, chain ID 11155111), amount (0.001 ETH), nonce,
@@ -142,8 +142,7 @@ Open **Accounts → Add account**.
   is the amount plus the maximum network fee.
 
   If anything differs, press Enter at the code prompt to reject. If everything
-  matches, type the displayed code, then enter the LocalVault password from
-  step 0.1. **Expect:** LocalVault signs with A's key and writes `resp.json`.
+  matches, type the displayed code. **Expect:** LocalVault signs with A's key and writes `resp.json`.
   For each later signing run, choose a fresh `-o` filename and copy that file.
   The CLI refuses to overwrite a previous response.
 - [ ] **2.5 Check the response independently (optional).**
@@ -251,7 +250,7 @@ WalletChan as the injected wallet, on Sepolia, connected as `LocalVault A`.
 
 ```sh
 cd ~ && rm -rf ~/lv-m1
-unset LOCALVAULT_KEYSTORE
+unset LOCALVAULT_FILE
 ```
 
 Remove the test Chrome profile. Only do this after recording results.

@@ -5,10 +5,10 @@ tools with `make build` or `make build OUT_DIR=path`. Run `make fmt` to format a
 to run the same checks as CI from this directory.
 `go run ./cmd/lvtool` provides the request and verification helper's usage.
 
-- `help.go` lists CLI commands and their entry points in `main.go`, `archive_commands.go`, `tui.go` and `limits.go`. `internal/envelope` parses wire data,
+- `help.go` lists CLI commands and their entry points in `main.go`, `history_clear.go`, `tui.go` and `limits.go`. `internal/envelope` parses wire data,
   `internal/signer` checks policy and signs, and `internal/tty` handles review
   and approval. `approval.go` shares the review/sign sequence between `sign`
-  and the `tui*.go` menu. `limits.go` explains and changes the gas and fee limits. `internal/keystore` and `internal/config` own local storage.
+  and the `tui*.go` menu. `limits.go` explains and changes the gas and fee limits. `internal/keystore`, `internal/snapshot` and `internal/vaultlock` own vault storage. `internal/config` validates both stored limits.
 - Derive the review from the bytes being signed. Keep each approval in the
   vault and RPC access in WalletChan. The dependency test checks this boundary.
 - When changing the wire format, check WalletChan's `chrome/localVault`
