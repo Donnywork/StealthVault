@@ -86,3 +86,70 @@ func TestWalletChanOrderedPayments(t *testing.T) {
 		})
 	}
 }
+
+func TestDataOnPrivateETHTransfer(t *testing.T) {
+	raw, err := os.ReadFile("testdata/walletchan_payments.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &cases); err != nil {
+		t.Fatal(err)
+	}
+	// Public test vector 1 used to generate the frozen WalletChan requests.
+	recipient, err := crypto.HexToECDSA("cd36b55d26196fc0b96312b01dd978fc5e380c8afeab49aae283f0ca6a814ff5")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, fixture := range cases {
+		req, err := envelope.ParseRequest(fixture)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fund, err := decodeUnsigned(req.Params.Payment[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		calldata := []byte{0xca, 0xfe}
+		withData := types.NewTx(&types.DynamicFeeTx{ChainID: fund.ChainId(), Nonce: fund.Nonce(), GasTipCap: fund.GasTipCap(), GasFeeCap: fund.GasFeeCap(), Gas: fund.Gas(), To: fund.To(), Value: fund.Value(), Data: calldata})
+		req.Params.Payment[0], err = EncodeUnsigned(withData)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Params.RecipientPublicKey = crypto.CompressPubkey(&recipient.PublicKey)
+		for _, step := range req.Params.Payment {
+			req.Params.Tx = step
+			wire, err := json.Marshal(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			parsed, err := envelope.ParseRequest(wire)
+			if name != "ETH" {
+				if err == nil {
+					t.Fatal("accepted data and a recipient key on token gas funding")
+				}
+				continue
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			p, err := Prepare(parsed, DefaultLimits())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if p.Refused() != nil || !strings.Contains(p.Review.Format(), "0xcafe (2 bytes)") {
+				t.Fatal(p.Review.Format())
+			}
+			key := parsed.Params.RecipientPublicKey
+			parsed.Params.RecipientPublicKey = nil
+			if _, err := Prepare(parsed, DefaultLimits()); err == nil {
+				t.Fatal("accepted missing recipient key")
+			}
+			key[0] ^= 1
+			parsed.Params.RecipientPublicKey = key
+			if _, err := Prepare(parsed, DefaultLimits()); err == nil {
+				t.Fatal("accepted mismatched recipient key")
+			}
+		}
+	}
+}

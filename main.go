@@ -28,7 +28,7 @@ import (
 	"github.com/Donnywork/localvault/internal/tty"
 )
 
-const version = "0.0.3-sa1"
+const version = "0.0.4-sa1"
 
 // Exit codes.
 const (

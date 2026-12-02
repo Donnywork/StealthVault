@@ -16,6 +16,7 @@ var announceSelector = crypto.Keccak256([]byte("announce(uint256,address,bytes,b
 
 type paymentReview struct {
 	Step, Count           int
+	TransferData          []byte
 	Recipient             common.Address
 	Token                 *common.Address
 	Amount, Funding, Fees *big.Int
@@ -78,8 +79,20 @@ func (r *Review) checkPayment(params *envelope.SignTransactionParams) error {
 	}
 	fund := txs[0]
 	p.Recipient = *fund.To()
-	if p.Recipient == (common.Address{}) || len(fund.Data()) != 0 || fund.Value().Sign() <= 0 {
+	if p.Recipient == (common.Address{}) || fund.Value().Sign() <= 0 {
 		return fail("invalid ETH funding transfer")
+	}
+	if len(fund.Data()) != 0 {
+		if p.Count != 2 {
+			return fail("token gas funding must have empty data")
+		}
+		key, err := crypto.DecompressPubkey(params.RecipientPublicKey)
+		if err != nil || crypto.PubkeyToAddress(*key) != p.Recipient {
+			return fail("ETH transaction data requires the public key of the funded address")
+		}
+		p.TransferData = fund.Data()
+	} else if len(params.RecipientPublicKey) != 0 {
+		return fail("unexpected recipient public key on plain funding")
 	}
 	p.Funding = fund.Value()
 	p.Amount = fund.Value()

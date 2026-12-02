@@ -47,6 +47,7 @@ are reserved for M3. The envelope version is independent of the
 | `params.from` | string | Expected sender, `0x` + 40 hex digits. Accepts all-lowercase, all-uppercase or a valid EIP-55 checksum. `inspect` can review an unknown address. `sign` checks the sender against the account key or the derived stealth key. |
 | `params.tx` | hex | The **unsigned** EIP-2718 typed transaction, exactly the bytes whose Keccak-256 hash is signed: `0x02 ‖ rlp([chainId, nonce, maxPriorityFeePerGas, maxFeePerGas, gasLimit, to, value, data, accessList])`. At most 8 KiB. |
 | `params.stealth` | optional object | For a transaction signed by a stealth address, both members are required. `account` is the owning vault account. `ephemeralPubKey` is the 33-byte compressed secp256k1 point from the announcement, in 0x-prefixed hex. |
+| `params.recipientPublicKey` | Required for an ETH payment carrying transaction data. The vault derives the funded address from this compressed secp256k1 public key and displays the exact bytes on both approvals. |
 | `params.payment` | Optional array of unsigned EIP-1559 transactions in 0x-prefixed hex. An ETH payment contains the transfer and notice. A token payment contains ETH for gas, the ERC-20 transfer and the notice. The vault signs only the array member that exactly matches `params.tx`. |
 
 `chainId` and `from` are expectations to cross-check, never trusted input.

@@ -72,11 +72,12 @@ func (b HexBytes) String() string { return "0x" + hex.EncodeToString(b) }
 // ChainID and From are expectations that the vault cross-checks against the
 // transaction bytes and its keystore; they are never trusted on their own.
 type SignTransactionParams struct {
-	ChainID uint64         `json:"chainId"`
-	From    string         `json:"from"`
-	Tx      HexBytes       `json:"tx"`
-	Stealth *StealthSender `json:"stealth,omitempty"`
-	Payment []HexBytes     `json:"payment,omitempty"`
+	ChainID            uint64         `json:"chainId"`
+	From               string         `json:"from"`
+	Tx                 HexBytes       `json:"tx"`
+	Stealth            *StealthSender `json:"stealth,omitempty"`
+	Payment            []HexBytes     `json:"payment,omitempty"`
+	RecipientPublicKey HexBytes       `json:"recipientPublicKey,omitempty"`
 }
 
 // Request is a decoded request envelope.
@@ -242,7 +243,7 @@ func parseSignTransactionParams(raw json.RawMessage) (*SignTransactionParams, er
 	if err != nil {
 		return nil, err
 	}
-	if err := allowKeys(o, "params.", "chainId", "from", "tx", "stealth", "payment"); err != nil {
+	if err := allowKeys(o, "params.", "chainId", "from", "tx", "stealth", "payment", "recipientPublicKey"); err != nil {
 		return nil, err
 	}
 	chainID, err := requiredUint(o, "chainId")
@@ -298,6 +299,13 @@ func parseSignTransactionParams(raw json.RawMessage) (*SignTransactionParams, er
 			}
 			params.Payment = append(params.Payment, tx)
 		}
+	}
+	if _, ok := o["recipientPublicKey"]; ok {
+		key, err := requiredHex(o, "recipientPublicKey", "params.", 33)
+		if err != nil || len(key) != 33 || len(params.Payment) != 2 {
+			return nil, errors.New("recipientPublicKey requires a compressed public key and a two-step ETH payment")
+		}
+		params.RecipientPublicKey = key
 	}
 	return params, nil
 }

@@ -20,7 +20,7 @@ pnpm install --frozen-lockfile &&
   "$RUN/localvault" version
 ```
 
-Continue when the last line says `localvault 0.0.3-sa1`. If the RPC reports an error, use the [gas setup troubleshooting](SA1_RELEASE_CHECKS.md#gas-setup-troubleshooting).
+Continue when the last line says `localvault 0.0.4-sa1`. An older SA1 binary can report `unknown field "params.payment"` for a private send. Launch the rebuilt binary with the same `-keystore` directory. If the RPC reports an error, use the [gas setup troubleshooting](SA1_RELEASE_CHECKS.md#gas-setup-troubleshooting).
 
 In a test Chrome profile, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select `walletchan/apps/extension/build`. If already loaded, click **Reload**. Open WalletChan and unlock or finish onboarding.
 

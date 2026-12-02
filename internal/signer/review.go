@@ -156,6 +156,9 @@ func (r Review) Format() string {
 		row("Signing this step:", fmt.Sprintf("%d of %d · %s", p.Step+1, p.Count, p.action()))
 		row("One-time recipient:", p.Recipient.Hex())
 		row("Private payment:", p.amountText())
+		if len(p.TransferData) != 0 {
+			row("Public ETH transfer data:", fmt.Sprintf("0x%x (%d bytes)", p.TransferData, len(p.TransferData)))
+		}
 		if p.Token != nil {
 			row("Token contract:", p.Token.Hex())
 			row("Recipient gas funding:", FormatUnits(p.Funding, 18)+" ETH")
