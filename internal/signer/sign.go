@@ -20,6 +20,9 @@ func Sign(p *Prepared, key *ecdsa.PrivateKey) (*envelope.Response, error) {
 	if err := p.Refused(); err != nil {
 		return nil, err
 	}
+	if p.RequiresProfile() && !p.profileVerified {
+		return nil, errors.New("the unlocked vault must verify the stealth profile before signing")
+	}
 	if crypto.PubkeyToAddress(key.PublicKey) != p.From {
 		return nil, errors.New("key does not belong to the requested from address")
 	}

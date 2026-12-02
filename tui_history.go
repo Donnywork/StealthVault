@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/Donnywork/localvault/internal/history"
-	"github.com/Donnywork/localvault/internal/signer"
 )
 
 func (s *vaultSession) history() error {
@@ -35,7 +34,7 @@ pages:
 		}
 		for _, e := range entries {
 			r := e.Review
-			if err := s.t.Printf("#%d  Signed  %s  %s ETH  nonce %d\n  From %s  To %s\n  Transaction hash: %s\n", e.ID, e.SignedAt.Local().Format(time.RFC3339), signer.FormatUnits(r.Value, 18), r.Nonce, r.From.Hex(), r.To.Hex(), e.Hash); err != nil {
+			if err := s.t.Printf("#%d  Signed  %s  %s  nonce %d\n  From %s  To %s\n  Transaction hash: %s\n", e.ID, e.SignedAt.Local().Format(time.RFC3339), r.Summary(), r.Nonce, r.From.Hex(), r.Recipient().Hex(), e.Hash); err != nil {
 				return err
 			}
 		}

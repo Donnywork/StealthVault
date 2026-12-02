@@ -26,7 +26,7 @@ func (f *file) setHistoryHead(master []byte, h history.Head) error {
 
 func (v *Vault) historyHead() (*history.Head, error) {
 	if v.file.HistoryCheckpoint == nil {
-		return nil, nil // legacy v2
+		return nil, errors.New("missing history checkpoint")
 	}
 	b, err := open(v.master, *v.file.HistoryCheckpoint, []byte(historyHeadAAD))
 	if err != nil || len(b) != 8+sha256.Size {
@@ -41,10 +41,6 @@ func (v *Vault) historyHead() (*history.Head, error) {
 
 func (v *Vault) saveHistoryHead(h history.Head) error {
 	next := *v.file
-	if next.HistoryCheckpoint == nil {
-		next.MasterKey = next.trackedMaster
-		next.trackedMaster = sealed{}
-	}
 	if err := next.setHistoryHead(v.master, h); err != nil {
 		return err
 	}

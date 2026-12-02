@@ -18,6 +18,7 @@ func commands() []cliCommand {
 		{"tui", "", "Start an interactive vault session.", cmdTUI},
 		{"new", "", "Generate a key and save it in the vault. Creates the vault on first use.", cmdNew},
 		{"accounts", "", "List public addresses in the vault.", cmdAccounts},
+		{"stealth", "init|show ADDRESS", "Create a stealth profile or show its public meta-address.", cmdStealth},
 		{"config", "[set KEY VALUE]", "Show fee limits, or review and confirm a change.", cmdConfig},
 		{"inspect", "[FILE|-]", "Decode and review a request without signing.", cmdInspect},
 		{"sign", "[-o FILE] [FILE|-]", "Review, approve and sign. Writes the response to stdout or a new file.", cmdSign},

@@ -1,0 +1,112 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/Donnywork/localvault/internal/envelope"
+	"github.com/ethereum/go-ethereum/common"
+)
+
+type scanProfiles interface {
+	StealthAccounts() []common.Address
+	MatchStealth(account common.Address, ephemeral []byte, tag byte, expected common.Address) (bool, error)
+}
+
+func matchScanRequest(v scanProfiles, req *envelope.ScanRequest) ([]envelope.Match, error) {
+	owners := v.StealthAccounts()
+	var matches []envelope.Match
+	seen := make(map[common.Address]common.Address)
+	for _, ann := range req.Announcements {
+		addr := common.HexToAddress(ann.StealthAddress)
+		for _, owner := range owners {
+			matchesOwner, err := v.MatchStealth(owner, ann.EphemeralPubKey, ann.ViewTag, addr)
+			if err != nil {
+				return nil, err
+			}
+			if !matchesOwner {
+				continue
+			}
+			if previous, ok := seen[addr]; ok {
+				if previous != owner {
+					return nil, errors.New("matched more than one owning account")
+				}
+				continue
+			}
+			seen[addr] = owner
+			matches = append(matches, envelope.Match{Account: owner.Hex(), StealthAddress: addr.Hex()})
+		}
+	}
+	return matches, nil
+}
+
+type scanTerminal interface {
+	ReadScanPaste(string, int) ([]byte, error)
+	Printf(string, ...any) error
+	Copy([]byte) (bool, error)
+	ReadLine(string) (string, error)
+}
+
+func (s *vaultSession) scanStealth() error {
+	return scanToClipboard(s.t, s.vault)
+}
+
+func scanToClipboard(terminal scanTerminal, profiles scanProfiles) error {
+	data, err := terminal.ReadScanPaste("Paste the WalletChan scan request and press Enter (blank Enter to go back):", envelope.MaxSize)
+	if err != nil || len(data) == 0 {
+		return err
+	}
+	req, err := envelope.ParseScanRequest(data)
+	if err != nil {
+		return err
+	}
+	matches, err := matchScanRequest(profiles, req)
+	if err != nil {
+		return err
+	}
+	out, err := envelope.EncodeScanResult(req.ID, matches)
+	if err != nil {
+		return err
+	}
+	if err := terminal.Printf("\nScan complete\nAnnouncements checked  %d\nMatching addresses     %d\n", len(req.Announcements), len(matches)); err != nil {
+		return err
+	}
+	if err := terminal.Printf("Request                %s\n", req.ID); err != nil {
+		return err
+	}
+	for _, match := range matches {
+		if err := terminal.Printf("\n  Address  %s\n  Account  %s\n", match.StealthAddress, match.Account); err != nil {
+			return err
+		}
+	}
+	copyResponse := func() error {
+		confirmed, copyErr := terminal.Copy(out)
+		if confirmed && copyErr == nil {
+			return terminal.Printf("\nScan response copied. In WalletChan, open Scan, paste the response, and choose Apply matches.\n")
+		}
+		return terminal.Printf("\nClipboard delivery unconfirmed. Copy the response below into WalletChan and choose Apply matches.\n\n%s\n", out)
+	}
+	if err := copyResponse(); err != nil {
+		return err
+	}
+	for {
+		choice, err := terminal.ReadLine("Scan result: copy | show JSON | back (Enter to go back): ")
+		if err != nil {
+			return err
+		}
+		switch strings.ToLower(strings.TrimSpace(choice)) {
+		case "", "back":
+			return nil
+		case "copy":
+			err = copyResponse()
+		case "show", "show json":
+			err = terminal.Printf("\nScan response for WalletChan\n%s\n", out)
+		default:
+			err = terminal.Printf("Choose copy, show, or back.\n")
+		}
+		if err != nil {
+			return fmt.Errorf("scan result: %w", err)
+		}
+	}
+}

@@ -32,14 +32,18 @@ const owner = "LocalVault signing history v1"
 const schema = `CREATE TABLE signed (id INTEGER PRIMARY KEY, payload BLOB NOT NULL) STRICT`
 
 type Entry struct {
-	ID        int64 `json:"-"`
-	SignedAt  time.Time
-	Request   json.RawMessage
-	Limits    signer.Limits
-	Response  json.RawMessage // exact JSON delivered to WalletChan
-	Review    signer.Review   `json:"-"`
-	Hash      string          `json:"-"`
-	RequestID string          `json:"-"`
+	ID                int64 `json:"-"`
+	SignedAt          time.Time
+	Request           json.RawMessage
+	Limits            signer.Limits
+	Response          json.RawMessage // exact JSON delivered to WalletChan
+	Kind              string          `json:"kind,omitempty"`
+	Owner             *common.Address `json:"owner,omitempty"`
+	OwnedDestination  bool            `json:"ownedDestination,omitempty"`
+	SpecialGasCeiling uint64          `json:"specialGasCeiling,omitempty"`
+	Review            signer.Review   `json:"-"`
+	Hash              string          `json:"-"`
+	RequestID         string          `json:"-"`
 }
 
 // Reconstruct the displayed fields from the transaction and the limits that
@@ -56,17 +60,21 @@ func (e *Entry) decode() error {
 	if e.Limits.MaxFeePerGas == nil {
 		return errors.New("incomplete history record")
 	}
-	p, err := signer.Prepare(req, e.Limits)
+	r, err := signer.RecordedReview(req, e.Limits, e.SpecialGasCeiling, e.OwnedDestination)
 	if err != nil {
 		return err
 	}
-	if err := p.Refused(); err != nil {
-		return err
+	if r.Owner != nil {
+		if e.Kind != "stealth" || e.Owner == nil || *e.Owner != *r.Owner {
+			return errors.New("inconsistent stealth owner in signing history")
+		}
+	} else if e.Kind != "" || e.Owner != nil {
+		return errors.New("unexpected stealth owner in signing history")
 	}
 	if _, err := signer.VerifyResponse(req, resp); err != nil {
 		return err
 	}
-	e.Review, e.Hash, e.RequestID = p.Review, resp.Result.Hash.String(), req.ID
+	e.Review, e.Hash, e.RequestID = r, resp.Result.Hash.String(), req.ID
 	return nil
 }
 
@@ -324,7 +332,11 @@ func (s *Store) Verify(owns func(common.Address) bool) (int, error) {
 			return 0, err
 		}
 		for _, e := range page {
-			if !owns(e.Review.From) {
+			owner := e.Review.From
+			if e.Owner != nil {
+				owner = *e.Owner
+			}
+			if !owns(owner) {
 				return 0, fmt.Errorf("history entry %d has a sender missing from this vault", e.ID)
 			}
 		}

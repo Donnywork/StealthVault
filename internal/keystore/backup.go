@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Donnywork/localvault/internal/stealth"
 	gethkeystore "github.com/ethereum/go-ethereum/accounts/keystore"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/google/uuid"
@@ -155,13 +156,28 @@ func checkKeyCrypto(c gethkeystore.CryptoJSON, legacy bool) error {
 	return errors.New("unsupported or incomplete KDF parameters")
 }
 
-// Keys decrypts an inspected key file. The caller should Wipe the keys.
-func (b *BackupFile) Keys(password string) ([]*ecdsa.PrivateKey, error) {
+// ImportData holds decrypted backup material until it can be sealed with
+// the destination master key. Close wipes the account keys and profiles.
+type ImportData struct {
+	Keys     []*ecdsa.PrivateKey
+	profiles map[common.Address]*stealth.Profile
+}
+
+func (d *ImportData) Close() {
+	for _, k := range d.Keys {
+		Wipe(k)
+	}
+	for _, p := range d.profiles {
+		p.Close()
+	}
+}
+
+func (b *BackupFile) Decrypt(password string) (*ImportData, error) {
 	if b.Archive {
 		return nil, errors.New("use restore to open a .lvbackup archive")
 	}
 	if b.vault != nil {
-		return b.vault.backupKeys(password)
+		return b.vault.decryptAccounts(password)
 	}
 	key, err := gethkeystore.DecryptKey(b.keyJSON, password)
 	if errors.Is(err, gethkeystore.ErrDecrypt) {
@@ -174,26 +190,45 @@ func (b *BackupFile) Keys(password string) ([]*ecdsa.PrivateKey, error) {
 		Wipe(key.PrivateKey)
 		return nil, errors.New("keystore declares an address that does not match its decrypted key")
 	}
-	return []*ecdsa.PrivateKey{key.PrivateKey}, nil
+	return &ImportData{Keys: []*ecdsa.PrivateKey{key.PrivateKey}}, nil
 }
 
-func (f *file) backupKeys(password string) ([]*ecdsa.PrivateKey, error) {
+func (f *file) decryptAccounts(password string) (*ImportData, error) {
 	master, err := f.unlock(password)
 	if err != nil {
 		return nil, err
 	}
 	defer clear(master)
-	keys := make([]*ecdsa.PrivateKey, 0, len(f.Keys))
-	for i := range f.Keys {
+	data := &ImportData{profiles: make(map[common.Address]*stealth.Profile)}
+	for i, e := range f.Keys {
 		k, err := f.keyAt(master, i)
 		if err != nil {
-			for _, k := range keys {
-				Wipe(k)
-			}
+			data.Close()
 			return nil, err
 		}
-		keys = append(keys, k)
+		data.Keys = append(data.Keys, k)
+		if e.Profile != nil {
+			p, err := f.profileAt(master, i)
+			if err != nil {
+				data.Close()
+				return nil, err
+			}
+			data.profiles[f.addrs[i]] = p
+		}
 	}
+	return data, nil
+}
+
+// Keys verifies a backup and extracts only the account keys for callers
+// inspecting its addresses. Importers must use Decrypt and ImportBackup.
+func (b *BackupFile) Keys(password string) ([]*ecdsa.PrivateKey, error) {
+	data, err := b.Decrypt(password)
+	if err != nil {
+		return nil, err
+	}
+	keys := data.Keys
+	data.Keys = nil
+	data.Close()
 	return keys, nil
 }
 

@@ -285,7 +285,8 @@ class TestTUI(unittest.TestCase):
             fixture = json.dumps(
                 {
                     "format": "localvault-vault",
-                    "version": 2,
+                    "version": 3,
+                    "historyCheckpoint": {"nonce": zeros(12), "ciphertext": zeros(56)},
                     "kdf": {"name": "scrypt", "n": 2, "r": 8, "p": 1, "salt": zeros(32)},
                     "masterKey": {"nonce": zeros(12), "ciphertext": zeros(48)},
                 }
@@ -450,6 +451,53 @@ class TestTUI(unittest.TestCase):
                 for terminal, command in ((a, b"quit"), (b, b"q")):
                     terminal.menu(command)
                     terminal.finish(0)
+
+    def test_stealth_profile_cli_and_tui(self):
+        pw = b"throwaway-test-password"
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Path(tmp) / "sa1-vault"
+            with Terminal(self.vault, store) as t:
+                t.menu(b"stealth")
+                t.expect(b"choose unlock first")
+                t.menu(b"unlock")
+                t.answer(b"New vault password: ", pw)
+                t.answer(b"Repeat vault password: ", pw)
+                t.menu(b"new")
+                account = t.expect(rb"New account: (0x[0-9A-Fa-f]{40})")[1]
+                t.menu(b"stealth")
+                t.answer(b"Stealth: init | show | scan (Enter to go back): ", b"init")
+                t.answer(b"Stealth profile account number (Enter to go back): ", b"1")
+                t.expect(b"Profile created")
+                meta = t.expect(rb"(st:eth:0x[0-9a-f]{132})")[1]
+                t.expect(re.escape(b"\x1b]52;c;" + base64.b64encode(meta) + b"\x07"))
+                t.menu(b"stealth")
+                t.answer(b"Stealth: init | show | scan (Enter to go back): ", b"scan")
+                t.expect(rb"blank Enter to go back\):\r+\n")
+                request = b'{"v":1,"id":"scan1","method":"stealthScan","params":{"chainId":11155111,"announcements":[]}}'
+                response = b'{"v":1,"id":"scan1","result":{"matches":[]}}'
+                t.line(request)
+                transcript = t.expect(rb"(?s)(.*?)Scan complete")[1]
+                self.assertNotIn(request, transcript)
+                t.expect(rb"Announcements checked  0\r+\nMatching addresses     0")
+                t.expect(re.escape(b"\x1b]52;c;" + base64.b64encode(response) + b"\x07"))
+                t.expect(re.escape(response))
+                result_menu = b"Scan result: copy | show JSON | back (Enter to go back): "
+                t.answer(result_menu, b"show")
+                t.expect(re.escape(response))
+                t.answer(result_menu, b"copy")
+                t.expect(re.escape(b"\x1b]52;c;" + base64.b64encode(response) + b"\x07"))
+                t.answer(result_menu, b"back")
+                t.menu(b"quit")
+                t.finish(0)
+
+            with Terminal(self.vault, store, "stealth", "show", account) as t:
+                t.answer(b"Vault password: ", pw)
+                t.expect(re.escape(meta))
+                t.finish(0)
+            with Terminal(self.vault, store, "stealth", "init", account) as t:
+                t.answer(b"Vault password: ", pw)
+                t.expect(b"already has a stealth profile")
+                t.finish(1)
 
     def test_session(self):
         with tempfile.TemporaryDirectory() as tmp:

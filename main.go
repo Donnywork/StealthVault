@@ -28,7 +28,7 @@ import (
 	"github.com/Donnywork/localvault/internal/tty"
 )
 
-const version = "0.0.2-m2"
+const version = "0.0.3-sa1"
 
 // Exit codes.
 const (
@@ -296,9 +296,9 @@ func cmdAccounts(args []string) error {
 
 // readRequest reads and parses a request envelope from a file, piped stdin,
 // or an interactive paste on the terminal.
-func readRequest(rest []string, t *tty.TTY) (*envelope.Request, error) {
+func readRequest(rest []string, t *tty.TTY) (*envelope.Request, *envelope.PersonalMessage, error) {
 	if len(rest) > 1 {
-		return nil, usageErr("expected at most one FILE argument")
+		return nil, nil, usageErr("expected at most one FILE argument")
 	}
 	var data []byte
 	var err error
@@ -306,7 +306,7 @@ func readRequest(rest []string, t *tty.TTY) (*envelope.Request, error) {
 	case len(rest) == 1 && rest[0] != "-":
 		var f *os.File
 		if f, err = os.Open(rest[0]); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		data, err = envelope.ReadAll(f)
 		f.Close()
@@ -317,23 +317,23 @@ func readRequest(rest []string, t *tty.TTY) (*envelope.Request, error) {
 			var closeTTY func() error
 			t, closeTTY, err = openTTY()
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			defer closeTTY()
 		}
 		data, err = t.ReadPaste("Paste the request envelope and press Enter:", envelope.MaxSize, false)
 	}
 	if errors.Is(err, envelope.ErrTooLarge) || errors.Is(err, tty.ErrRefused) {
-		return nil, fmt.Errorf("%w: %v", signer.ErrInvalid, err)
+		return nil, nil, fmt.Errorf("%w: %v", signer.ErrInvalid, err)
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	req, err := envelope.ParseRequest(data)
+	req, msg, err := envelope.ParseSigningInput(data)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", signer.ErrInvalid, err)
+		return nil, nil, fmt.Errorf("%w: %v", signer.ErrInvalid, err)
 	}
-	return req, nil
+	return req, msg, nil
 }
 
 func cmdInspect(args []string) error {
@@ -341,9 +341,14 @@ func cmdInspect(args []string) error {
 	if err != nil {
 		return err
 	}
-	req, err := readRequest(rest, nil)
+	req, msg, err := readRequest(rest, nil)
 	if err != nil {
 		return err
+	}
+	if msg != nil {
+		fmt.Print(messageReview(msg))
+		fmt.Println("Inspection only. Nothing was signed.")
+		return nil
 	}
 	lim, err := config.Load(st.Dir)
 	if err != nil {
@@ -379,8 +384,9 @@ func cmdSign(args []string) error {
 	// A named input or invalid argument list can be checked without a terminal.
 	// Keep one terminal and signal handler throughout interactive paste and approval.
 	var req *envelope.Request
+	var msg *envelope.PersonalMessage
 	if len(rest) > 0 && (rest[0] != "-" || len(rest) > 1) {
-		req, err = readRequest(rest, nil)
+		req, msg, err = readRequest(rest, nil)
 		if err != nil {
 			return err
 		}
@@ -399,29 +405,68 @@ func cmdSign(args []string) error {
 	}
 	defer closeTTY()
 
-	if req == nil {
-		req, err = readRequest(rest, t)
+	if req == nil && msg == nil {
+		req, msg, err = readRequest(rest, t)
 		if err != nil {
 			return err
 		}
+	}
+	unlock := func() (*keystore.Vault, error) {
+		pw, err := t.ReadPassword("Vault password: ")
+		if err != nil {
+			return nil, err
+		}
+		return st.Open(pw)
+	}
+	if msg != nil {
+		v, err := unlock()
+		if err != nil {
+			return err
+		}
+		defer v.Close()
+		out, err := approvePersonalMessage(t, v, msg)
+		if err != nil {
+			return err
+		}
+		if !claimOutcome() {
+			return tty.ErrInterrupted
+		}
+		out = append(out, '\n')
+		if outPath != "" {
+			_, err = st.WriteOutput(outPath, out)
+		} else {
+			_, err = os.Stdout.Write(out)
+		}
+		return err
 	}
 	lim, err := config.Load(st.Dir)
 	if err != nil {
 		return err
 	}
-	p, err := reviewForSigning(t, nil, req, lim)
+	// Existing ETH transfers can be reviewed before unlock. A stealth
+	// transaction needs the vault's own profile to construct its review.
+	p, err := signer.Prepare(req, lim)
 	if err != nil {
 		return err
 	}
-	pw, err := t.ReadPassword("Vault password: ")
-	if err != nil {
+	var v *keystore.Vault
+	if p.RequiresProfile() && p.Refused() == nil {
+		v, err = unlock()
+		if err != nil {
+			return err
+		}
+		defer v.Close()
+	}
+	if err := reviewForSigning(t, v, p); err != nil {
 		return err
 	}
-	v, err := st.Open(pw)
-	if err != nil {
-		return err
+	if v == nil {
+		v, err = unlock()
+		if err != nil {
+			return err
+		}
+		defer v.Close()
 	}
-	defer v.Close()
 	if err := st.CheckSigningStorage(v); err != nil {
 		return err
 	}
@@ -432,7 +477,7 @@ func cmdSign(args []string) error {
 	if decided.Load() {
 		return tty.ErrInterrupted
 	}
-	out, err := recordSigned(v, req, lim, resp)
+	out, err := recordSigned(v, req, p.Review, resp)
 	if err != nil {
 		return err
 	}
@@ -509,7 +554,7 @@ func cmdExport(args []string) error {
 	if !v.Has(addr) {
 		return fmt.Errorf("%w: %s", keystore.ErrNotFound, addr.Hex())
 	}
-	t.Printf("The exported file is protected by its own password.\n")
+	t.Printf("Single-key export saves the account key only. Use backup to include its stealth profile.\nThe exported file is protected by its own password.\n")
 	epw, err := newPassword(t, "export password")
 	if err != nil {
 		return err
@@ -594,20 +639,20 @@ func cmdImport(args []string) error {
 	if err != nil {
 		return err
 	}
-	keys, err := source.Keys(pw)
+	data, err := source.Decrypt(pw)
 	if err != nil {
 		return err
 	}
-	defer wipeAll(keys)
+	defer data.Close()
 	v, err := openVault(t, st)
 	if err != nil {
 		return err
 	}
 	defer v.Close()
-	if err := v.Import(keys...); err != nil {
+	if err := v.ImportBackup(data); err != nil {
 		return err
 	}
-	for _, k := range keys {
+	for _, k := range data.Keys {
 		fmt.Printf("Imported %s\n", crypto.PubkeyToAddress(k.PublicKey).Hex())
 	}
 	return nil

@@ -12,6 +12,7 @@ import (
 	"github.com/Donnywork/localvault/internal/config"
 	"github.com/Donnywork/localvault/internal/envelope"
 	"github.com/Donnywork/localvault/internal/keystore"
+	"github.com/Donnywork/localvault/internal/signer"
 	"github.com/Donnywork/localvault/internal/tty"
 )
 
@@ -57,7 +58,7 @@ func (s *vaultSession) menu() string {
 	if s.vault == nil {
 		return vault + "[Locked]  unlock | verify | restore | config | quit (q)"
 	}
-	menu := vault + "[Unlocked]  sign | history | accounts | new | import | export | backup | verify | restore | config | lock | quit (q)"
+	menu := vault + "[Unlocked]  sign | history | accounts | stealth | new | import | export | backup | verify | restore | config | lock | quit (q)"
 	if s.response != nil {
 		menu += "\nLast signed response (this session): show | copy | save | dismiss"
 	}
@@ -146,7 +147,7 @@ func (s *vaultSession) action(choice string) error {
 	case "lock":
 		s.lock()
 		return nil
-	case "sign", "history", "accounts", "new", "import", "export", "backup", "show", "copy", "save", "dismiss":
+	case "sign", "history", "accounts", "stealth", "new", "import", "export", "backup", "show", "copy", "save", "dismiss":
 		if s.vault == nil {
 			return errors.New("choose unlock first")
 		}
@@ -165,6 +166,8 @@ func (s *vaultSession) action(choice string) error {
 		return s.backup()
 	case "accounts":
 		return s.accounts()
+	case "stealth":
+		return s.stealthMenu()
 	case "new":
 		addr, err := s.vault.NewKey()
 		if err != nil {
@@ -220,23 +223,29 @@ func (s *vaultSession) sign() error {
 		return nil
 	}
 	s.response = nil
-	req, err := envelope.ParseRequest(data)
+	req, msg, err := envelope.ParseSigningInput(data)
 	if err != nil {
 		return err
+	}
+	if msg != nil {
+		return s.signPersonalMessage(msg)
 	}
 	limits, err := config.Load(s.store.Dir)
 	if err != nil {
 		return err
 	}
-	p, err := reviewForSigning(s.t, s.vault, req, limits)
+	p, err := signer.Prepare(req, limits)
 	if err != nil {
+		return err
+	}
+	if err := reviewForSigning(s.t, s.vault, p); err != nil {
 		return err
 	}
 	resp, err := signApproved(s.vault, p)
 	if err != nil {
 		return err
 	}
-	s.response, err = recordSigned(s.vault, req, limits, resp)
+	s.response, err = recordSigned(s.vault, req, p.Review, resp)
 	if err != nil {
 		return err
 	}

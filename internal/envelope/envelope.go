@@ -37,6 +37,7 @@ const maxTxBytes = 8 * 1024
 // Methods.
 const (
 	MethodSignTransaction = "signTransaction"
+	MethodStealthScan     = "stealthScan"
 	// MethodPing and MethodGetAccounts are reserved for M3 and are rejected
 	// until implemented.
 )
@@ -71,9 +72,11 @@ func (b HexBytes) String() string { return "0x" + hex.EncodeToString(b) }
 // ChainID and From are expectations that the vault cross-checks against the
 // transaction bytes and its keystore; they are never trusted on their own.
 type SignTransactionParams struct {
-	ChainID uint64   `json:"chainId"`
-	From    string   `json:"from"`
-	Tx      HexBytes `json:"tx"`
+	ChainID uint64         `json:"chainId"`
+	From    string         `json:"from"`
+	Tx      HexBytes       `json:"tx"`
+	Stealth *StealthSender `json:"stealth,omitempty"`
+	Payment []HexBytes     `json:"payment,omitempty"`
 }
 
 // Request is a decoded request envelope.
@@ -239,7 +242,7 @@ func parseSignTransactionParams(raw json.RawMessage) (*SignTransactionParams, er
 	if err != nil {
 		return nil, err
 	}
-	if err := allowKeys(o, "params.", "chainId", "from", "tx"); err != nil {
+	if err := allowKeys(o, "params.", "chainId", "from", "tx", "stealth", "payment"); err != nil {
 		return nil, err
 	}
 	chainID, err := requiredUint(o, "chainId")
@@ -263,7 +266,40 @@ func parseSignTransactionParams(raw json.RawMessage) (*SignTransactionParams, er
 	if len(tx) == 0 {
 		return nil, errors.New("params.tx is empty")
 	}
-	return &SignTransactionParams{ChainID: chainID, From: from, Tx: tx}, nil
+	params := &SignTransactionParams{ChainID: chainID, From: from, Tx: tx}
+	if raw, ok := o["stealth"]; ok {
+		stealth, err := subObject(raw, "params.stealth")
+		if err != nil {
+			return nil, err
+		}
+		if err := allowKeys(stealth, "params.stealth.", "account", "ephemeralPubKey"); err != nil {
+			return nil, err
+		}
+		account, err := requiredAddress(stealth, "account")
+		if err != nil {
+			return nil, err
+		}
+		ephemeral, err := compressedKey(stealth)
+		if err != nil {
+			return nil, err
+		}
+		params.Stealth = &StealthSender{Account: account, EphemeralPubKey: ephemeral}
+	}
+	if raw, ok := o["payment"]; ok {
+		var items []json.RawMessage
+		if err := json.Unmarshal(raw, &items); err != nil || (len(items) != 2 && len(items) != 3) {
+			return nil, errors.New("payment must contain the two or three unsigned transactions in order")
+		}
+		for _, item := range items {
+			fields := map[string]json.RawMessage{"tx": item}
+			tx, err := requiredHex(fields, "tx", "payment.", maxTxBytes)
+			if err != nil {
+				return nil, err
+			}
+			params.Payment = append(params.Payment, tx)
+		}
+	}
+	return params, nil
 }
 
 // parseObject validates size, encoding and JSON syntax, rejects duplicate

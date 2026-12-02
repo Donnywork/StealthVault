@@ -317,54 +317,21 @@ func TestInterruptedHistoryCheckpoint(t *testing.T) {
 	}
 }
 
-func TestLegacyV2CheckpointAdoption(t *testing.T) {
-	for _, withHistory := range []bool{false, true} {
+func TestRejectOldVaultOrMissingCheckpoint(t *testing.T) {
+	for _, change := range []func(*file){
+		func(f *file) { f.Version = 2 },
+		func(f *file) { f.HistoryCheckpoint = nil },
+	} {
 		st, v := openTestVault(t)
-		e := testSigningRecord(t, v, v.Accounts()[0])
-		if withHistory {
-			appendRecords(t, v, e, 2)
-		}
-		// The old v2 format wrapped the same master under its original AAD
-		// and had no checkpoint. Its database schema and row encryption survive.
-		legacy := *v.file
-		wrap, err := legacy.KDF.derive(pw)
-		if err != nil {
-			t.Fatal(err)
-		}
-		legacy.MasterKey, err = seal(wrap, v.master, []byte(masterKeyAAD))
-		clear(wrap)
-		if err != nil {
-			t.Fatal(err)
-		}
-		legacy.HistoryCheckpoint = nil
-		if err := st.save(&legacy, os.Rename); err != nil {
+		damaged := *v.file
+		change(&damaged)
+		if err := st.save(&damaged, os.Rename); err != nil {
 			t.Fatal(err)
 		}
 		v.Close()
-		v, err = st.Open(pw)
-		if err != nil {
-			t.Fatal(err)
+		if _, err := st.Open(pw); err == nil {
+			t.Fatal("accepted unsupported version or missing checkpoint")
 		}
-		if v.file.HistoryCheckpoint != nil {
-			t.Fatal("unlock unexpectedly rewrote the old vault")
-		}
-		appendRecords(t, v, e, 1)
-		h, err := v.historyHead()
-		if err != nil || h == nil || (withHistory && h.Count != 3) || (!withHistory && h.Count != 1) {
-			t.Fatal(h, err)
-		}
-		v.Close()
-		v, err = st.Open(pw)
-		if err != nil {
-			t.Fatal(err)
-		}
-		// The upgraded master wrapper cannot be opened by discarding its checkpoint.
-		stripped := *v.file
-		stripped.HistoryCheckpoint = nil
-		if _, err := stripped.unlock(pw); err == nil {
-			t.Fatal("missing checkpoint accepted as legacy v2")
-		}
-		v.Close()
 	}
 }
 

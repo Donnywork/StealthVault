@@ -172,14 +172,14 @@ func TestParseFileRejects(t *testing.T) {
 	good, _ := os.ReadFile(s.Path())
 	for name, change := range map[string][2]string{
 		"format":        {`"localvault-vault"`, `"other"`},
-		"version":       {`"version": 2`, `"version": 3`},
-		"version 0":     {`"version": 2`, `"version": 0`},
-		"v1":            {`"version": 2`, `"version": 1`},
+		"version":       {`"version": 3`, `"version": 2`},
+		"version 0":     {`"version": 3`, `"version": 0`},
+		"v1":            {`"version": 3`, `"version": 1`},
 		"clear address": {`"account":`, `"address":"0x0000000000000000000000000000000000000000", "account":`},
 		"huge N":        {`"n": 1024`, `"n": 1073741824`},
 		"N not pow2":    {`"n": 1024`, `"n": 1000`},
 		"r":             {`"r": 8`, `"r": 1`},
-		"unknown key":   {`"version": 2`, `"version": 2, "extra": 1`},
+		"unknown key":   {`"version": 3`, `"version": 3, "extra": 1`},
 		"not an entry":  {`"keys": [`, `"keys": [1,`},
 	} {
 		bad := strings.Replace(string(good), change[0], change[1], 1)

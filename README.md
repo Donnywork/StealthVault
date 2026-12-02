@@ -51,12 +51,15 @@ pushes to `main`. Use `make fmt-check` to check formatting or `make test`
 for just the tests. The terminal tests create their own temporary vaults
 and require access to a controlling terminal.
 
+LocalVault can send a Sepolia stealth payment to a meta-address and scan for payments to its own profiles. For outgoing payments, use **Send** in WalletChan, then **sign** in LocalVault for each transfer and its announcement. A matched address can also approve ETH/USDC swaps and sign personal messages offline. Follow a payment from public registration and sender lookup through spending in the [SA1 walkthrough](docs/ACCEPTANCE_SA1.md). Additional cases and previous results are in the [release checklist](docs/SA1_RELEASE_CHECKS.md).
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `localvault tui` | Open a persistent terminal menu. Unlock once, then review and approve each signing request. |
 | `localvault new` | Generate a key from OS randomness and add it to the vault (creating the vault on first use). Prints the address. |
+| `localvault stealth init ADDRESS` / `stealth show ADDRESS` | Create or display an account’s public ERC-5564 meta-address. Both actions require the vault password. The unlocked TUI provides them under `stealth`. |
 | `localvault accounts` | List vault addresses. Asks for the vault password, because the addresses are encrypted. |
 | `localvault config` | Show and explain the gas and fee limits. `config set KEY VALUE` changes one after a typed confirmation. |
 | `localvault inspect [FILE\|-]` | Decode and review a request without signing, including any reasons it would be refused. |
@@ -143,8 +146,7 @@ a response, LocalVault commits it to `history.sqlite` beside `vault.json`.
 Each record uses AES-256-GCM with a separate key derived from the vault master
 key using HKDF-SHA256. The file reveals record counts, order and sizes.
 The vault keeps an authenticated checkpoint so it can detect a missing database
-or deleted entries. Existing v2 history gains this protection when LocalVault
-first checks it. A matching older vault and history restore the state at the
+or deleted entries. A matching older vault and history restore the state at the
 time of that backup. If recording fails, LocalVault reports the error and
 withholds the response. If the database recorded the signature but the vault
 checkpoint failed, the message includes the request ID and transaction hash.
@@ -263,13 +265,16 @@ master key     --AES-256-GCM--> each address and each private key
 
 - The master key is random and never stored unencrypted. Changing the
   password later only needs the master key re-wrapped.
-- Addresses are encrypted too, so a copy of the file reveals only how many
-  accounts it holds. Listing them needs the password. Each encrypted key is
-  bound to its address, so entries cannot be swapped.
-- LocalVault opens and imports native v2 vault files up to 2 MiB. Native v1
-  files are rejected. To carry forward a v1 key, use the build that created the
-  vault to run `export -format v3 ADDRESS FILE`, then use this build to
-  `import` that file into a fresh v2 keystore. Compare the recovered address.
+- This build opens native v3 vault files up to 2 MiB. Start SA1 with fresh
+  Sepolia keys in a new directory. To recover account keys from native v1 or
+  v2, use the original build and its `export -format v3 ADDRESS FILE`
+  command. Import that Web3 file into a fresh vault and compare the address.
+  Keep the original vault and backup to access its history with the original build.
+- Each account can have one stealth profile. It holds independently generated
+  spending and viewing keys sealed under the vault master with that account’s
+  address as authenticated data. The file reveals which entries have profiles.
+  The TUI’s `stealth` menu creates a profile once and copies its public
+  `st:eth:0x…` address. Make a fresh full backup before sharing this address.
 - The folder is `0700` and the file `0600`. Every save replaces the file
   atomically.
 - The vault password must be at least 8 characters, and longer is better:
@@ -278,15 +283,17 @@ master key     --AES-256-GCM--> each address and each private key
   vault after signing. The TUI retains the master key for the unlocked session
   and wipes it on normal lock or exit. Wiping in Go is best effort.
 
-**Exporting one key.** `localvault export ADDRESS FILE` writes a single
-key protected by its own export password, in one of two formats:
+**Exporting one key.** `localvault export ADDRESS FILE` writes the account
+key under its own export password. Use a full backup for stealth profiles.
+Both single-key export formats support account recovery:
 
 | `-format` | Encryption | Opens in |
 | --- | --- | --- |
 | `localvault` (default) | scrypt + AES-256-GCM, a one-key vault file | LocalVault |
 | `v3` | scrypt + AES-128-CTR, standard Web3 Secret Storage (keystore v3) | geth, Foundry `cast wallet`, most wallets |
 
-`import` accepts both formats, as well as a copy of `vault.json`. Only
+`import` accepts both formats, as well as a copy of native v3 `vault.json`. Importing a native vault copy
+re-encrypts its account keys and associated profiles under the destination password. Only
 import files you created or trust: go-ethereum does not limit the cost
 settings inside keystore v3 files, so a crafted file could exhaust memory
 or crash the import.
@@ -336,11 +343,11 @@ returns to the menu. An unreadable file, an unrecognized key file, or an unsuppo
 header produces an error before the password prompt. Checking the encrypted
 contents of a recognized file requires its password.
 
-The version 1 archive carries the native v2 `vault.json`, a consistent
+The version 1 archive carries the native v3 `vault.json`, a consistent
 snapshot of `history.sqlite` (if present), and `config.json` (if present).
 The archive uses AES-256-GCM and a key derived from the vault password with
 scrypt and a fresh salt. It supports history snapshots up to 64 MiB. Create
-a fresh backup after adding keys, signing transactions you want to keep,
+a fresh backup after adding keys or stealth profiles, signing transactions you want to keep,
 or changing your fee limits.
 
 ## M0 acceptance walkthrough (networking disabled)

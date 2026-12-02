@@ -5,7 +5,7 @@
 //	wrapping key --AES-256-GCM--> master key (32 random bytes)
 //	master key --AES-256-GCM--> each account address and private key
 //
-// Without the password the file reveals only how many accounts it holds.
+// The file reveals the account count and which entries have stealth profiles.
 // Each encrypted private key is bound to its address (GCM additional data),
 // so entries cannot be swapped. Single keys can be exported as a one-key
 // vault file or as a standard keystore v3 file (see backup.go).
@@ -26,6 +26,7 @@ import (
 	"slices"
 
 	"github.com/Donnywork/localvault/internal/filecheck"
+	"github.com/Donnywork/localvault/internal/stealth"
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
@@ -41,15 +42,15 @@ const EnvDir = "LOCALVAULT_KEYSTORE"
 const MinPasswordLength = 8
 
 const (
-	fileFormat       = filecheck.VaultFormat
-	fileVersion      = 2
-	fileName         = filecheck.VaultFile
-	lockName         = filecheck.VaultLock
-	maxFileSize      = 2 << 20
-	masterKeyAAD     = "localvault/master-key/v1"
-	trackedMasterAAD = "localvault/master-key/with-history-checkpoint/v2"
-	entryAADPrefix   = "localvault/key/v1/"
-	accountAAD       = "localvault/account/v2"
+	fileFormat        = filecheck.VaultFormat
+	fileVersion       = 3
+	fileName          = filecheck.VaultFile
+	lockName          = filecheck.VaultLock
+	maxFileSize       = 2 << 20
+	masterKeyAAD      = "localvault/master-key/with-history-checkpoint/v3"
+	entryAADPrefix    = "localvault/key/v1/"
+	accountAAD        = "localvault/account/v3"
+	profileAccountAAD = "localvault/account/with-profile/v3"
 )
 
 // scryptN is the scrypt cost for new files. With r=8 it needs 256 MB and
@@ -200,8 +201,7 @@ func (s *Store) save(f *file, publish func(string, string) error) error {
 	}
 	data = append(data, '\n')
 	if len(data) > maxFileSize {
-		// A legacy vault can fit before adding its first checkpoint. Reclaim
-		// indentation before refusing the upgraded file at the same size cap.
+		// Try compact JSON before refusing a file at the size limit.
 		compact, err := json.Marshal(f)
 		if err != nil {
 			return err
@@ -290,14 +290,26 @@ func (v *Vault) NewKey() (common.Address, error) {
 // Import adds keys to the vault and saves it. If any key is already in the
 // vault, the vault is left unchanged.
 func (v *Vault) Import(keys ...*ecdsa.PrivateKey) error {
+	return v.ImportBackup(&ImportData{Keys: keys})
+}
+
+// ImportBackup publishes all account keys and their optional profiles in a
+// single update. Re-encrypt each entry under the destination master key.
+func (v *Vault) ImportBackup(data *ImportData) error {
 	// Stage the append. A session may keep using this Vault after a failed
 	// save, so publish new entries only after their atomic write succeeds.
 	next := *v.file
 	next.Keys = slices.Clip(v.file.Keys)
 	next.addrs = slices.Clip(v.file.addrs)
-	for _, k := range keys {
+	for _, k := range data.Keys {
 		if err := next.add(v.master, k); err != nil {
 			return err
+		}
+		i := len(next.Keys) - 1
+		if p := data.profiles[next.addrs[i]]; p != nil {
+			if err := next.setProfile(v.master, i, p); err != nil {
+				return err
+			}
 		}
 	}
 	return v.replace(&next)
@@ -380,10 +392,9 @@ type file struct {
 	KDF               kdf     `json:"kdf"`
 	MasterKey         sealed  `json:"masterKey"`
 	Keys              []entry `json:"keys"`
-	HistoryCheckpoint *sealed `json:"historyCheckpoint,omitempty"`
+	HistoryCheckpoint *sealed `json:"historyCheckpoint"`
 
-	addrs         []common.Address // decrypted addresses of Keys, set by unlock
-	trackedMaster sealed           // prepared during legacy unlock for its first tracked signing operation
+	addrs []common.Address // decrypted addresses of Keys, set by unlock
 }
 
 type kdf struct {
@@ -400,8 +411,10 @@ type sealed struct {
 }
 
 type entry struct {
-	Account sealed `json:"account"`
-	Key     sealed `json:"key"`
+	Account sealed  `json:"account"`
+	Key     sealed  `json:"key"`
+	Profile *sealed `json:"profile,omitempty"`
+	meta    []byte  // public meta-address, set on unlock
 }
 
 // newFile creates an empty vault file with a fresh master key, wrapped
@@ -419,7 +432,7 @@ func newFile(password string, n int) (*file, []byte, error) {
 		return nil, nil, err
 	}
 	defer clear(wrap)
-	if f.MasterKey, err = seal(wrap, master, []byte(trackedMasterAAD)); err != nil {
+	if f.MasterKey, err = seal(wrap, master, []byte(masterKeyAAD)); err != nil {
 		return nil, nil, err
 	}
 	if err = f.setHistoryHead(master, zeroHistoryHead); err != nil {
@@ -455,17 +468,17 @@ func parseFile(data []byte) (*file, error) {
 		return nil, errors.New("invalid encrypted master key in vault file")
 	}
 	for i, e := range f.Keys {
-		if !e.Account.hasSize(common.AddressLength) || !e.Key.hasSize(32) {
+		if !e.Account.hasSize(common.AddressLength) || !e.Key.hasSize(32) || (e.Profile != nil && !e.Profile.hasSize(stealth.ProfileSize)) {
 			return nil, fmt.Errorf("invalid encrypted account or key in vault entry %d", i+1)
 		}
 	}
-	if f.HistoryCheckpoint != nil && !f.HistoryCheckpoint.hasSize(8+32) {
+	if f.HistoryCheckpoint == nil || !f.HistoryCheckpoint.hasSize(8+32) {
 		return nil, errors.New("invalid encrypted history checkpoint in vault file")
 	}
 	return &f, nil
 }
 
-// Native v2 seals use 12-byte AES-GCM nonces and 16-byte tags.
+// Native vault seals use 12-byte AES-GCM nonces and 16-byte tags.
 func (s sealed) hasSize(plaintextSize int) bool {
 	return len(s.Nonce) == 12 && len(s.Ciphertext) == plaintextSize+16
 }
@@ -476,14 +489,19 @@ func (k kdf) derive(password string) ([]byte, error) {
 
 // unlock returns the master key and decrypts the account addresses.
 func (f *file) unlock(password string) ([]byte, error) {
-	master, err := f.decryptMaster(password, true)
+	master, err := f.unwrapMaster(password)
 	if err != nil {
 		return nil, err
 	}
 	f.addrs = make([]common.Address, len(f.Keys))
 	seen := make(map[common.Address]struct{}, len(f.Keys))
+	profiles := make(map[string]bool)
 	for i, e := range f.Keys {
-		b, err := open(master, e.Account, []byte(accountAAD))
+		aad := accountAAD
+		if e.Profile != nil {
+			aad = profileAccountAAD
+		}
+		b, err := open(master, e.Account, []byte(aad))
 		if err != nil || len(b) != common.AddressLength {
 			clear(master)
 			return nil, fmt.Errorf("vault entry %d is corrupt or was tampered with", i+1)
@@ -495,34 +513,34 @@ func (f *file) unlock(password string) ([]byte, error) {
 		}
 		seen[addr] = struct{}{}
 		f.addrs[i] = addr
+		if e.Profile != nil {
+			profile, err := f.profileAt(master, i)
+			if err != nil {
+				clear(master)
+				return nil, err
+			}
+			meta := profile.MetaAddress()
+			profile.Close()
+			if profiles[string(meta)] {
+				clear(master)
+				return nil, errors.New("duplicate stealth meta-address in vault")
+			}
+			profiles[string(meta)] = true
+			f.Keys[i].meta = meta
+		}
 	}
 	return master, nil
 }
 
 func (f *file) unwrapMaster(password string) ([]byte, error) {
-	return f.decryptMaster(password, false)
-}
-
-func (f *file) decryptMaster(password string, prepareUpgrade bool) ([]byte, error) {
 	wrap, err := f.KDF.derive(password)
 	if err != nil {
 		return nil, err
 	}
 	defer clear(wrap)
-	aad := masterKeyAAD
-	if f.HistoryCheckpoint != nil {
-		aad = trackedMasterAAD
-	}
-	master, err := open(wrap, f.MasterKey, []byte(aad))
+	master, err := open(wrap, f.MasterKey, []byte(masterKeyAAD))
 	if err != nil || len(master) != 32 {
 		return nil, ErrWrongPassword
-	}
-	if prepareUpgrade && f.HistoryCheckpoint == nil {
-		f.trackedMaster, err = seal(wrap, master, []byte(trackedMasterAAD))
-		if err != nil {
-			clear(master)
-			return nil, err
-		}
 	}
 	return master, nil
 }

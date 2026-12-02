@@ -78,11 +78,13 @@ type unsignedDynamicFeeTx struct {
 // Prepared is a decoded request and its review. Check Refused before asking
 // for approval; Sign refuses it as well.
 type Prepared struct {
-	ID       string
-	From     common.Address
-	Unsigned []byte             // exact bytes from the request
-	Tx       *types.Transaction // unsigned transaction decoded from Unsigned
-	Review   Review
+	ID              string
+	From            common.Address
+	Unsigned        []byte             // exact bytes from the request
+	Tx              *types.Transaction // unsigned transaction decoded from Unsigned
+	Review          Review
+	Stealth         *envelope.StealthSender
+	profileVerified bool
 }
 
 // Prepare decodes a signTransaction request and builds its review. It fails
@@ -91,6 +93,10 @@ type Prepared struct {
 // the reasons in Review.Refusals. It does not touch the keystore; the
 // caller must still check that From is a vault account.
 func Prepare(req *envelope.Request, lim Limits) (*Prepared, error) {
+	return prepare(req, lim, measuredCeilings)
+}
+
+func prepare(req *envelope.Request, lim Limits, ceilings stealthCeilings) (*Prepared, error) {
 	if req == nil || req.Method != envelope.MethodSignTransaction || req.Params == nil {
 		return nil, fmt.Errorf("%w: not a signTransaction request", ErrInvalid)
 	}
@@ -108,12 +114,28 @@ func Prepare(req *envelope.Request, lim Limits) (*Prepared, error) {
 		return nil, fmt.Errorf("%w: transaction chain ID %s does not match params.chainId %d", ErrInvalid, tx.ChainId(), p.ChainID)
 	}
 
+	review := buildReview(from, tx, lim)
+	if p.Payment != nil {
+		if err := review.checkPayment(p); err != nil {
+			return nil, err
+		}
+		if p.Stealth != nil {
+			owner, err := parseAddress(p.Stealth.Account)
+			if err != nil {
+				return nil, err
+			}
+			review.Owner = &owner
+		}
+	} else if err := review.applyOperation(p.Stealth, tx, ceilings); err != nil {
+		return nil, err
+	}
 	return &Prepared{
 		ID:       req.ID,
 		From:     from,
 		Unsigned: bytes.Clone(p.Tx),
 		Tx:       tx,
-		Review:   buildReview(from, tx, lim),
+		Review:   review,
+		Stealth:  p.Stealth,
 	}, nil
 }
 
@@ -214,9 +236,6 @@ func checkPolicy(tx *types.Transaction, lim Limits) []error {
 	}
 	if tx.To() == nil {
 		refuse(ErrUnsupported, "contract creation is not supported")
-	}
-	if len(tx.Data()) != 0 {
-		refuse(ErrUnsupported, "transaction carries %d bytes of calldata; contract calls (including token transfers) are not supported yet", len(tx.Data()))
 	}
 	if len(tx.AccessList()) != 0 {
 		refuse(ErrUnsupported, "access lists are not supported")

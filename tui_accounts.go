@@ -100,15 +100,15 @@ func (s *vaultSession) importBackup() error {
 	if err != nil {
 		return err
 	}
-	keys, err := source.Keys(pw)
+	data, err := source.Decrypt(pw)
 	if err != nil {
 		return err
 	}
-	defer wipeAll(keys)
-	if err := s.vault.Import(keys...); err != nil {
+	defer data.Close()
+	if err := s.vault.ImportBackup(data); err != nil {
 		return err
 	}
-	return s.printAddresses(fmt.Sprintf("Imported %d account(s). Use backup to save a fresh .lvbackup file.", len(keys)), keys)
+	return s.printAddresses(fmt.Sprintf("Imported %d account(s). Use backup to save a fresh .lvbackup file.", len(data.Keys)), data.Keys)
 }
 
 func (s *vaultSession) printAddresses(heading string, keys []*ecdsa.PrivateKey) error {
@@ -126,6 +126,9 @@ func (s *vaultSession) printAddresses(heading string, keys []*ecdsa.PrivateKey) 
 func (s *vaultSession) export() error {
 	addr, err := s.selectAccount("Account number to export (Enter to go back): ")
 	if err != nil || addr == nil {
+		return err
+	}
+	if err := s.t.Printf("Single-key export saves the account key only. Use backup to include its stealth profile.\n"); err != nil {
 		return err
 	}
 	format, err := s.t.ReadLine("Export format [localvault] or v3: ")

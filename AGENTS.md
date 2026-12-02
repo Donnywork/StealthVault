@@ -1,6 +1,6 @@
 # LocalVault
 
-LocalVault is the offline Go signer for plain Sepolia ETH transfers. Build both
+LocalVault is the offline Go signer for Sepolia ETH transfers and SA1 stealth profiles. See the [SA1 acceptance guide](docs/ACCEPTANCE_SA1.md) for measurement-dependent signing policies. Build both
 tools with `make build` or `make build OUT_DIR=path`. Run `make fmt` to format and `make check`
 to run the same checks as CI from this directory.
 `go run ./cmd/lvtool` provides the request and verification helper's usage.
