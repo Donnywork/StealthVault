@@ -1,21 +1,26 @@
 package keystore
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"os"
 
-	"github.com/Donnywork/localvault/internal/stealth"
+	"github.com/Donnywork/localvault/internal/snapshot"
 	gethkeystore "github.com/ethereum/go-ethereum/accounts/keystore"
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/google/uuid"
+	"golang.org/x/sys/unix"
 )
 
 // Export formats for a single key.
 const (
-	// FormatLocalVault is a one-key vault file: scrypt + AES-256-GCM.
+	// FormatLocalVault identifies a tagged native single-key export.
 	FormatLocalVault = "localvault"
 	// FormatV3 is a standard keystore v3 file (scrypt + AES-128-CTR) that
 	// geth, Foundry and most wallets can import.
@@ -37,39 +42,73 @@ func (v *Vault) Export(addr common.Address, format, password string) ([]byte, er
 		}
 		return gethkeystore.EncryptKey(&gethkeystore.Key{Id: uuid.New(), Address: addr, PrivateKey: k}, password, scryptN, 1)
 	case FormatLocalVault:
-		f, master, err := newFile(password, scryptN) // checks the password length
+		if len(password) < MinPasswordLength {
+			return nil, fmt.Errorf("password must be at least %d characters", MinPasswordLength)
+		}
+		h, master, err := snapshot.New(snapshot.KeyMagic, password, scryptN)
 		if err != nil {
 			return nil, err
 		}
 		defer clear(master)
-		if err := f.add(master, k); err != nil {
-			return nil, err
-		}
-		return json.MarshalIndent(f, "", "  ")
+		priv := crypto.FromECDSA(k)
+		defer clear(priv)
+		plain := append(addr.Bytes(), priv...)
+		defer clear(plain)
+		return h.Seal(master, plain, maxExportSize)
 	}
 	return nil, fmt.Errorf("unknown export format %q (use %s or %s)", format, FormatLocalVault, FormatV3)
 }
 
-// BackupFile holds the public format information needed to choose between
-// archive restore and key import. JSON exports are read once before prompting.
-type BackupFile struct {
-	Archive bool
-	vault   *file
+const maxExportSize = 1 << 20
+
+type KeyFile struct {
+	header  *snapshot.Header
 	keyJSON []byte
 	address *common.Address
 }
 
-func InspectBackup(path string) (*BackupFile, error) {
-	archive, err := IsArchive(path)
+func InspectKey(path string) (*KeyFile, error) {
+	f, err := os.OpenFile(path, os.O_RDONLY|unix.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, err
 	}
-	if archive {
-		return &BackupFile{Archive: true}, nil
-	}
-	data, err := readLimited(path)
+	defer f.Close()
+	info, err := f.Stat()
 	if err != nil {
 		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("expected a regular file at %q", path)
+	}
+	var prefix [8]byte
+	_, err = io.ReadFull(f, prefix[:])
+	if err != nil {
+		return nil, err
+	}
+	if string(prefix[:]) == snapshot.Magic {
+		return nil, fmt.Errorf("%q is a complete vault. Open it with -vault FILE", path)
+	}
+	reader := io.MultiReader(bytes.NewReader(prefix[:]), f)
+	if string(prefix[:]) == snapshot.KeyMagic {
+		if info.Size() != snapshot.HeaderSize+52+snapshot.TagSize {
+			return nil, errors.New("invalid single-key export length")
+		}
+		h, err := snapshot.ReadHeader(reader, snapshot.KeyMagic, info.Size(), maxExportSize)
+		if err != nil {
+			return nil, err
+		}
+		data, err := io.ReadAll(io.LimitReader(reader, 69))
+		if err != nil || len(data) != 68 {
+			return nil, errors.New("invalid single-key ciphertext")
+		}
+		return &KeyFile{header: &h, keyJSON: data}, nil
+	}
+	data, err := io.ReadAll(io.LimitReader(reader, maxExportSize+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxExportSize {
+		return nil, fmt.Errorf("%s is too large for a single key", path)
 	}
 	var meta struct {
 		Format  string                  `json:"format"`
@@ -81,16 +120,8 @@ func InspectBackup(path string) (*BackupFile, error) {
 	if err := json.Unmarshal(data, &meta); err != nil {
 		return nil, fmt.Errorf("%q is not a JSON keystore: %w", path, err)
 	}
-	if meta.Format == fileFormat {
-		f, err := parseFile(data)
-		if err != nil {
-			return nil, err
-		}
-		return &BackupFile{vault: f}, nil
-	}
-	const maxV3Size = 1 << 20
-	if len(data) > maxV3Size {
-		return nil, fmt.Errorf("%s is too large", path)
+	if meta.Format == "localvault-vault" {
+		return nil, errors.New("ambiguous legacy native file. Use a single-key Web3 v3 export")
 	}
 	// DecryptKey also supports the original string-versioned Ethereum file.
 	legacy := string(meta.Version) == `"1"`
@@ -100,7 +131,7 @@ func InspectBackup(path string) (*BackupFile, error) {
 	if err := checkKeyCrypto(meta.Crypto, legacy); err != nil {
 		return nil, fmt.Errorf("invalid Ethereum keystore %q: %w", path, err)
 	}
-	b := &BackupFile{keyJSON: data}
+	b := &KeyFile{keyJSON: data}
 	if meta.Address != nil {
 		var text string
 		if json.Unmarshal(meta.Address, &text) != nil || !common.IsHexAddress(text) {
@@ -156,28 +187,30 @@ func checkKeyCrypto(c gethkeystore.CryptoJSON, legacy bool) error {
 	return errors.New("unsupported or incomplete KDF parameters")
 }
 
-// ImportData holds decrypted backup material until it can be sealed with
-// the destination master key. Close wipes the account keys and profiles.
-type ImportData struct {
-	Keys     []*ecdsa.PrivateKey
-	profiles map[common.Address]*stealth.Profile
-}
-
-func (d *ImportData) Close() {
-	for _, k := range d.Keys {
-		Wipe(k)
-	}
-	for _, p := range d.profiles {
-		p.Close()
-	}
-}
-
-func (b *BackupFile) Decrypt(password string) (*ImportData, error) {
-	if b.Archive {
-		return nil, errors.New("use restore to open a .lvbackup archive")
-	}
-	if b.vault != nil {
-		return b.vault.decryptAccounts(password)
+func (b *KeyFile) Decrypt(password string) (*ecdsa.PrivateKey, error) {
+	if b.header != nil {
+		master, err := b.header.Unwrap(password)
+		if err != nil {
+			return nil, err
+		}
+		defer clear(master)
+		plain, err := b.header.ReadPayload(bytes.NewReader(b.keyJSON), master)
+		if err != nil {
+			return nil, err
+		}
+		defer clear(plain)
+		if len(plain) != 52 {
+			return nil, errors.New("invalid key payload")
+		}
+		key, err := crypto.ToECDSA(plain[20:])
+		if err != nil {
+			return nil, err
+		}
+		if crypto.PubkeyToAddress(key.PublicKey) != common.BytesToAddress(plain[:20]) {
+			Wipe(key)
+			return nil, errors.New("exported key differs from declared address")
+		}
+		return key, nil
 	}
 	key, err := gethkeystore.DecryptKey(b.keyJSON, password)
 	if errors.Is(err, gethkeystore.ErrDecrypt) {
@@ -190,53 +223,5 @@ func (b *BackupFile) Decrypt(password string) (*ImportData, error) {
 		Wipe(key.PrivateKey)
 		return nil, errors.New("keystore declares an address that does not match its decrypted key")
 	}
-	return &ImportData{Keys: []*ecdsa.PrivateKey{key.PrivateKey}}, nil
-}
-
-func (f *file) decryptAccounts(password string) (*ImportData, error) {
-	master, err := f.unlock(password)
-	if err != nil {
-		return nil, err
-	}
-	defer clear(master)
-	data := &ImportData{profiles: make(map[common.Address]*stealth.Profile)}
-	for i, e := range f.Keys {
-		k, err := f.keyAt(master, i)
-		if err != nil {
-			data.Close()
-			return nil, err
-		}
-		data.Keys = append(data.Keys, k)
-		if e.Profile != nil {
-			p, err := f.profileAt(master, i)
-			if err != nil {
-				data.Close()
-				return nil, err
-			}
-			data.profiles[f.addrs[i]] = p
-		}
-	}
-	return data, nil
-}
-
-// Keys verifies a backup and extracts only the account keys for callers
-// inspecting its addresses. Importers must use Decrypt and ImportBackup.
-func (b *BackupFile) Keys(password string) ([]*ecdsa.PrivateKey, error) {
-	data, err := b.Decrypt(password)
-	if err != nil {
-		return nil, err
-	}
-	keys := data.Keys
-	data.Keys = nil
-	data.Close()
-	return keys, nil
-}
-
-// ReadBackup decrypts a trusted key export or vault.json copy.
-func ReadBackup(path, password string) ([]*ecdsa.PrivateKey, error) {
-	b, err := InspectBackup(path)
-	if err != nil {
-		return nil, err
-	}
-	return b.Keys(password)
+	return key.PrivateKey, nil
 }

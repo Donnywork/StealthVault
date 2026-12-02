@@ -6,29 +6,25 @@
 package main
 
 import (
-	"crypto/ecdsa"
 	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"sync/atomic"
 	"syscall"
 
-	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/crypto"
-	"golang.org/x/term"
-
-	"github.com/Donnywork/localvault/internal/config"
 	"github.com/Donnywork/localvault/internal/envelope"
-	"github.com/Donnywork/localvault/internal/filecheck"
 	"github.com/Donnywork/localvault/internal/keystore"
 	"github.com/Donnywork/localvault/internal/signer"
 	"github.com/Donnywork/localvault/internal/tty"
+	"github.com/Donnywork/localvault/internal/vaultlock"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
+	"golang.org/x/term"
 )
 
-const version = "0.0.4-sa1"
+const version = "0.0.5-sa1"
 
 // Exit codes.
 const (
@@ -40,8 +36,8 @@ const (
 )
 
 const interruptedMsg = "\nInterrupted. No signed response was written."
-const signInterruptedMsg = "\nInterrupted. No signed response was written to the output. If you approved the request, check history in the unlocked TUI before signing again."
-const sessionInterruptedMsg = "\nInterrupted. Vault session closed. If you approved a request, reopen history before signing again."
+const sessionInterruptedMsg = "\nInterrupted. Vault session closed."
+const transactionRecovery = " Reopen Transaction history before signing again."
 
 // errRejected marks outcomes that produced no signature on purpose.
 var errRejected = errors.New("rejected")
@@ -86,8 +82,6 @@ func run(args []string) int {
 		switch name {
 		case "tui":
 			fmt.Fprintln(os.Stderr, sessionInterruptedMsg)
-		case "sign":
-			fmt.Fprintln(os.Stderr, signInterruptedMsg)
 		default:
 			fmt.Fprintln(os.Stderr, interruptedMsg)
 		}
@@ -112,49 +106,49 @@ func usageErr(msg string) error {
 	return fmt.Errorf("%w: %s", errUsage, msg)
 }
 
-// commonFlags parses -keystore and returns the store and positional args.
+// Standalone inspect never resolves a vault or reads LOCALVAULT_FILE.
 func commonFlags(name string, args []string, extra func(*flag.FlagSet)) (*keystore.Store, []string, error) {
 	fs := commandFlags(name)
-	dir := fs.String("keystore", "", "use vault directory `DIR`")
+	var path string
+	fs.Func("vault", "use vault `FILE`", func(value string) error {
+		if value == "" {
+			return errors.New("expected a vault filename")
+		}
+		path = value
+		return nil
+	})
 	if extra != nil {
 		extra(fs)
 	}
 	if err := parseFlags(fs, args); err != nil {
 		return nil, nil, err
 	}
-	if *dir == "" {
-		d, err := keystore.DefaultDir()
+	if path == "" {
+		if name == "inspect" {
+			return nil, fs.Args(), nil
+		}
+		d, err := keystore.DefaultFile()
 		if err != nil {
 			return nil, nil, err
 		}
-		*dir = d
+		path = d
 	}
-	// All file joins inside a store start from its physical directory.
-	// Keep restore's raw final component for its exclusive-destination check.
-	path := *dir
-	if name != "restore" && name != "verify-backup" {
-		var err error
-		path, err = filecheck.VaultPath(path, "")
-		if err != nil {
-			return nil, nil, err
-		}
+	full, err := vaultlock.Resolve(path)
+	if err != nil {
+		return nil, nil, err
 	}
-	st := &keystore.Store{Dir: path}
-	if w := st.PermissionWarning(); w != "" {
-		fmt.Fprintln(os.Stderr, "WARNING:", w)
-	}
-	return st, fs.Args(), nil
+	return &keystore.Store{File: full}, fs.Args(), nil
 }
 
 // openTTY opens the terminal and restores it if the process is interrupted
 // (for example Ctrl-C while echo is disabled for a password).
 func openTTY() (*tty.TTY, func() error, error) {
-	return openTerminal(interruptedMsg, nil)
+	return openTerminal(interruptedMsg, nil, nil)
 }
 
 // For CLI signing, the signal handler and the publisher share one decision.
 // The winner owns the exit outcome through terminal cleanup.
-func openTerminal(interruptMessage string, claimOutcome func() bool, extraSignals ...os.Signal) (*tty.TTY, func() error, error) {
+func openTerminal(interruptMessage string, transaction *atomic.Bool, claimOutcome func() bool, extraSignals ...os.Signal) (*tty.TTY, func() error, error) {
 	t, err := tty.Open()
 	if err != nil {
 		return nil, nil, err
@@ -171,6 +165,9 @@ func openTerminal(interruptMessage string, claimOutcome func() bool, extraSignal
 				return
 			}
 			t.Close()
+			if transaction != nil && transaction.Load() {
+				interruptMessage += transactionRecovery
+			}
 			fmt.Fprintln(os.Stderr, interruptMessage)
 			os.Exit(exitInterrupt)
 		case <-done:
@@ -205,23 +202,40 @@ func newPassword(t *tty.TTY, what string) (string, error) {
 	return pw, nil
 }
 
-// openVault unlocks the vault, creating it first if it does not exist.
-func openVault(t *tty.TTY, st *keystore.Store) (*keystore.Vault, error) {
-	if st.Exists() {
-		pw, err := t.ReadPassword("Vault password: ")
-		if err != nil {
-			return nil, err
-		}
-		return st.Open(pw)
+func promptUnlock(t *tty.TTY, l *keystore.Locked) (*keystore.Vault, error) {
+	if err := t.Printf("Vault: %q\n", l.Path()); err != nil {
+		return nil, err
 	}
-	t.Printf("Creating a new vault in %q. The first account saves this vault and its password.\n", st.Dir)
-	pw, err := newPassword(t, "vault password")
+	var pw string
+	var err error
+	if l.Exists() {
+		pw, err = t.ReadPassword("Vault password: ")
+	} else {
+		pw, err = newPassword(t, "vault password")
+	}
 	if err != nil {
 		return nil, err
 	}
-	return st.Init(pw)
+	return l.Unlock(pw)
 }
-
+func withVault(st *keystore.Store, create bool, action func(*tty.TTY, *keystore.Vault) error) error {
+	l, err := st.Acquire(create)
+	if err != nil {
+		return err
+	}
+	defer l.Close()
+	t, closeTTY, err := openTTY()
+	if err != nil {
+		return err
+	}
+	defer closeTTY()
+	v, err := promptUnlock(t, l)
+	if err != nil {
+		return err
+	}
+	defer v.Close()
+	return action(t, v)
+}
 func cmdNew(args []string) error {
 	st, rest, err := commonFlags("new", args, nil)
 	if err != nil {
@@ -230,34 +244,18 @@ func cmdNew(args []string) error {
 	if len(rest) != 0 {
 		return usageErr("new takes no arguments")
 	}
-	if err := filecheck.WritableDir(filepath.Clean(st.Dir), true); err != nil {
+	return withVault(st, true, func(t *tty.TTY, v *keystore.Vault) error {
+		addr, err := v.NewKey()
+		if err != nil {
+			return err
+		}
+		if err = t.Printf("Copy the full vault file %q to back up this account.\n", v.Path()); err != nil {
+			return err
+		}
+		_, err = fmt.Println(addr.Hex())
 		return err
-	}
-	if err := st.CheckAvailable(true); err != nil {
-		return err
-	}
-	t, closeTTY, err := openTTY()
-	if err != nil {
-		return err
-	}
-	defer closeTTY()
-
-	t.Printf("Use this vault for Sepolia testing only.\n")
-	v, err := openVault(t, st)
-	if err != nil {
-		return err
-	}
-	defer v.Close()
-	addr, err := v.NewKey()
-	if err != nil {
-		return err
-	}
-	t.Printf("Added a new key to %s\n", st.Path())
-	t.Printf("Back up this vault with %s\n", vaultCommand("backup", st.Dir))
-	fmt.Println(addr.Hex())
-	return nil
+	})
 }
-
 func cmdAccounts(args []string) error {
 	st, rest, err := commonFlags("accounts", args, nil)
 	if err != nil {
@@ -266,32 +264,17 @@ func cmdAccounts(args []string) error {
 	if len(rest) != 0 {
 		return usageErr("accounts takes no arguments")
 	}
-	if !st.Exists() {
-		fmt.Fprintf(os.Stderr, "No vault in %q. Create one with %s\n", st.Dir, vaultCommand("new", st.Dir))
+	err = withVault(st, false, func(t *tty.TTY, v *keystore.Vault) error {
+		for _, a := range v.Accounts() {
+			fmt.Println(a.Hex())
+		}
+		return nil
+	})
+	if errors.Is(err, os.ErrNotExist) {
+		fmt.Fprintf(os.Stderr, "No vault at %q. Create one with %s\n", st.File, vaultCommand("new", st.File))
 		return nil
 	}
-	if err := st.CheckAvailable(false); err != nil {
-		return err
-	}
-	// Addresses are encrypted, so listing them needs the vault password.
-	t, closeTTY, err := openTTY()
-	if err != nil {
-		return err
-	}
-	defer closeTTY()
-	pw, err := t.ReadPassword("Vault password: ")
-	if err != nil {
-		return err
-	}
-	v, err := st.Open(pw)
-	if err != nil {
-		return err
-	}
-	defer v.Close()
-	for _, a := range v.Accounts() {
-		fmt.Println(a.Hex())
-	}
-	return nil
+	return err
 }
 
 // readRequest reads and parses a request envelope from a file, piped stdin,
@@ -345,28 +328,42 @@ func cmdInspect(args []string) error {
 	if err != nil {
 		return err
 	}
-	if msg != nil {
-		fmt.Print(messageReview(msg))
+	inspect := func(v *keystore.Vault) error {
+		lim := signer.DefaultLimits()
+		if v == nil {
+			fmt.Println("Limits from built-in defaults.")
+		} else {
+			lim = v.Limits()
+			fmt.Printf("Limits stored in %q.\n", v.Path())
+		}
+		if msg != nil {
+			fmt.Print(messageReview(msg))
+			fmt.Println("Inspection only. Nothing was signed.")
+			return nil
+		}
+		p, err := signer.Prepare(req, lim)
+		if err != nil {
+			return err
+		}
+		if v != nil && p.RequiresProfile() && p.Refused() == nil {
+			if err := p.CheckProfile(vaultProfileVerifier{v}); err != nil {
+				return err
+			}
+		}
+		fmt.Printf("Request id: %s\n", p.ID)
+		fmt.Print(p.Review.Format())
+		if err := p.Refused(); err != nil {
+			return err
+		}
 		fmt.Println("Inspection only. Nothing was signed.")
 		return nil
 	}
-	lim, err := config.Load(st.Dir)
-	if err != nil {
-		return err
-	}
-	p, err := signer.Prepare(req, lim)
-	if err != nil {
-		return err
-	}
-	fmt.Printf("Request id: %s\n", p.ID)
-	fmt.Print(p.Review.Format())
-	if err := p.Refused(); err != nil {
-		return err
-	}
-	fmt.Println("Inspection only. Nothing was signed.")
-	return nil
-}
 
+	if st == nil {
+		return inspect(nil)
+	}
+	return withVault(st, false, func(_ *tty.TTY, v *keystore.Vault) error { return inspect(v) })
+}
 func cmdSign(args []string) error {
 	var outPath string
 	st, rest, err := commonFlags("sign", args, func(fs *flag.FlagSet) {
@@ -376,7 +373,7 @@ func cmdSign(args []string) error {
 		return err
 	}
 	if outPath != "" {
-		outPath, err = st.OutputPath(outPath)
+		outPath, err = vaultlock.CheckOutput(outPath)
 		if err != nil {
 			return err
 		}
@@ -391,15 +388,14 @@ func cmdSign(args []string) error {
 			return err
 		}
 	}
-	if err := st.CheckAvailable(false); err != nil {
+	l, err := st.Acquire(false)
+	if err != nil {
 		return err
 	}
-	if err := st.CheckSigningStorage(nil); err != nil {
-		return err
-	}
-	var decided atomic.Bool
+	defer l.Close()
+	var decided, transaction atomic.Bool
 	claimOutcome := func() bool { return decided.CompareAndSwap(false, true) }
-	t, closeTTY, err := openTerminal(signInterruptedMsg, claimOutcome)
+	t, closeTTY, err := openTerminal(interruptedMsg, &transaction, claimOutcome)
 	if err != nil {
 		return err
 	}
@@ -411,19 +407,12 @@ func cmdSign(args []string) error {
 			return err
 		}
 	}
-	unlock := func() (*keystore.Vault, error) {
-		pw, err := t.ReadPassword("Vault password: ")
-		if err != nil {
-			return nil, err
-		}
-		return st.Open(pw)
+	v, err := promptUnlock(t, l)
+	if err != nil {
+		return err
 	}
+	defer v.Close()
 	if msg != nil {
-		v, err := unlock()
-		if err != nil {
-			return err
-		}
-		defer v.Close()
 		out, err := approvePersonalMessage(t, v, msg)
 		if err != nil {
 			return err
@@ -433,43 +422,20 @@ func cmdSign(args []string) error {
 		}
 		out = append(out, '\n')
 		if outPath != "" {
-			_, err = st.WriteOutput(outPath, out)
+			_, err = vaultlock.WriteOutput(outPath, out)
 		} else {
 			_, err = os.Stdout.Write(out)
 		}
 		return err
 	}
-	lim, err := config.Load(st.Dir)
+	p, err := signer.Prepare(req, v.Limits())
 	if err != nil {
 		return err
-	}
-	// Existing ETH transfers can be reviewed before unlock. A stealth
-	// transaction needs the vault's own profile to construct its review.
-	p, err := signer.Prepare(req, lim)
-	if err != nil {
-		return err
-	}
-	var v *keystore.Vault
-	if p.RequiresProfile() && p.Refused() == nil {
-		v, err = unlock()
-		if err != nil {
-			return err
-		}
-		defer v.Close()
 	}
 	if err := reviewForSigning(t, v, p); err != nil {
 		return err
 	}
-	if v == nil {
-		v, err = unlock()
-		if err != nil {
-			return err
-		}
-		defer v.Close()
-	}
-	if err := st.CheckSigningStorage(v); err != nil {
-		return err
-	}
+	transaction.Store(true)
 	resp, err := signApproved(v, p)
 	if err != nil {
 		return err
@@ -477,11 +443,10 @@ func cmdSign(args []string) error {
 	if decided.Load() {
 		return tty.ErrInterrupted
 	}
-	out, err := recordSigned(v, req, p.Review, resp)
+	out, _, err := recordSigned(v, req, p.Review, resp)
 	if err != nil {
 		return err
 	}
-	out = append(out, '\n')
 
 	if outPath == "" {
 		// A downstream reader can close before the response arrives. Receive
@@ -501,13 +466,16 @@ func cmdSign(args []string) error {
 		return tty.ErrInterrupted
 	}
 	if outPath != "" {
-		if _, err := st.WriteOutput(outPath, out); err != nil {
+		if _, err := vaultlock.WriteOutput(outPath, out); err != nil {
 			return storedResponseError(resp, err)
 		}
 		t.Printf("Signed. Transaction hash %s\nResponse envelope written to %q\n", resp.Result.Hash, outPath)
 	} else {
 		if _, err := os.Stdout.Write(out); err != nil {
 			return storedResponseError(resp, err)
+		}
+		if term.IsTerminal(int(os.Stdout.Fd())) {
+			t.Printf("\n")
 		}
 		t.Printf("Signed. Transaction hash %s\n", resp.Result.Hash)
 	}
@@ -529,87 +497,46 @@ func cmdExport(args []string) error {
 		return usageErr("-format must be localvault or v3")
 	}
 	addr, out := common.HexToAddress(rest[0]), rest[1]
-	out, err = st.OutputPath(out)
+	out, err = vaultlock.CheckOutput(out)
 	if err != nil {
 		return err
 	}
-	if err := st.CheckAvailable(false); err != nil {
-		return err
-	}
-	t, closeTTY, err := openTTY()
-	if err != nil {
-		return err
-	}
-	defer closeTTY()
-
-	pw, err := t.ReadPassword("Vault password: ")
-	if err != nil {
-		return err
-	}
-	v, err := st.Open(pw)
-	if err != nil {
-		return err
-	}
-	defer v.Close()
-	if !v.Has(addr) {
-		return fmt.Errorf("%w: %s", keystore.ErrNotFound, addr.Hex())
-	}
-	t.Printf("Single-key export saves the account key only. Use backup to include its stealth profile.\nThe exported file is protected by its own password.\n")
-	epw, err := newPassword(t, "export password")
-	if err != nil {
-		return err
-	}
-	data, err := v.Export(addr, format, epw)
-	if err != nil {
-		return err
-	}
-	if _, err := st.WriteOutput(out, data); err != nil {
-		return err
-	}
-	t.Printf("Exported %s to %q (%s format).\n", addr.Hex(), out, format)
-	t.Printf("Anyone with this file and its password controls the key; store it safely.\n")
-	return nil
-}
-
-func cmdVerifyBackup(args []string) error {
-	_, rest, err := commonFlags("verify-backup", args, nil)
-	if err != nil {
-		return err
-	}
-	if len(rest) != 1 {
-		return usageErr("verify-backup takes exactly one FILE")
-	}
-	source, err := keystore.InspectBackup(rest[0])
-	if err != nil {
-		return err
-	}
-	t, closeTTY, err := openTTY()
-	if err != nil {
-		return err
-	}
-	defer closeTTY()
-	pw, err := t.ReadPassword("Backup password: ")
-	if err != nil {
-		return err
-	}
-	if source.Archive {
-		summary, err := keystore.ReadArchive(rest[0], pw, "")
+	return withVault(st, false, func(t *tty.TTY, v *keystore.Vault) error {
+		if !v.Has(addr) {
+			return fmt.Errorf("%w: %s", keystore.ErrNotFound, addr.Hex())
+		}
+		t.Printf("Single-key export saves the account key only. Copy the full vault file to include its stealth profile.\nThe exported file is protected by its own password.\n")
+		epw, err := newPassword(t, "export password")
 		if err != nil {
 			return err
 		}
-		fmt.Printf("Archive verified (%s).\n", summary)
+		data, err := v.Export(addr, format, epw)
+		if err != nil {
+			return err
+		}
+		if _, err := vaultlock.WriteOutput(out, data); err != nil {
+			return err
+		}
+		t.Printf("Exported %s to %q (%s format).\n", addr.Hex(), out, format)
+		t.Printf("Anyone with this file and its password controls the key; store it safely.\n")
 		return nil
-	}
-	keys, err := source.Keys(pw)
-	if err != nil {
+	})
+}
+
+func cmdVerify(args []string) error {
+	fs := commandFlags("verify")
+	if err := parseFlags(fs, args); err != nil {
 		return err
 	}
-	defer wipeAll(keys)
-	fmt.Printf("OK: %s decrypts to %d key(s):\n", rest[0], len(keys))
-	for _, k := range keys {
-		fmt.Println(crypto.PubkeyToAddress(k.PublicKey).Hex())
+	if fs.NArg() != 1 {
+		return usageErr("verify takes exactly one vault FILE")
 	}
-	return nil
+	return withVault(&keystore.Store{File: fs.Arg(0)}, false, func(t *tty.TTY, v *keystore.Vault) error {
+		if err := v.Verify(); err != nil {
+			return err
+		}
+		return t.Printf("Verified %q (%d accounts, %d transaction records).\n", v.Path(), len(v.Accounts()), v.HistoryCount())
+	})
 }
 
 func cmdImport(args []string) error {
@@ -620,46 +547,37 @@ func cmdImport(args []string) error {
 	if len(rest) != 1 {
 		return usageErr("import takes exactly one FILE")
 	}
-	source, err := openImportSource(rest[0])
+	source, err := keystore.InspectKey(rest[0])
 	if err != nil {
 		return err
 	}
-	if err := filecheck.WritableDir(filepath.Clean(st.Dir), true); err != nil {
+	l, err := st.Acquire(true)
+	if err != nil {
 		return err
 	}
-	if err := st.CheckAvailable(true); err != nil {
-		return err
-	}
+	defer l.Close()
 	t, closeTTY, err := openTTY()
 	if err != nil {
 		return err
 	}
 	defer closeTTY()
-	pw, err := t.ReadPassword("Backup password: ")
+	pw, err := t.ReadPassword("Key export password: ")
 	if err != nil {
 		return err
 	}
-	data, err := source.Decrypt(pw)
+	key, err := source.Decrypt(pw)
 	if err != nil {
 		return err
 	}
-	defer data.Close()
-	v, err := openVault(t, st)
+	defer keystore.Wipe(key)
+	v, err := promptUnlock(t, l)
 	if err != nil {
 		return err
 	}
 	defer v.Close()
-	if err := v.ImportBackup(data); err != nil {
+	if err := v.Import(key); err != nil {
 		return err
 	}
-	for _, k := range data.Keys {
-		fmt.Printf("Imported %s\n", crypto.PubkeyToAddress(k.PublicKey).Hex())
-	}
-	return nil
-}
-
-func wipeAll(keys []*ecdsa.PrivateKey) {
-	for _, k := range keys {
-		keystore.Wipe(k)
-	}
+	fmt.Printf("Imported %s\n", crypto.PubkeyToAddress(key.PublicKey).Hex())
+	return t.Printf("Copy the full vault file %q to back up this account.\n", v.Path())
 }

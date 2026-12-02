@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -8,19 +9,21 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/Donnywork/localvault/internal/tty"
 )
 
 // go run may use either a temporary work directory or the Go build cache.
 var goRunExecutable = regexp.MustCompile(`(/go-build[0-9]+/b[0-9]+/exe/|/[a-f0-9]{2}/[a-f0-9]{64}-d/)[^/]+$`)
 
 // Use this build and vault even when the user reopens them from another directory.
-func vaultCommand(command, dir string) string {
+func vaultCommand(command, vault string) string {
 	binary, err := os.Executable()
 	if err != nil {
 		binary = os.Args[0]
 	}
-	if abs, err := filepath.Abs(dir); err == nil {
-		dir = abs
+	if abs, err := filepath.Abs(vault); err == nil {
+		vault = abs
 	}
 	launcher := shellPath(binary)
 	if goRunExecutable.MatchString(binary) {
@@ -31,7 +34,7 @@ func vaultCommand(command, dir string) string {
 		}
 		launcher = "go -C " + shellPath(project) + " run ."
 	}
-	return launcher + " " + command + " -keystore " + shellPath(dir)
+	return launcher + " " + command + " -vault " + shellPath(vault)
 }
 
 func shellPath(path string) string {
@@ -41,4 +44,12 @@ func shellPath(path string) string {
 		return "$'" + strings.ReplaceAll(quoted[1:len(quoted)-1], "'", "\\'") + "'"
 	}
 	return "'" + strings.ReplaceAll(path, "'", "'\\''") + "'"
+}
+
+func showCurrentDirectory(t *tty.TTY) error {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return fmt.Errorf("cannot determine the current directory: %w", err)
+	}
+	return t.Printf("Current directory: %q\n", cwd)
 }

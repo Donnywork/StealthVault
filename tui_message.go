@@ -23,7 +23,7 @@ func messageReview(req *envelope.PersonalMessage) string {
 	return fmt.Sprintf("\nPersonal message (EIP-191)\nFrom     %s\nOwner    %s\n\nMessage (%d bytes)\n  %s\n\nThis signature can be verified on any chain. Check the site and every line before approving.\n", req.From, req.Owner, len(req.Text), strings.Join(lines, "\n  "))
 }
 
-type messageTerminal interface {
+type approvalTerminal interface {
 	Printf(string, ...any) error
 	ConfirmCode(string) (bool, error)
 }
@@ -31,7 +31,7 @@ type messageKeys interface {
 	StealthKey(common.Address, []byte, common.Address) (*ecdsa.PrivateKey, error)
 }
 
-func approvePersonalMessage(t messageTerminal, vault messageKeys, req *envelope.PersonalMessage) ([]byte, error) {
+func approvePersonalMessage(t approvalTerminal, vault messageKeys, req *envelope.PersonalMessage) ([]byte, error) {
 	from := common.HexToAddress(req.From)
 	key, err := vault.StealthKey(common.HexToAddress(req.Owner), req.Ephemeral, from)
 	if err != nil {
@@ -66,7 +66,7 @@ func (s *vaultSession) signPersonalMessage(req *envelope.PersonalMessage) error 
 	if err != nil {
 		return err
 	}
-	if err = s.t.Printf("Message signed. Paste the response into WalletChan.\n"); err != nil {
+	if err = s.t.Printf("Message signed. Use show, copy or save while this session is unlocked.\n"); err != nil {
 		return err
 	}
 	return s.writeResponse("copy", s.response)

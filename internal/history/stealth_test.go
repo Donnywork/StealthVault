@@ -1,7 +1,6 @@
 package history
 
 import (
-	"bytes"
 	"math/big"
 	"testing"
 	"time"
@@ -46,29 +45,17 @@ func TestVerifyStealthRecordFromOwnerAndRecoveredSignature(t *testing.T) {
 		t.Fatal(err)
 	}
 	e := Entry{SignedAt: time.Now().UTC(), Request: in, Response: out, Kind: "stealth", Owner: &owner, SpecialGasCeiling: 25000, Limits: signer.DefaultLimits()}
-	owns := func(a common.Address) bool { return a == owner }
-	store, err := Open(t.TempDir(), bytes.Repeat([]byte{1}, 32), true, Binding{Expected: &Head{}, Owns: owns, Save: func(Head) error { return nil }})
-	if err != nil {
+	if err := e.Decode(); err != nil {
 		t.Fatal(err)
-	}
-	defer store.Close()
-	if err = store.Append(e); err != nil {
-		t.Fatal(err)
-	}
-	if n, err := store.Verify(owns); err != nil || n != 1 {
-		t.Fatalf("verify recovered stealth: %d, %v", n, err)
-	}
-	if _, err := store.Verify(func(a common.Address) bool { return a == sender }); err == nil {
-		t.Fatal("accepted stealth address in place of owner")
 	}
 	bad := e
 	bad.Owner = &sender
-	if err := bad.decode(); err == nil {
+	if err := bad.Decode(); err == nil {
 		t.Fatal("inconsistent owner accepted")
 	}
 	bad = e
 	bad.Kind = ""
-	if err := bad.decode(); err == nil {
+	if err := bad.Decode(); err == nil {
 		t.Fatal("missing kind accepted")
 	}
 	req.Params.From = owner.Hex()
@@ -77,7 +64,7 @@ func TestVerifyStealthRecordFromOwnerAndRecoveredSignature(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := bad.decode(); err == nil {
+	if err := bad.Decode(); err == nil {
 		t.Fatal("mismatched recovered signer accepted")
 	}
 }

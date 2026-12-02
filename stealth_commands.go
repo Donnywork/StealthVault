@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/Donnywork/localvault/internal/keystore"
+	"github.com/Donnywork/localvault/internal/tty"
 	"github.com/ethereum/go-ethereum/common"
 )
 
@@ -34,34 +35,19 @@ func cmdStealth(args []string) error {
 	if len(rest) != 2 || (rest[0] != "init" && rest[0] != "show") || !common.IsHexAddress(rest[1]) {
 		return usageErr("stealth takes init or show and an account ADDRESS")
 	}
-	if err := st.CheckAvailable(false); err != nil {
-		return err
-	}
-	t, closeTTY, err := openTTY()
-	if err != nil {
-		return err
-	}
-	defer closeTTY()
-	pw, err := t.ReadPassword("Vault password: ")
-	if err != nil {
-		return err
-	}
-	v, err := st.Open(pw)
-	if err != nil {
-		return err
-	}
-	defer v.Close()
-	meta, err := profileAction(v, rest[0], common.HexToAddress(rest[1]))
-	if err != nil {
-		return err
-	}
-	if rest[0] == "init" {
-		if err := t.Printf("Profile created. Back up this vault before sharing the meta-address.\n"); err != nil {
+	return withVault(st, false, func(t *tty.TTY, v *keystore.Vault) error {
+		meta, err := profileAction(v, rest[0], common.HexToAddress(rest[1]))
+		if err != nil {
 			return err
 		}
-	}
-	_, err = fmt.Println(meta)
-	return err
+		if rest[0] == "init" {
+			if err := t.Printf("Profile created. Copy the full vault file before sharing the meta-address.\n"); err != nil {
+				return err
+			}
+		}
+		_, err = fmt.Println(meta)
+		return err
+	})
 }
 
 func (s *vaultSession) stealthMenu() error {
@@ -88,7 +74,7 @@ func (s *vaultSession) stealthMenu() error {
 		return err
 	}
 	if action == "init" {
-		if err := s.t.Printf("Profile created. Back up this vault before sharing the meta-address.\n"); err != nil {
+		if err := s.t.Printf("Profile created. Copy the full vault file before sharing the meta-address.\n"); err != nil {
 			return err
 		}
 	}

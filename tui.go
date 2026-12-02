@@ -6,23 +6,26 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"unicode"
 
-	"github.com/Donnywork/localvault/internal/config"
 	"github.com/Donnywork/localvault/internal/envelope"
 	"github.com/Donnywork/localvault/internal/keystore"
 	"github.com/Donnywork/localvault/internal/signer"
 	"github.com/Donnywork/localvault/internal/tty"
+	"github.com/Donnywork/localvault/internal/vaultlock"
 )
 
 // The menu is synchronous: only this session owns the unlocked vault. A
 // review and its approval live on the stack for exactly one sign operation.
 type vaultSession struct {
-	t        *tty.TTY
-	store    *keystore.Store
-	vault    *keystore.Vault
-	response []byte // last signed public envelope, for copy/save retries
+	t           *tty.TTY
+	store       *keystore.Store
+	vault       *keystore.Vault
+	transaction atomic.Bool // read by the terminal signal handler
+	responseID  int64       // zero for personal messages
+	response    []byte      // last signed public envelope, for copy/save retries
 }
 
 var errPasteAtMenu = errors.New("choose sign first, then paste the request")
@@ -35,18 +38,26 @@ func cmdTUI(args []string) (err error) {
 	if len(rest) != 0 {
 		return usageErr("tui takes no positional arguments")
 	}
-	t, closeTTY, err := openTerminal(sessionInterruptedMsg, nil, syscall.SIGTSTP)
+	s := vaultSession{store: st}
+	t, closeTTY, err := openTerminal(sessionInterruptedMsg, &s.transaction, nil, syscall.SIGTSTP)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, closeTTY()) }()
-	s := vaultSession{t: t, store: st}
+	s.t = t
 	defer s.lock()
 	return s.run()
 }
 
-func (s *vaultSession) lock() {
+func (s *vaultSession) dismiss() {
+	s.transaction.Store(false)
+	clear(s.response)
 	s.response = nil
+	s.responseID = 0
+}
+
+func (s *vaultSession) lock() {
+	s.dismiss()
 	if s.vault != nil {
 		s.vault.Close()
 		s.vault = nil
@@ -54,11 +65,14 @@ func (s *vaultSession) lock() {
 }
 
 func (s *vaultSession) menu() string {
-	vault := fmt.Sprintf("Active vault: %q\n", s.store.Dir)
+	vault := fmt.Sprintf("Active vault: %q\n", s.store.File)
 	if s.vault == nil {
-		return vault + "[Locked]  unlock | verify | restore | config | quit (q)"
+		return vault + "[Locked]  unlock | verify | quit (q)"
 	}
-	menu := vault + "[Unlocked]  sign | history | accounts | stealth | new | import | export | backup | verify | restore | config | lock | quit (q)"
+	if !s.vault.Saved() {
+		return vault + "[Setup]  new | import | verify | lock | quit (q)\nChoose new or import to save the first account. Lock or quit to discard setup."
+	}
+	menu := vault + "[Unlocked]  sign | history (Transaction history) | accounts | stealth | new | import | export | verify | config | lock | quit (q)"
 	if s.response != nil {
 		menu += "\nLast signed response (this session): show | copy | save | dismiss"
 	}
@@ -89,6 +103,9 @@ func (s *vaultSession) run() error {
 
 // Report a recoverable error at the current prompt. An interrupt ends the session.
 func (s *vaultSession) reportActionError(err error) error {
+	if errors.Is(err, vaultlock.ErrUncertain) || errors.Is(err, vaultlock.ErrChanged) {
+		s.lock()
+	}
 	if err == nil || errors.Is(err, tty.ErrInterrupted) {
 		return err
 	}
@@ -124,30 +141,26 @@ func printable(text string) string {
 func (s *vaultSession) action(choice string) error {
 	switch choice {
 	case "verify":
-		return s.verifyBackup()
-	case "restore":
-		return s.restore()
-	case "config":
-		return s.config()
+		return s.verifyVault()
 	case "unlock":
 		if s.vault == nil {
-			if err := s.store.CheckAvailable(true); err != nil {
+			l, err := s.store.Acquire(true)
+			if err != nil {
 				return err
 			}
-			v, err := openVault(s.t, s.store)
+			defer l.Close()
+			v, err := promptUnlock(s.t, l)
 			if err != nil {
 				return err
 			}
 			s.vault = v
-			if !s.store.Exists() {
-				return s.t.Printf("Choose new or import to save your first account. Locking or quitting before then discards this setup.\n")
-			}
+			s.store.File = v.Path()
 		}
 		return nil
 	case "lock":
 		s.lock()
 		return nil
-	case "sign", "history", "accounts", "stealth", "new", "import", "export", "backup", "show", "copy", "save", "dismiss":
+	case "sign", "history", "accounts", "stealth", "new", "import", "export", "config", "show", "copy", "save", "dismiss":
 		if s.vault == nil {
 			return errors.New("choose unlock first")
 		}
@@ -157,13 +170,16 @@ func (s *vaultSession) action(choice string) error {
 		}
 		return errors.New("choose a command from the menu")
 	}
+	if !s.vault.Saved() && choice != "new" && choice != "import" {
+		return errors.New("choose new or import to save the first account")
+	}
 	switch choice {
 	case "sign":
 		return s.sign()
 	case "history":
 		return s.history()
-	case "backup":
-		return s.backup()
+	case "config":
+		return s.config()
 	case "accounts":
 		return s.accounts()
 	case "stealth":
@@ -173,9 +189,9 @@ func (s *vaultSession) action(choice string) error {
 		if err != nil {
 			return err
 		}
-		return s.t.Printf("New account: %s\nUse backup to save a fresh .lvbackup file.\n", addr.Hex())
+		return s.t.Printf("New account: %s\nCopy the full vault file to back up this account.\n", addr.Hex())
 	case "import":
-		return s.importBackup()
+		return s.importKey()
 	case "export":
 		return s.export()
 	default: // show, copy, save, dismiss
@@ -185,10 +201,7 @@ func (s *vaultSession) action(choice string) error {
 
 // config shows the limits and optionally changes one of them.
 func (s *vaultSession) config() error {
-	text, err := describeConfig(s.store.Dir)
-	if err != nil {
-		return err
-	}
+	text := describeConfig(s.vault)
 	if err := s.t.Printf("%s", text); err != nil {
 		return err
 	}
@@ -204,25 +217,19 @@ func (s *vaultSession) config() error {
 	if err != nil {
 		return err
 	}
-	return changeLimit(s.t, s.store.Dir, key, value)
+	return changeLimit(s.t, s.vault, key, value)
 }
 
 func (s *vaultSession) sign() error {
-	if len(s.vault.Accounts()) == 0 {
-		return errors.New("no accounts yet; choose new or import before signing")
-	}
-	if err := s.store.CheckSigningStorage(s.vault); err != nil {
-		return err
-	}
 	data, err := s.t.ReadPaste("Paste the WalletChan request and press Enter (blank Enter to go back):", envelope.MaxSize, true)
 	if err != nil {
-		s.response = nil
+		s.dismiss()
 		return err
 	}
 	if len(data) == 0 {
 		return nil
 	}
-	s.response = nil
+	s.dismiss()
 	req, msg, err := envelope.ParseSigningInput(data)
 	if err != nil {
 		return err
@@ -230,10 +237,7 @@ func (s *vaultSession) sign() error {
 	if msg != nil {
 		return s.signPersonalMessage(msg)
 	}
-	limits, err := config.Load(s.store.Dir)
-	if err != nil {
-		return err
-	}
+	limits := s.vault.Limits()
 	p, err := signer.Prepare(req, limits)
 	if err != nil {
 		return err
@@ -241,11 +245,13 @@ func (s *vaultSession) sign() error {
 	if err := reviewForSigning(s.t, s.vault, p); err != nil {
 		return err
 	}
+	s.transaction.Store(true)
+	defer func() { s.transaction.Store(s.responseID != 0) }()
 	resp, err := signApproved(s.vault, p)
 	if err != nil {
 		return err
 	}
-	s.response, err = recordSigned(s.vault, req, p.Review, resp)
+	s.response, s.responseID, err = recordSigned(s.vault, req, p.Review, resp)
 	if err != nil {
 		return err
 	}
@@ -267,7 +273,7 @@ func (s *vaultSession) output(choice string) error {
 		return errors.New("no signed response in this session")
 	}
 	if choice == "dismiss" {
-		s.response = nil
+		s.dismiss()
 		return s.t.Printf("Signed response dismissed.\n")
 	}
 	return s.writeResponse(choice, s.response)
@@ -287,7 +293,7 @@ func (s *vaultSession) writeResponse(choice string, response []byte) error {
 		if err != nil || path == "" {
 			return err
 		}
-		savedPath, err := s.store.WriteOutput(path, response)
+		savedPath, err := vaultlock.WriteOutput(path, response)
 		if err != nil {
 			return err
 		}

@@ -17,9 +17,6 @@ func TestDestinationChecks(t *testing.T) {
 	if err := NewFile(nested); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("file with missing parent: %v", err)
 	}
-	if _, err := NewDir(nested, ""); err != nil {
-		t.Fatalf("restore with missing parents: %v", err)
-	}
 	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
 		t.Fatalf("checking paths created entries: %v, %v", entries, err)
 	}
@@ -37,9 +34,6 @@ func TestDestinationChecks(t *testing.T) {
 			if err := NewFile(path); err == nil {
 				t.Errorf("accepted file destination %q", path)
 			}
-			if _, err := NewDir(path, ""); err == nil {
-				t.Errorf("accepted restore destination %q", path)
-			}
 		}
 	}
 }
@@ -55,8 +49,5 @@ func TestOutputParentPermissions(t *testing.T) {
 	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
 	if err := NewFile(filepath.Join(dir, "out")); !errors.Is(err, os.ErrPermission) {
 		t.Fatalf("output in read-only directory: %v", err)
-	}
-	if _, err := NewDir(filepath.Join(dir, "nested", "vault"), ""); !errors.Is(err, os.ErrPermission) {
-		t.Fatalf("restore under read-only ancestor: %v", err)
 	}
 }

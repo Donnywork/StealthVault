@@ -9,8 +9,8 @@ import pty
 import re
 import select
 import shlex
+import shutil
 import signal
-import sqlite3
 import subprocess
 import tempfile
 import termios
@@ -18,7 +18,7 @@ import time
 import unittest
 from pathlib import Path
 
-TRUSTED_BACKUP_PROMPT = b"Trusted backup file (relative or absolute, Enter to go back): "
+VERIFY_PROMPT = b"Vault file to verify (Enter to go back): "
 
 
 class Terminal(contextlib.AbstractContextManager):
@@ -40,8 +40,16 @@ class Terminal(contextlib.AbstractContextManager):
         )
         # Exercise the remote-terminal clipboard protocol without changing
         # the developer's desktop clipboard.
+        if command == "verify":
+            argv = [binary, command, store, *args]
+        elif command == "history":
+            argv = [binary, command, "clear", "-vault", store, *args]
+        elif store is None:
+            argv = [binary, command, *args]
+        else:
+            argv = [binary, command, "-vault", store, *args]
         self.proc = subprocess.Popen(
-            ["/bin/sh", "-c", driver, "vault-test", binary, command, "-keystore", store, *args],
+            ["/bin/sh", "-c", driver, "vault-test", *argv],
             stdin=self.slave,
             stdout=self.slave if stdout is None else stdout,
             stderr=self.slave,
@@ -82,10 +90,6 @@ class Terminal(contextlib.AbstractContextManager):
         if b"password" in prompt:
             assert not termios.tcgetattr(self.fd)[3] & termios.ECHO, "password input is visible"
         self.line(answer)
-
-    def backup_path(self, directory, path):
-        self.expect(re.escape(os.fsencode(f'Current directory: "{directory.resolve()}"')))
-        self.answer(b"Backup path (relative or absolute, Enter to cancel): ", os.fsencode(path))
 
     def response_path(self, directory, path):
         self.expect(re.escape(os.fsencode(f'Current directory: "{directory.resolve()}"')))
@@ -173,7 +177,7 @@ class TestTUI(unittest.TestCase):
 
     def assert_error_before_prompt(self, directory, command, args, message):
         result = subprocess.run(
-            [self.vault, command, "-keystore", "store", *args],
+            [self.vault, command, "-vault", "store", *args],
             cwd=directory,
             start_new_session=True,
             stdin=subprocess.DEVNULL,
@@ -186,8 +190,8 @@ class TestTUI(unittest.TestCase):
 
     def test_cli_usage_errors(self):
         for args, diagnostic in [
-            (["sign", "--keystore"], "flag needs an argument"),
-            (["restore", "--invalid"], "flag provided but not defined"),
+            (["sign", "--vault"], "flag needs an argument"),
+            (["verify", "--invalid"], "flag provided but not defined"),
             (["version", "--invalid"], "flag provided but not defined"),
         ]:
             with self.subTest(args=args):
@@ -202,14 +206,14 @@ class TestTUI(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             vault = Path(tmp).resolve() / "test vault's keys"
             result = subprocess.run(
-                ["go", "run", ".", "accounts", "-keystore", vault],
+                ["go", "run", ".", "accounts", "-vault", vault],
                 capture_output=True,
                 text=True,
                 check=True,
             )
             args = shlex.split(result.stderr.split("Create one with ", 1)[1])
             self.assertEqual(args[:2], ["go", "-C"])
-            self.assertEqual(args[-5:], ["run", ".", "new", "-keystore", str(vault)])
+            self.assertEqual(args[-5:], ["run", ".", "new", "-vault", str(vault)])
             # The source-run process has exited. Run its suggested command
             # in help mode from another directory, without creating a vault.
             reopened = subprocess.run(
@@ -224,88 +228,19 @@ class TestTUI(unittest.TestCase):
             address = "0x" + "12" * 20
             (d / "request").write_bytes(self.transfer_request(address))
             (d / "junk").write_text("{}")
-            (d / "partial").write_bytes(b"LVBACKUP\x01")
-            (d / "archive-header").write_bytes(b"LVBACKUP\x01" + bytes(128))
             (d / "file").touch()
             for command, args, message in [
-                ("verify-backup", ["q"], "open q: no such file"),
-                ("import", ["q"], "open q: no such file"),
-                ("restore", ["q"], "open q: no such file"),
-                ("verify-backup", ["junk"], "keystore"),
-                ("import", ["junk"], "keystore"),
-                ("restore", ["partial"], "archive"),
-                ("import", ["archive-header"], "use restore"),
-                ("backup", ["file/out"], "directory"),
+                ("import", ["q"], "no such file"),
+                ("import", ["junk"], "EOF"),
                 ("export", [address, "out/"], "filename"),
-                ("backup", ["missing/out"], "missing"),
                 ("export", [address, "missing/out"], "missing"),
                 ("sign", ["-o", "missing/out", "request"], "missing"),
-                ("backup", ["out/"], "filename"),
-                ("backup", ["out"], "vault.json"),
-                ("export", [address, "out"], "vault.json"),
-                ("sign", ["request"], "vault.json"),
+                ("sign", ["request"], "no such file"),
                 ("sign", ["bad-request"], "bad-request"),
-                ("config", ["set", "maxGas", "1"], "at least"),
             ]:
                 with self.subTest(command=command, args=args):
                     self.assert_error_before_prompt(d, command, args, message)
             self.assertFalse((d / "store").exists())
-            self.assertFalse((d / "out").exists())
-
-    def test_reserved_outputs_before_password_or_approval(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            d = Path(tmp)
-            (d / "store").mkdir()
-            (d / "alias").symlink_to(d / "store", target_is_directory=True)
-            address = "0x" + "12" * 20
-            for command, args in [
-                ("backup", ["alias/vault.json.tmp"]),
-                ("export", [address, "alias/config.json"]),
-                ("sign", ["-o", "alias/history.sqlite", "request"]),
-            ]:
-                with self.subTest(command=command):
-                    self.assert_error_before_prompt(
-                        d, command, args, "reserved by the active vault"
-                    )
-            self.assertEqual(list((d / "store").iterdir()), [])
-
-    def test_cli_unusable_vault_before_terminal(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            d = Path(tmp)
-            store = d / "store"
-            store.mkdir()
-            address = "0x" + "12" * 20
-            (d / "request").write_bytes(self.transfer_request(address))
-
-            # Structurally valid encrypted fields are enough for the lock check.
-            # None of these commands should reach decryption.
-            def zeros(size):
-                return base64.b64encode(bytes(size)).decode()
-
-            fixture = json.dumps(
-                {
-                    "format": "localvault-vault",
-                    "version": 3,
-                    "historyCheckpoint": {"nonce": zeros(12), "ciphertext": zeros(56)},
-                    "kdf": {"name": "scrypt", "n": 2, "r": 8, "p": 1, "salt": zeros(32)},
-                    "masterKey": {"nonce": zeros(12), "ciphertext": zeros(48)},
-                }
-            )
-            (d / "key").write_text(fixture)
-            with (store / "vault.lock").open("w") as lock:
-                for contents, message in [("{}", "not a LocalVault file"), (fixture, "in use")]:
-                    (store / "vault.json").write_text(contents)
-                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    for command, args in [
-                        ("accounts", []),
-                        ("new", []),
-                        ("export", [address, "out"]),
-                        ("import", ["key"]),
-                        ("backup", ["out"]),
-                        ("sign", ["request"]),
-                    ]:
-                        with self.subTest(command=command, error=message):
-                            self.assert_error_before_prompt(d, command, args, message)
             self.assertFalse((d / "out").exists())
 
     def test_locked_verify_checks_path_before_password(self):
@@ -320,20 +255,20 @@ class TestTUI(unittest.TestCase):
             with Terminal(self.vault, d / "store", cwd=d) as t:
                 for path, message in [
                     (b"q", b"no such file or directory"),
-                    (b".", b"regular file"),
-                    (os.fsencode(f'"{long_file}"'), b"keystore"),
-                    (os.fsencode(f"'{long_file}'"), b"keystore"),
-                    (b"nightly\\ ", b"keystore"),
-                    (b"other.json", b"keystore"),
-                    (b"partial.lvbackup", b"invalid backup archive size"),
+                    (b".", b"filename"),
+                    (os.fsencode(f'"{long_file}"'), b"header"),
+                    (os.fsencode(f"'{long_file}'"), b"header"),
+                    (b"nightly\\ ", b"header"),
+                    (b"other.json", b"header"),
+                    (b"partial.lvbackup", b"header"),
                     (b"", None),
                 ]:
                     with self.subTest(path=path):
                         t.menu(b"verify")
                         t.expect(re.escape(os.fsencode(f'Current directory: "{d}"')))
-                        t.answer(TRUSTED_BACKUP_PROMPT, path)
+                        t.answer(VERIFY_PROMPT, path)
                         output = t.expect(rb"(?s)^(.*?)\[Locked\]")[1]
-                        self.assertNotIn(b"Backup password:", output)
+                        self.assertNotIn(b"Vault password:", output)
                         if message is None:
                             self.assertNotIn(b"Error:", output)
                         else:
@@ -347,7 +282,10 @@ class TestTUI(unittest.TestCase):
             vault, tool, store = self.vault, self.tool, d / "store"
             pw = b"throwaway CLI passphrase"
             with Terminal(vault, store, "new") as t:
-                t.answer(b"New vault password: ", pw)
+                self.assertNotIn(
+                    b"Choose new or import", t.expect(rb"(?s)^(.*?)New vault password: ")[1]
+                )
+                t.line(pw)
                 t.answer(b"Repeat vault password: ", pw)
                 addr = t.expect(rb"\r\n(0x[0-9a-fA-F]{40})\r\n")[1]
                 t.finish(0)
@@ -366,52 +304,29 @@ class TestTUI(unittest.TestCase):
                 with Terminal(
                     vault, store, "sign", *args, req, stdout=broken_pipe if mode == "pipe" else None
                 ) as t:
-                    t.approval(True)
+                    t.answer(b"Vault password: ", pw)
                     if mode == "file":
                         dest.write_bytes(b"existing output")
-                    t.answer(b"Vault password: ", pw)
+                    t.approval(True)
                     req_id = json.loads(req.read_bytes())["id"].encode()
                     msg = t.expect(
                         rb"signed request "
                         + re.escape(req_id)
-                        + rb" \(transaction (0x[0-9a-f]{64})\).*?Open history in the unlocked TUI"
+                        + rb" \(transaction (0x[0-9a-f]{64})\).*?Open Transaction history in the unlocked TUI"
                     )
                     stored.append((req, msg[1]))
                     t.finish(1)
             self.assertEqual(dest.read_bytes(), b"existing output")
 
-            # Keep a shared SQLite read lock until the CLI has actually begun
-            # its write transaction. The rollback journal marks that point.
-            database = store / "history.sqlite"
-            with contextlib.closing(sqlite3.connect(database)) as reader:
-                self.assertEqual(
-                    reader.execute("pragma journal_mode=delete").fetchone(), ("delete",)
-                )
-                reader.execute("begin")
-                reader.execute("select count(*) from sqlite_schema").fetchone()
-                interrupted = d / "interrupted.json"
-                with Terminal(vault, store, "sign", "-o", interrupted, stored[0][0]) as t:
-                    t.approval(True)
-                    t.answer(b"Vault password: ", pw)
-                    deadline = time.monotonic() + 10
-                    while not (store / "history.sqlite-journal").exists():
-                        self.assertLess(
-                            time.monotonic(), deadline, "CLI did not reach the history write"
-                        )
-                        time.sleep(0.01)
-                    os.kill(t.vault_pid, signal.SIGTERM)
-                    t.finish(130)
-                self.assertFalse(interrupted.exists())
-
-            # Recover and verify both failed deliveries. The interrupted write
-            # must not have committed a third row while our read lock was held.
-            with Terminal(vault, store, cwd=d) as t:
+            copy = d / "renamed publication copy.lvault"
+            shutil.copyfile(store, copy)
+            with Terminal(vault, copy, cwd=d) as t:
                 t.menu(b"unlock")
                 t.answer(b"Vault password: ", pw)
                 for index, (req, tx_hash) in enumerate(stored, 1):
                     t.menu(b"history")
                     self.assertNotIn(b"#3  Signed", t.expect(rb"(?s)^.*?#2  Signed")[0])
-                    entry_prompt = b"Entry number (Enter to go back): "
+                    entry_prompt = b"Entry number or clear (Enter to go back): "
                     t.answer(entry_prompt, b"9999")
                     t.expect(b"choose an entry number from this page")
                     t.answer(entry_prompt, str(index).encode())
@@ -422,28 +337,186 @@ class TestTUI(unittest.TestCase):
                     t.response_path(d, recovered)
                     t.saved_response(recovered)
                     t.answer(prompt, b"")
-                    t.answer(b"Entry number (Enter to go back): ", b"")
+                    t.answer(b"Entry number or clear (Enter to go back): ", b"")
                     subprocess.run(
                         [tool, "verify", req, recovered], check=True, stdout=subprocess.PIPE
                     )
                 t.menu(b"quit")
                 t.finish(0)
 
+    def test_copy_keeps_exact_responses_and_session_message(self):
+        fixture = Path("internal/keystore/testdata/snapshot-v1.hex")
+        vector = json.loads(Path("internal/stealth/testdata/sdk_vectors.json").read_text())[
+            "vectors"
+        ][0]
+        addr = "0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf"
+        pw = b"format vector"
+        with tempfile.TemporaryDirectory() as temp:
+            d = Path(temp).resolve()
+            vault = d / "portable.lvault"
+            vault.write_bytes(bytes.fromhex(fixture.read_text()))
+            req = d / "request"
+            req.write_bytes(self.transfer_request(addr))
+            for mode in ("file", "stdout"):
+                destination = d / mode
+                args = ["-o", destination] if mode == "file" else []
+                with contextlib.ExitStack() as stack:
+                    stdout = (
+                        stack.enter_context(destination.open("xb")) if mode == "stdout" else None
+                    )
+                    with Terminal(self.vault, vault, "sign", *args, req, stdout=stdout) as t:
+                        t.answer(b"Vault password: ", pw)
+                        t.approval(True)
+                        t.finish(0)
+            expected = (d / "file").read_bytes()
+            self.assertEqual((d / "stdout").read_bytes(), expected)
+            self.assertTrue(expected.endswith(b"}"))
+            result = subprocess.run(
+                [self.vault, "inspect", req],
+                env={**os.environ, "LOCALVAULT_FILE": str(vault)},
+                capture_output=True,
+                check=True,
+                start_new_session=True,
+            )
+            self.assertIn(b"built-in defaults", result.stdout)
+            with Terminal(self.vault, vault, "inspect", req) as t:
+                t.answer(b"Vault password: ", pw)
+                t.expect(b"41 gwei")
+                t.finish(0)
+
+            copy = d / "renamed vault.lvault"
+            shutil.copyfile(vault, copy)
+            old = copy.read_bytes()
+            with Terminal(self.vault, copy, cwd=d) as t:
+                t.menu(b"unlock")
+                t.answer(b"Vault password: ", pw)
+                t.menu(b"history")
+                page = b"Entry number or clear (Enter to go back): "
+                detail = b"Stored response: show | copy | save (Enter to go back): "
+                t.answer(page, b"2")
+                t.answer(detail, b"copy")
+                t.expect(re.escape(b"\x1b]52;c;" + base64.b64encode(expected) + b"\x07"))
+                t.answer(detail, b"save")
+                recovered = d / "recovered"
+                t.response_path(d, recovered)
+                t.saved_response(recovered)
+                self.assertEqual(recovered.read_bytes(), expected)
+                t.answer(detail, b"")
+                t.answer(page, b"")
+
+                t.menu(b"stealth")
+                t.answer(b"Stealth: init | show | scan (Enter to go back): ", b"scan")
+                t.expect(rb"blank Enter to go back\):\r+\n")
+                ann = {
+                    "stealthAddress": vector["stealthAddress"],
+                    "ephemeralPubKey": vector["ephemeralPublicKey"],
+                    "viewTag": int(vector["viewTag"], 16),
+                }
+                t.line(
+                    json.dumps(
+                        {
+                            "v": 1,
+                            "id": "scan",
+                            "method": "stealthScan",
+                            "params": {"chainId": 11155111, "announcements": [ann]},
+                        }
+                    ).encode()
+                )
+                t.expect(b"Matching addresses     1")
+                t.answer(b"Press Enter to go back, or type copy to copy the response again: ", b"")
+                message = {
+                    "v": 1,
+                    "id": "msg",
+                    "method": "personal_sign",
+                    "params": {
+                        "chainId": 11155111,
+                        "from": vector["stealthAddress"],
+                        "stealth": {
+                            "account": addr,
+                            "ephemeralPubKey": vector["ephemeralPublicKey"],
+                        },
+                        "message": "0x616263",
+                    },
+                }
+                t.paste(json.dumps(message).encode())
+                t.approval(True)
+                t.expect(b"Message signed")
+                self.assertEqual(copy.read_bytes(), old)
+                t.menu(b"history")
+                t.answer(page, b"clear")
+                t.answer(b"all (Enter to cancel): ", b"all")
+                t.approval(True)
+                t.expect(b"Transaction history is empty")
+                t.answer(page, b"")
+                t.menu(b"show")
+                msg = t.expect(rb'(\{"id":"msg"[^\r\n]+\})\r\n')[1]
+                t.menu(b"copy")
+                t.expect(re.escape(b"\x1b]52;c;" + base64.b64encode(msg) + b"\x07"))
+                t.menu(b"save")
+                t.response_path(d, d / "message")
+                t.saved_response(d / "message")
+                self.assertEqual((d / "message").read_bytes(), msg)
+                t.menu(b"q")
+                t.finish(0)
+            self.assertEqual(vault.read_bytes(), old)
+            with Terminal(self.vault, copy, "verify") as t:
+                t.answer(b"Vault password: ", pw)
+                t.expect(b"0 transaction records")
+                t.finish(0)
+
+            withdrawal = json.loads(self.transfer_request(addr, 1, sender=vector["stealthAddress"]))
+            withdrawal["params"]["stealth"] = message["params"]["stealth"]
+            req = d / "withdrawal-request.json"
+            req.write_text(json.dumps(withdrawal))
+            delivered = d / "withdrawal.json"
+            with Terminal(self.vault, copy, "sign", "-o", delivered, req) as t:
+                t.answer(b"Vault password: ", pw)
+                t.approval(True)
+                t.finish(0)
+            after = d / "after-withdrawal.lvault"
+            shutil.copyfile(copy, after)
+            with Terminal(self.vault, after, "verify") as t:
+                t.answer(b"Vault password: ", pw)
+                t.expect(b"1 transaction records")
+                t.finish(0)
+            recovered = d / "withdrawal-recovered.json"
+            with Terminal(self.vault, after, cwd=d) as t:
+                t.menu(b"unlock")
+                t.answer(b"Vault password: ", pw)
+                t.menu(b"history")
+                t.answer(page, b"3")
+                t.answer(detail, b"save")
+                t.response_path(d, recovered)
+                t.saved_response(recovered)
+                t.answer(detail, b"")
+                t.answer(page, b"")
+                t.menu(b"q")
+                t.finish(0)
+            self.assertEqual(delivered.read_bytes(), recovered.read_bytes())
+            decoded = subprocess.check_output([self.tool, "verify", req, recovered])
+            self.assertIn(vector["stealthAddress"].lower().encode(), decoded.lower())
+
     def test_concurrent_limit_updates(self):
         with tempfile.TemporaryDirectory() as tmp:
             limits = Path(tmp) / "fresh" / "nested" / "limits"
             with Terminal(self.vault, limits) as a, Terminal(self.vault, limits) as b:
+                pw = b"temporary passphrase"
+                a.menu(b"unlock")
+                a.expect(b"New vault password: ")
+                self.assert_busy(limits)
+                b.menu(b"unlock")
+                b.expect(b"Vault is in use")
+                a.line(pw)
+                a.answer(b"Repeat vault password: ", pw)
+                a.menu(b"new")
+                a.expect(b"New account")
                 a.review_limit(b"maxGas", b"200000")
-                b.review_limit(b"maxFeePerGasGwei", b"100")
-                for terminal in (a, b):
-                    terminal.expect(re.escape(b"0.005 ETH, then 0.01 ETH."))
                 a.approval(True)
                 a.expect(b"Saved ")
-                b.approval(True)
-                b.expect(b"limits changed during approval")
-                self.assertEqual(
-                    json.loads((limits / "config.json").read_text()), {"maxGas": 200000}
-                )
+                a.menu(b"lock")
+                a.expect(rb"\[Locked\]")
+                b.menu(b"unlock")
+                b.answer(b"Vault password: ", pw)
                 b.review_limit(b"maxFeePerGasGwei", b"100")
                 b.expect(re.escape(b"0.01 ETH, then 0.02 ETH."))
                 b.approval(True)
@@ -499,6 +572,57 @@ class TestTUI(unittest.TestCase):
                 t.expect(b"already has a stealth profile")
                 t.finish(1)
 
+    def test_history_clear_keeps_older_page(self):
+        fixture = Path("internal/keystore/testdata/snapshot-v1.hex")
+        addr = "0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf"
+        with tempfile.TemporaryDirectory() as temp:
+            vault = Path(temp) / "paging.lvault"
+            vault.write_bytes(bytes.fromhex(fixture.read_text()))
+            with Terminal(self.vault, vault) as t:
+                t.menu(b"unlock")
+                t.answer(b"Vault password: ", b"format vector")
+                for nonce in range(11):
+                    t.paste(self.transfer_request(addr, nonce))
+                    t.approval(True)
+                    t.expect(b"Signed request")
+                t.menu(b"history")
+                t.answer(b"Entry number, next or clear (Enter to go back): ", b"next")
+                page = b"Entry number or clear (Enter to go back): "
+                scope = b"all (Enter to cancel): "
+                for choice in (b"", b"30d", b"all", b"custom"):
+                    t.answer(page, b"clear")
+                    t.answer(scope, choice)
+                    if choice == b"all":
+                        t.approval(False)
+                    if choice == b"custom":
+                        days = b"Number of days (Enter to cancel): "
+                        t.answer(days, b"oops")
+                        t.expect(b"positive whole number")
+                        t.answer(days, b"")
+                    transcript = t.expect(rb"(?s)^(.*?)#1  Signed")[1]
+                    self.assertNotIn(b"#11  Signed", transcript)
+                t.answer(page, b"")
+                t.menu(b"quit")
+                t.finish(0)
+
+    @unittest.skipIf(os.geteuid() == 0, "root can replace a read-only file")
+    def test_readonly_copy_refuses_before_confirmation(self):
+        fixture = Path("internal/keystore/testdata/recorded-ceilings.hex")
+        with tempfile.TemporaryDirectory() as temp:
+            vault = Path(temp) / "readonly.lvault"
+            original = bytes.fromhex(fixture.read_text())
+            vault.write_bytes(original)
+            vault.chmod(0o444)
+            for command, args in (("history", ["-all"]), ("config", ["set", "maxGas", "150000"])):
+                with (
+                    self.subTest(command=command),
+                    Terminal(self.vault, vault, command, *args) as t,
+                ):
+                    t.answer(b"Vault password: ", b"format vector")
+                    self.assertNotIn(b"type the code", t.expect(rb"(?s)^(.*?)is read-only")[1])
+                    t.finish(1)
+            self.assertEqual(vault.read_bytes(), original)
+
     def test_session(self):
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp).resolve()
@@ -513,9 +637,7 @@ class TestTUI(unittest.TestCase):
                 t.menu(b"accounts")  # addresses are encrypted until unlock
                 t.expect(b"Error: choose unlock first")
                 t.menu(b"config")
-                t.expect(b"not present; using defaults")
-                t.expect(rb"maxGas +100000 +100000")
-                t.answer(b"Setting to change (maxGas or maxFeePerGasGwei; Enter to go back): ", b"")
+                t.expect(b"choose unlock first")
                 t.menu(b'{"v":1}')
                 t.expect(b"Error: choose sign first, then paste the request")
                 t.menu(b"x" * 600)
@@ -524,47 +646,24 @@ class TestTUI(unittest.TestCase):
                 for prompt in [b"New vault password: ", b"Repeat vault password: "]:
                     t.expect(prompt)
                     t.line(b"throwaway-test-password")
-                t.menu(b"backup")
-                t.expect(b"add or import an account first")
+                setup = t.expect(rb"(?s)^(.*?)\r\n> ")[1]
+                self.assertIn(b"[Setup]  new | import", setup)
+                self.assertNotIn(b"history", setup)
+                t.line(b"config")
+                t.expect(b"choose new or import")
                 t.menu(b"new")
                 addr = t.expect(rb"New account: (0x[0-9A-Fa-f]{40})")[1]
                 t.menu(b"history")
-                t.expect(b"No signing history yet")
-                self.assertFalse((store / "history.sqlite").exists())
-                for command in (b"backup", b"export"):
-                    t.menu(command)
-                    if command == b"backup":
-                        t.backup_path(d, "missing/out")
-                    else:
-                        t.answer(b"Account number to export (Enter to go back): ", b"1")
-                        t.answer(b"Export format [localvault] or v3: ", b"")
-                        t.answer(
-                            b"New encrypted export file (relative or absolute, Enter to go back): ",
-                            b"missing/out",
-                        )
-                    output = t.expect(rb"(?s)^(.*?)\[Unlocked\]")[1]
-                    self.assertIn(b"missing", output)
-                    self.assertIn(b"Error:", output)
-                    self.assertNotIn(b"password", output)
-                early = d / "before-signing.lvbackup"
-                t.menu(b"backup")
-                t.backup_path(d, early.name)
-                t.answer(b"Vault password: ", b"throwaway-test-password")
-                t.expect(re.escape(b"1 account(s), 0 signed transaction record(s)"))
-                self.assertTrue(early.is_file())
-                t.menu(b"restore")
-                t.answer(b"Backup file (.lvbackup, Enter to cancel): ", b"missing.lvbackup")
-                t.expect(re.escape(b"Error: open missing.lvbackup: no such file or directory"))
-                t.menu(b"restore")
-                t.answer(b"Backup file (.lvbackup, Enter to cancel): ", os.fsencode(early.name))
-                t.answer(b"New vault directory (Enter to cancel): ", b"")
-                t.menu(b"verify")
-                t.answer(TRUSTED_BACKUP_PROMPT, os.fsencode(early))
-                t.answer(b"Backup password: ", b"throwaway-test-password")
-                t.expect(b"Archive verified")
-                with (store / "vault.lock").open() as lock, self.assertRaises(BlockingIOError):
-                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-
+                t.expect(b"Transaction history is empty")
+                t.answer(b"Entry number or clear (Enter to go back): ", b"")
+                early = d / "first copy.lvault"
+                shutil.copyfile(store, early)
+                for target in (store, early):
+                    t.menu(b"verify")
+                    t.answer(VERIFY_PROMPT, os.fsencode(target))
+                    t.answer(b"Vault password: ", b"throwaway-test-password")
+                    t.expect(b"Verified ")
+                self.assert_busy(store)
                 self.check_signed_responses(t, d, addr)
 
                 t.paste(self.transfer_request(addr, 2).ljust(32769))
@@ -588,7 +687,7 @@ class TestTUI(unittest.TestCase):
                 t.expect(b"Error: unsupported request: gas limit 40000")
                 self.assertNotIn(b"type the code", t.buffer)
                 t.menu(b"config")
-                t.expect(rb"\(loaded\)")
+                t.expect(rb"Limits stored in")
                 t.answer(
                     b"Setting to change (maxGas or maxFeePerGasGwei; Enter to go back): ", b"maxGas"
                 )
@@ -596,12 +695,8 @@ class TestTUI(unittest.TestCase):
                 t.expect(b"WARNING: maxGas is above the recommended 100000")
                 t.approval(False)
                 t.expect(b"Error: rejected by user; limits unchanged")
-                self.assertEqual(json.loads((store / "config.json").read_text()), {"maxGas": 30000})
-                (store / "config.json").unlink()
                 t.menu(b"lock")
                 t.expect(rb"\[Locked\]")
-                with (store / "vault.lock").open() as lock:
-                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 t.menu(b"unlock")
                 t.expect(b"Vault password: ")
                 t.line(b"wrong-password")
@@ -638,37 +733,29 @@ class TestTUI(unittest.TestCase):
                 t.delayed_tail()
                 t.finish(130)
 
-            with (store / "vault.lock").open() as lock:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-
+            # Both commands use the saved maxGas limit after reopening.
             for command in ("inspect", "sign"):
                 with self.subTest(command=command), Terminal(vault, store, command) as t:
                     t.expect(rb"Paste the request envelope and press Enter:\r+\n")
-                    settings = store / "config.json"
-                    settings.write_text('{"maxGas":30000}')
                     t.line(self.transfer_request(addr, gas=40000))
+                    t.answer(b"Vault password: ", b"throwaway-test-password")
                     t.expect(b"maxGas limit of 30000")
                     t.finish(3)
-                    settings.unlink()
 
             self.check_cli_sign_interrupts(d, store)
 
-            self.check_backup_recovery(d, store, addr)
+            self.check_copy_recovery(d, store)
 
             self.check_terminal_interrupts(d, store, addr)
 
             with Terminal(vault, d / "restore") as t:
-                t.menu(b"verify")
-                t.answer(TRUSTED_BACKUP_PROMPT, backup)
-                t.answer(b"Backup password: ", b"throwaway-backup")
-                t.expect(rb"Backup verified: 1 account\(s\)\.\r\n" + addr)
                 t.menu(b"unlock")
                 for prompt in [b"New vault password: ", b"Repeat vault password: "]:
                     t.answer(prompt, b"throwaway-restore")
                 t.menu(b"import")
-                t.answer(TRUSTED_BACKUP_PROMPT, backup)
-                t.answer(b"Backup password: ", b"throwaway-backup")
-                t.expect(b"Imported 1 account")
+                t.answer(b"Single-key export file (Enter to go back): ", backup)
+                t.answer(b"Key export password: ", b"throwaway-backup")
+                t.expect(b"Imported " + addr)
                 t.menu(b"accounts")
                 t.expect(b"1  " + addr)
                 t.answer(b"Account number to copy (Enter to go back): ", b"1")
@@ -756,16 +843,17 @@ class TestTUI(unittest.TestCase):
                     self.subTest(output=output, published=published),
                     Terminal(self.vault, store, "sign", *args, d / "request") as t,
                 ):
-                    t.approval(True)
                     t.answer(b"Vault password: ", b"throwaway-test-password")
-                    t.expect(rb"\r\n")  # the no-echo password read has finished
                     if published:
+                        t.approval(True)
                         if output == "stdout":
                             response = t.expect(
                                 rb"Response envelope \(copy it into WalletChan\):\r\n([^\r\n]+)\r\n"
                             )[1]
                             dest.write_bytes(response)
                         t.expect(b"Signed. Transaction hash")
+                    else:
+                        t.expect(rb"type the code (\w{4})")
                     os.kill(t.vault_pid, signal.SIGTERM)
                     if not published:
                         # No signed envelope on the terminal before the interrupt message.
@@ -781,123 +869,56 @@ class TestTUI(unittest.TestCase):
                     else:
                         self.assertFalse(dest.exists())
 
-    def check_backup_recovery(self, d, store, addr):
-        # Restore the cloud archive. Two TUI and two CLI approvals reached
-        # history, including the dismissed response. Refusals did not.
-        restored = d / "history restore?#"
-        arch = d / "cloud backup.lvbackup"
-        settings = b'{"maxGas":120000}'
-        (store / "config.json").write_bytes(settings)
-        with Terminal(self.vault, store, "backup", cwd=d) as t:
-            t.backup_path(d, "")
+    def assert_busy(self, store):
+        for command in (
+            ["accounts", "-vault", store],
+            ["verify", store],
+            ["sign", "-vault", store],
+        ):
+            result = subprocess.run(
+                [self.vault, *command], capture_output=True, start_new_session=True, check=False
+            )
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(b"Vault is in use", result.stderr)
+
+    def check_copy_recovery(self, d, store):
+        copy = d / "recovered snapshot.lvault"
+        shutil.copyfile(store, copy)
+        original = copy.read_bytes()
+        pw = b"throwaway-test-password"
+        with Terminal(self.vault, copy, "verify") as t:
+            t.answer(b"Vault password: ", pw)
+            t.expect(b"Verified ")
             t.finish(0)
-        self.assertFalse(arch.exists())
-        with Terminal(self.vault, store, "backup", cwd=d) as t:
-            t.backup_path(d, arch)
-            t.answer(b"Vault password: ", b"throwaway-test-password")
-            t.expect(re.escape(b"1 account(s), 4 signed transaction record(s)"))
+        self.assertEqual(copy.read_bytes(), original)
+        with Terminal(self.vault, copy, "history", "-older-than", "30d") as t:
+            t.answer(b"Vault password: ", pw)
+            t.expect(b"To remove: 0")
             t.finish(0)
-        with Terminal(self.vault, store, "backup", arch.name, cwd=d) as t:
-            t.expect(b"already exists")
-            t.finish(1)
-        for command, directory in [("verify-backup", store), ("restore", restored)]:
-            with Terminal(self.vault, directory, command, arch) as t:
-                t.answer(
-                    b"Backup password: ",
-                    b"throwaway-test-password",
-                )
-                t.expect(re.escape(b"1 account(s), 4 signed transaction record(s)"))
-                t.finish(0)
-        self.assertEqual(
-            (restored / "vault.json").read_bytes(), (store / "vault.json").read_bytes()
-        )
-        self.assertEqual((restored / "config.json").read_bytes(), settings)
-        self.assertEqual(arch.stat().st_mode & 0o777, 0o600)
-        (store / "config.json").unlink()
-        dbfile = restored / "history.sqlite"
-        self.assertEqual(dbfile.stat().st_mode & 0o777, 0o600)
-        disk = dbfile.read_bytes()
-        for plaintext in [
-            addr,
-            (d / "response 1").read_bytes(),
-            json.loads((d / "request").read_bytes())["id"].encode(),
-        ]:
-            self.assertNotIn(plaintext, disk)
-        with contextlib.closing(sqlite3.connect(dbfile)) as db:
-            self.assertEqual(db.execute("select count(*) from signed where id>0").fetchone(), (4,))
-        restored_in_menu = d / "menu restore"
-        with Terminal(self.vault, store, cwd=d) as t:
-            t.expect(rb"\[Locked\].*\brestore\b")
-            t.menu(b"restore")
-            t.expect(re.escape(os.fsencode(f'Current directory: "{d.resolve()}"')))
-            t.expect(re.escape(b"Enter paths relative to this directory or use full paths."))
-            t.answer(b"Backup file (.lvbackup, Enter to cancel): ", os.fsencode(arch))
-            t.answer(b"New vault directory (Enter to cancel): ", os.fsencode(restored_in_menu.name))
-            t.expect(re.escape(os.fsencode(f'Restore destination: "{restored_in_menu}"')))
-            t.answer(b"Backup password: ", b"throwaway-test-password")
-            t.expect(re.escape(b"Restored 1 account(s), 4 signed transaction record(s)"))
-            t.expect(b"Type unlock to use the restored vault.")
-            t.expect(re.escape(os.fsencode(f'Active vault: "{restored_in_menu.resolve()}"')))
-            t.menu(b"accounts")
-            t.expect(b"choose unlock first")
+        self.assertEqual(copy.read_bytes(), original)
+        with Terminal(self.vault, copy, cwd=d) as t:
             t.menu(b"unlock")
-            t.answer(b"Vault password: ", b"throwaway-test-password")
-            t.menu(b"accounts")
-            t.expect(re.escape(addr))
-            t.answer(b"Account number to copy (Enter to go back): ", b"")
-            t.menu(b"config")
-            t.expect(rb"maxGas +120000 +100000")
-            t.answer(b"Setting to change (maxGas or maxFeePerGasGwei; Enter to go back): ", b"")
-            for idx, src in [(4, "cli-stdout-True.json"), (2, "response 1")]:
-                original = (d / src).read_bytes().strip()
-                t.menu(b"history")
-                t.expect(rb"#4  Signed")
-                t.expect(rb"#2  Signed")
-                t.answer(b"Entry number (Enter to go back): ", str(idx).encode())
-                t.expect(re.escape(json.loads(original)["result"]["hash"].encode()))
-                t.expect(b"Max network fee:")
-                prompt = b"Stored response: show | copy | save (Enter to go back): "
-                t.answer(prompt, b"copy")
-                t.expect(re.escape(b"\x1b]52;c;" + base64.b64encode(original) + b"\x07"))
-                t.answer(prompt, b"save")
-                t.response_path(d, src)  # A filename collision must keep this entry selected.
-                t.expect(b"already exists")
-                t.answer(prompt, b"save")
-                recovered = d / f"recovered-{idx}.json"
-                t.response_path(d, recovered.name)
-                t.saved_response(recovered)
-                t.answer(prompt, b"")
-                t.answer(b"Entry number (Enter to go back): ", b"")
-                self.assertEqual(recovered.read_bytes(), original)
+            t.answer(b"Vault password: ", pw)
+            t.menu(b"history")
+            t.answer(b"Entry number or clear (Enter to go back): ", b"2")
+            prompt = b"Stored response: show | copy | save (Enter to go back): "
+            t.answer(prompt, b"save")
+            dest = d / "recovered response"
+            t.response_path(d, dest)
+            t.saved_response(dest)
+            self.assertEqual(dest.read_bytes(), (d / "response 1").read_bytes())
+            t.answer(prompt, b"")
+            t.answer(b"Entry number or clear (Enter to go back): ", b"clear")
+            t.answer(
+                b"Clear Transaction history: 30d | 90d | 365d | custom | all (Enter to cancel): ",
+                b"all",
+            )
+            t.approval(True)
+            t.expect(b"Transaction history is empty")
+            t.answer(b"Entry number or clear (Enter to go back): ", b"")
             t.menu(b"q")
             t.finish(0)
-
-        # Catch public schema damage before collecting a request. Also keep
-        # the final record-time check for a failure introduced during approval.
-        corrupt_schema = "create trigger blocked before insert on signed begin select raise(abort, 'write failed'); end"
-        with Terminal(self.vault, restored) as t:
-            t.menu(b"unlock")
-            t.answer(b"Vault password: ", b"throwaway-test-password")
-            with contextlib.closing(sqlite3.connect(dbfile)) as db:
-                db.execute(corrupt_schema)
-            t.menu(b"sign")
-            output = t.expect(rb"(?s)^(.*?\r\n)> ")[1]
-            self.assertIn(b"unrecognized history database schema", output)
-            self.assertNotIn(b"Paste the WalletChan request", output)
-            with contextlib.closing(sqlite3.connect(dbfile)) as db:
-                db.execute("drop trigger blocked")
-            t.line(b"sign")
-            t.expect(rb"blank Enter to go back\):\r+\n")
-            t.line(self.transfer_request(addr, 5))
-            with contextlib.closing(sqlite3.connect(dbfile)) as db:
-                db.execute(corrupt_schema)
-            t.approval(True)
-            output = t.expect(rb"(?s)^(.*?\r\n)> ")[1]
-            self.assertIn(b"cannot save signing history", output)
-            for marker in (b"signedTx", b"\x1b]52;", b"Last signed response"):
-                self.assertNotIn(marker, output)
-            t.line(b"quit")
-            t.finish(0)
+        self.assertEqual(store.read_bytes(), original)
 
     def check_terminal_interrupts(self, d, store, addr):
         # A partial canonical line terminated by Ctrl-D is not approval,
@@ -945,8 +966,10 @@ class TestTUI(unittest.TestCase):
                     os.kill(t.vault_pid, signal.SIGTERM)
                 t.delayed_tail()
                 t.finish(130)
-                with (store / "vault.lock").open() as lock:
-                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                with Terminal(self.vault, store, "accounts") as check:
+                    check.expect(b"Vault password: ")
+                    os.kill(check.vault_pid, signal.SIGTERM)
+                    check.finish(130)
                 self.assertFalse((d / "cancelled").exists())
 
 

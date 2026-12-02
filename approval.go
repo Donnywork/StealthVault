@@ -10,27 +10,19 @@ import (
 	"github.com/Donnywork/localvault/internal/history"
 	"github.com/Donnywork/localvault/internal/keystore"
 	"github.com/Donnywork/localvault/internal/signer"
-	"github.com/Donnywork/localvault/internal/tty"
+	"github.com/Donnywork/localvault/internal/vaultlock"
 	"github.com/ethereum/go-ethereum/common"
 )
 
-// Both terminal interfaces use the same sequence. A prepared transaction is
-// returned only after its complete review was written, the policy allowed
-// it and its code was confirmed.
-//
-// The vault's addresses are encrypted, so the sender can be checked before
-// approval only in an unlocked session (v != nil). Otherwise signApproved
-// checks it after the password.
-func reviewForSigning(t *tty.TTY, v *keystore.Vault, p *signer.Prepared) error {
+// Both terminal interfaces check the unlocked owner and show the complete
+// review before accepting a fresh approval code.
+func reviewForSigning(t approvalTerminal, v *keystore.Vault, p *signer.Prepared) error {
 	if p.RequiresProfile() && p.Refused() == nil {
-		if v == nil {
-			return errors.New("unlock the vault to verify the stealth profile")
-		}
 		if err := p.CheckProfile(vaultProfileVerifier{v}); err != nil {
 			return fmt.Errorf("%w: %w", errRejected, err)
 		}
 	}
-	if v != nil && p.Stealth == nil && !v.Has(p.From) {
+	if p.Stealth == nil && !v.Has(p.From) {
 		return fmt.Errorf("%w: %w: %s", errRejected, keystore.ErrNotFound, p.From.Hex())
 	}
 	if err := t.Printf("\nRequest id: %s\n%s\n", p.ID, p.Review.Format()); err != nil {
@@ -40,8 +32,12 @@ func reviewForSigning(t *tty.TTY, v *keystore.Vault, p *signer.Prepared) error {
 	if err := p.Refused(); err != nil {
 		return err
 	}
-	if s := p.Review.Swap; s != nil && s.Deadline != 0 && time.Now().Unix() >= s.Deadline {
-		return errors.New("swap quote expired; get a new quote in WalletChan")
+	if err := checkExpiry(p); err != nil {
+		return err
+	}
+	// Check write access before asking the user to approve the transaction.
+	if err := v.CheckSave(); err != nil {
+		return fmt.Errorf("cannot save Transaction history: %w", err)
 	}
 	ok, err := t.ConfirmCode(p.Review.ApprovalAction())
 	if err != nil {
@@ -49,6 +45,13 @@ func reviewForSigning(t *tty.TTY, v *keystore.Vault, p *signer.Prepared) error {
 	}
 	if !ok {
 		return fmt.Errorf("%w by user", errRejected)
+	}
+	return nil
+}
+
+func checkExpiry(p *signer.Prepared) error {
+	if s := p.Review.Swap; s != nil && s.Deadline != 0 && time.Now().Unix() >= s.Deadline {
+		return errors.New("swap quote expired; get a new quote in WalletChan")
 	}
 	return nil
 }
@@ -68,6 +71,9 @@ func signApproved(v *keystore.Vault, p *signer.Prepared) (*envelope.Response, er
 		return nil, err
 	}
 	defer keystore.Wipe(key)
+	if err := checkExpiry(p); err != nil {
+		return nil, err
+	}
 	return signer.Sign(p, key)
 }
 
@@ -82,41 +88,31 @@ func (v vaultProfileVerifier) VerifyStealthSender(owner common.Address, ephemera
 }
 
 // Return publishable bytes only after the approved signature is recoverable.
-func recordSigned(v *keystore.Vault, req *envelope.Request, review signer.Review, resp *envelope.Response) ([]byte, error) {
+func recordSigned(v *keystore.Vault, req *envelope.Request, review signer.Review, resp *envelope.Response) ([]byte, int64, error) {
 	out, err := envelope.Encode(resp)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	in, err := envelope.Encode(req)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	h, err := v.History(true)
-	if err == nil {
-		entry := history.Entry{SignedAt: time.Now().UTC(), Request: in, Limits: review.Limits, Response: out, SpecialGasCeiling: review.SpecialGasCeiling}
-		if review.Owner != nil {
-			entry.Kind = "stealth"
-			entry.Owner = review.Owner
-			entry.OwnedDestination = review.OwnedDestination
-		}
-		err = h.Append(entry)
-		closeErr := h.Close()
-		if err == nil && closeErr != nil { // Append already committed the recoverable response.
-			return nil, storedResponseError(resp, closeErr)
-		}
-		err = errors.Join(err, closeErr)
+	entry := history.Entry{SignedAt: time.Now().UTC(), Request: in, Limits: review.Limits, Response: out, SpecialGasCeiling: review.SpecialGasCeiling}
+	if review.Owner != nil {
+		entry.Kind = "stealth"
+		entry.Owner = review.Owner
+		entry.OwnedDestination = review.OwnedDestination
 	}
-	switch {
-	case errors.Is(err, history.ErrCheckpointUnconfirmed):
-		return nil, storedResponseError(resp, err)
-	case errors.Is(err, history.ErrCommitUnconfirmed):
-		return nil, fmt.Errorf("signed request %s (transaction %s): %w. Reopen history in the unlocked TUI and check for this transaction before signing again", resp.ID, resp.Result.Hash, err)
-	case err != nil:
-		return nil, fmt.Errorf("cannot save signing history: %w", err)
+	id, err := v.Append(entry)
+	if errors.Is(err, vaultlock.ErrUncertain) {
+		return nil, 0, fmt.Errorf("signed request %s (transaction %s): %w. Reopen Transaction history before signing again", resp.ID, resp.Result.Hash, err)
 	}
-	return out, nil
+	if err != nil {
+		return nil, 0, fmt.Errorf("cannot save Transaction history: %w", err)
+	}
+	return out, id, nil
 }
 
 func storedResponseError(resp *envelope.Response, cause error) error {
-	return fmt.Errorf("could not deliver response for signed request %s (transaction %s): %w. Open history in the unlocked TUI to recover the saved response before signing again", resp.ID, resp.Result.Hash, cause)
+	return fmt.Errorf("could not deliver response for signed request %s (transaction %s): %w. Open Transaction history in the unlocked TUI to recover the saved response before signing again", resp.ID, resp.Result.Hash, cause)
 }

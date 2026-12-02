@@ -1,18 +1,19 @@
 package main
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Donnywork/localvault/internal/envelope"
 	"github.com/Donnywork/localvault/internal/keystore"
 	"github.com/Donnywork/localvault/internal/tty"
+	"github.com/Donnywork/localvault/internal/vaultlock"
 )
 
 // TestNoNetworkingPackages guards the "no network access" property: the
@@ -40,7 +41,6 @@ func TestNoNetworkingPackages(t *testing.T) {
 func TestSaveResponse(t *testing.T) {
 	cwd := t.TempDir()
 	t.Chdir(cwd)
-	st := &keystore.Store{Dir: filepath.Join(cwd, "vault")}
 	response := []byte(`{"result":{"signedTx":"0x01"}}`)
 	for _, path := range []string{"relative response.json", filepath.Join(t.TempDir(), "absolute response.json")} {
 		dest := path
@@ -52,11 +52,11 @@ func TestSaveResponse(t *testing.T) {
 			t.Fatal(err)
 		}
 		dest = filepath.Join(parent, filepath.Base(dest))
-		if got, err := st.WriteOutput(path, response); err != nil || got != dest {
+		if got, err := vaultlock.WriteOutput(path, response); err != nil || got != dest {
 			t.Fatalf("save returned %q, %v; want %q", got, err, dest)
 		}
-		if got, err := st.WriteOutput(path, []byte("replacement")); !errors.Is(err, os.ErrExist) || got != "" {
-			t.Fatalf("second save: path=%q, error=%v", got, err)
+		if _, err := vaultlock.WriteOutput(dest, []byte("replacement")); !errors.Is(err, os.ErrExist) {
+			t.Fatalf("second save: %v", err)
 		}
 		if got, err := os.ReadFile(dest); err != nil || string(got) != string(response) {
 			t.Fatalf("saved bytes=%q, error=%v", got, err)
@@ -77,99 +77,64 @@ func TestHomePathExpansionPreservesTraversal(t *testing.T) {
 	}
 }
 
-func TestRestoreVaultSelectsRestoredDirectoryAfterSuccess(t *testing.T) {
+func TestInvalidVaultLeavesSelectedFileAndBackupAlone(t *testing.T) {
 	dir := t.TempDir()
-	const password = "test vault password"
-	store := &keystore.Store{Dir: filepath.Join(dir, "original")}
-	v, err := store.Init(password)
+	path := filepath.Join(dir, "vault")
+	if err := os.WriteFile(path, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.Stat(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := vaultSession{store: store, vault: v, response: []byte("last response")}
-	defer s.lock()
-	if _, err := v.NewKey(); err != nil {
+	sum := sha256.Sum256([]byte(filepath.Base(path)))
+	backup := filepath.Join(dir, fmt.Sprintf(".lvsave-%x-backup", sum[:8]))
+	if err := os.WriteFile(backup, []byte("saved copy"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	savedAccounts := v.Accounts()
-	archive := filepath.Join(dir, "backup.lvbackup")
-	if err := checkRestoreSource(archive); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("missing backup: %v", err)
-	}
-	if err := checkRestoreSource(store.Path()); err == nil {
-		t.Fatal("accepted a raw vault file as a restore archive")
-	}
-	if _, err := v.Backup(archive, password); err != nil {
-		t.Fatal(err)
-	}
-	if err := checkRestoreSource(archive); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := v.NewKey(); err != nil {
-		t.Fatal(err)
-	}
-	originalAccounts := v.Accounts()
-	dest := &keystore.Store{Dir: filepath.Join(dir, "nested", "restored")}
-
-	if _, err := s.restoreVault(archive, dest, "wrong password"); err == nil {
-		t.Fatal("restored with the wrong password")
-	}
-	if _, err := os.Stat(dest.Dir); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("failed restore changed the destination: %v", err)
-	}
-	if s.store != store || s.vault != v || string(s.response) != "last response" {
-		t.Fatal("failed restore changed the active session")
-	}
-
-	summary, err := s.restoreVault(archive, dest, password)
-	if err != nil || summary.Accounts != len(savedAccounts) {
-		t.Fatalf("restore summary %v, error %v", summary, err)
-	}
-	if s.store != dest || s.vault != nil || s.response != nil {
-		t.Fatal("restored vault should be selected and locked")
-	}
-	if menu := s.menu(); !strings.HasPrefix(menu, fmt.Sprintf("Active vault: %q\n[Locked]", dest.Dir)) {
-		t.Fatalf("restored vault is missing from menu: %q", menu)
-	}
-	for _, want := range []struct {
-		store *keystore.Store
-		count int
-	}{
-		{store, len(originalAccounts)},
-		{dest, len(savedAccounts)},
+	for _, run := range []func() error{
+		func() error { return cmdNew([]string{"-vault", path}) },
+		func() error { return cmdVerify([]string{path}) },
 	} {
-		opened, err := want.store.Open(password)
-		if err != nil {
-			t.Fatalf("open %s: %v", want.store.Dir, err)
+		if err := run(); err == nil || !strings.Contains(err.Error(), "reading vault header") {
+			t.Fatalf("expected invalid header before password prompt, got %v", err)
 		}
-		addresses := opened.Accounts()
-		opened.Close()
-		if !slices.Equal(addresses, originalAccounts[:want.count]) {
-			t.Fatalf("unexpected accounts in %s: %v", want.store.Dir, addresses)
+		after, err := os.Stat(path)
+		if err != nil || !os.SameFile(before, after) || after.Size() != 0 {
+			t.Fatalf("changed the existing empty file: %v", err)
+		}
+		if got := string(readBytes(t, backup)); got != "saved copy" {
+			t.Fatalf("changed backup to %q", got)
 		}
 	}
 }
 
 func TestSessionChecksBeforeFirstPrompt(t *testing.T) {
 	dir := t.TempDir()
-	st := &keystore.Store{Dir: dir}
+	st := &keystore.Store{File: filepath.Join(dir, "selected file")}
 	s := vaultSession{store: st}
 	// No terminal is attached: these actions must return before printing a prompt.
-	if err := os.Mkdir(st.Path(), 0700); err != nil {
+	if err := os.Mkdir(st.File, 0700); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.action("unlock"); err == nil || !strings.Contains(err.Error(), "regular file") {
 		t.Fatalf("unlock with a directory in place of vault.json: %v", err)
 	}
-	if err := os.Remove(st.Path()); err != nil {
+	if err := os.Remove(st.File); err != nil {
 		t.Fatal(err)
 	}
-	v, err := st.Init("throwaway test password")
+	l, err := st.Acquire(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	v, err := l.Unlock("throwaway test password")
 	if err != nil {
 		t.Fatal(err)
 	}
 	s.vault = v
 	defer s.lock()
-	for _, command := range []string{"backup", "sign"} {
+	for _, command := range []string{"config", "sign"} {
 		if err := s.action(command); err == nil || !strings.Contains(err.Error(), "import") {
 			t.Errorf("%s before adding the first account: %v", command, err)
 		}
@@ -188,6 +153,16 @@ func TestDisplayedPathCanBePastedBack(t *testing.T) {
 	}
 }
 
+// An empty shell variable passed as -vault must never select another vault.
+func TestExplicitEmptyVault(t *testing.T) {
+	t.Setenv(keystore.EnvFile, filepath.Join(t.TempDir(), "personal.lvault"))
+	for _, name := range []string{"inspect", "new", "sign"} {
+		if st, _, err := commonFlags(name, []string{"-vault="}, nil); st != nil || !errors.Is(err, errUsage) {
+			t.Errorf("%s -vault=: store %v, err %v", name, st, err)
+		}
+	}
+}
+
 func TestFollowUpCommandPreservesSelectedVault(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "café's $vault")
 	cmd := vaultCommand("tui", dir)
@@ -197,7 +172,7 @@ func TestFollowUpCommandPreservesSelectedVault(t *testing.T) {
 	}
 	// Read back the shell arguments without executing the proposed command.
 	out, err := exec.Command("sh", "-c", "set -- "+cmd+`; printf '%s\n' "$@"`).Output()
-	if want := strings.Join([]string{exe, "tui", "-keystore", dir, ""}, "\n"); err != nil || string(out) != want {
+	if want := strings.Join([]string{exe, "tui", "-vault", dir, ""}, "\n"); err != nil || string(out) != want {
 		t.Fatalf("command %q produced arguments %q, %v; want %q", cmd, out, err, want)
 	}
 }

@@ -3,11 +3,11 @@ package main
 import (
 	"fmt"
 	"math/big"
-	"os"
 	"strconv"
 	"strings"
 
 	"github.com/Donnywork/localvault/internal/config"
+	"github.com/Donnywork/localvault/internal/keystore"
 	"github.com/Donnywork/localvault/internal/signer"
 	"github.com/Donnywork/localvault/internal/tty"
 )
@@ -31,37 +31,26 @@ func cmdConfig(args []string) error {
 	if err != nil {
 		return err
 	}
-	switch {
-	case len(rest) == 0:
-		text, err := describeConfig(st.Dir)
-		if err != nil {
-			return err
-		}
-		fmt.Print(text)
-		fmt.Printf("To change a limit, run %s set maxGas 150000\n", vaultCommand("config", st.Dir))
-		return nil
-	case len(rest) == 3 && rest[0] == "set":
-		return changeLimit(nil, st.Dir, rest[1], rest[2])
-	default:
+	if len(rest) != 0 && (len(rest) != 3 || rest[0] != "set") {
 		return usageErr("use config, or config set KEY VALUE")
 	}
+	return withVault(st, false, func(t *tty.TTY, v *keystore.Vault) error {
+		if len(rest) != 0 {
+			return changeLimit(t, v, rest[1], rest[2])
+		}
+		fmt.Print(describeConfig(v))
+		fmt.Printf("To change a limit, run %s set maxGas 150000\n", vaultCommand("config", v.Path()))
+		return nil
+	})
 }
 
 // describeConfig shows the limits that the next request is checked against,
 // how they compare with the recommended values, and what they mean.
-func describeConfig(dir string) (string, error) {
-	lim, err := config.Load(dir)
-	if err != nil {
-		return "", err
-	}
+func describeConfig(v *keystore.Vault) string {
+	lim := v.Limits()
 	rec := signer.DefaultLimits()
-	path := config.Path(dir)
-	source := "not present; using defaults"
-	if _, err := os.Lstat(path); err == nil {
-		source = "loaded"
-	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "Settings file: %q (%s)\n\n", path, source)
+	fmt.Fprintf(&b, "Limits stored in %q\n\n", v.Path())
 	fmt.Fprintf(&b, "  %-18s %-10s %s\n", "Setting", "Current", "Recommended")
 	for _, key := range []string{"maxGas", "maxFeePerGasGwei"} {
 		fmt.Fprintf(&b, "  %-18s %-10s %s\n", key, limitValue(lim, key), limitValue(rec, key))
@@ -71,34 +60,23 @@ func describeConfig(dir string) (string, error) {
 		fmt.Fprintf(&b, "WARNING: %s\n", w)
 	}
 	b.WriteString("\n" + limitsHelp)
-	return b.String(), nil
+	return b.String()
 }
 
 // changeLimit explains a change, shows its effect and saves it only after
 // the user types a fresh approval code on the terminal.
-func changeLimit(t *tty.TTY, dir, key, text string) error {
+func changeLimit(t *tty.TTY, vault *keystore.Vault, key, text string) error {
 	v, err := strconv.ParseUint(strings.TrimSpace(text), 10, 64)
 	if err != nil {
 		return fmt.Errorf("%s must be a whole number", key)
 	}
-	cur, err := config.Load(dir)
-	if err != nil {
-		return err
-	}
+	cur := vault.Limits()
 	next, err := config.Apply(cur, key, v)
 	if err != nil {
 		return err
 	}
-	if err := config.CheckWritable(dir); err != nil {
+	if err := vault.CheckSave(); err != nil {
 		return err
-	}
-	if t == nil {
-		var closeTTY func() error
-		t, closeTTY, err = openTTY()
-		if err != nil {
-			return err
-		}
-		defer closeTTY()
 	}
 	rec := signer.DefaultLimits()
 	if err := t.Printf("\n%s\nChange %s from %s to %s (recommended: %s).\nWorst-case network fee per transaction: %s ETH, then %s ETH.\n",
@@ -117,10 +95,10 @@ func changeLimit(t *tty.TTY, dir, key, text string) error {
 	if !ok {
 		return fmt.Errorf("%w by user; limits unchanged", errRejected)
 	}
-	if err := config.Set(dir, cur, key, v); err != nil {
+	if err := vault.SetLimit(key, v); err != nil {
 		return err
 	}
-	return t.Printf("Saved %q. The new limit applies from the next request.\n", config.Path(dir))
+	return t.Printf("Saved %q. The new limit applies from the next request.\n", vault.Path())
 }
 
 // limitWarnings explains limits that are outside the recommended range.

@@ -2,14 +2,18 @@ package keystore
 
 import (
 	"bytes"
-	"crypto/ecdsa"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/Donnywork/localvault/internal/history"
+	"github.com/Donnywork/localvault/internal/snapshot"
 	"github.com/Donnywork/localvault/internal/stealth"
+	"github.com/Donnywork/localvault/internal/vaultlock"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/common/hexutil"
 	"github.com/ethereum/go-ethereum/crypto"
@@ -64,59 +68,34 @@ func TestStealthProfileRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer v.Close()
-	archive := filepath.Join(t.TempDir(), "profiles.lvbackup")
-	if _, err := v.Backup(archive, pw); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := ReadArchive(archive, pw, ""); err != nil {
-		t.Fatal(err)
-	}
-	restore := testStore(t)
-	if _, err := ReadArchive(archive, pw, restore.Dir); err != nil {
-		t.Fatal(err)
-	}
-	check(restore)
-
-	source, err := InspectBackup(s.Path())
-	if err != nil {
-		t.Fatal(err)
-	}
-	accounts, err := source.Decrypt(pw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer accounts.Close()
-	destination := testStore(t)
-	d, err := destination.Init(pw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := d.ImportBackup(accounts); err != nil {
-		t.Fatal(err)
-	}
-	d.Close()
-	check(destination)
+	appendRecords(t, v, testSigningRecord(t, v, account), 1)
+	check(copyStore(t, s))
 	for _, format := range []string{FormatV3, FormatLocalVault} {
-		key, err := v.Export(account, format, pw)
+		accountExport, err := v.Export(account, format, pw)
 		if err != nil {
 			t.Fatal(err)
 		}
 		path := filepath.Join(t.TempDir(), "account.json")
-		if err := WriteNewFile(path, key); err != nil {
+		if _, err := vaultlock.WriteOutput(path, accountExport); err != nil {
 			t.Fatal(err)
 		}
-		source, err := InspectBackup(path)
+		key, err := readKey(path, pw)
 		if err != nil {
 			t.Fatal(err)
 		}
-		export, err := source.Decrypt(pw)
+		defer Wipe(key)
+		dest := testStore(t)
+		single, err := dest.Init(pw)
 		if err != nil {
 			t.Fatal(err)
 		}
-		export.Close()
-		if len(export.profiles) != 0 {
-			t.Fatal("single-key export exposed a stealth profile")
+		if err := single.Import(key); err != nil {
+			t.Fatal(err)
 		}
+		if len(single.StealthAccounts()) != 0 || single.HistoryCount() != 0 || !single.Has(account) {
+			t.Fatal("single-key scope")
+		}
+		single.Close()
 	}
 }
 
@@ -137,19 +116,14 @@ func TestRejectMovedRemovedOrDamagedProfile(t *testing.T) {
 			}
 		}
 		change(v.file)
-		if err := st.save(v.file, os.Rename); err != nil {
+		if err := v.replace(v.file); err != nil {
 			t.Fatal(err)
 		}
 		v.Close()
 		if _, err := st.Open(pw); err == nil {
 			t.Fatal("unauthenticated stealth profile accepted")
 		}
-		source, err := InspectBackup(st.Path())
-		if err == nil {
-			if _, err := source.Decrypt(pw); err == nil {
-				t.Fatal("import accepted unauthenticated profile")
-			}
-		}
+
 	}
 }
 
@@ -185,20 +159,22 @@ func TestSDKProfileImportAndRecoveryOfStealthSigningKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := v.ImportBackup(&ImportData{Keys: []*ecdsa.PrivateKey{ownerKey}, profiles: map[common.Address]*stealth.Profile{owner: p}}); err != nil {
+	if err := v.Import(ownerKey); err != nil {
 		t.Fatal(err)
 	}
-	otherKey, err := crypto.GenerateKey()
+	if err := v.file.setProfile(v.master, 0, p); err != nil {
+		t.Fatal(err)
+	}
+	other, err := v.NewKey()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer Wipe(otherKey)
-	other := crypto.PubkeyToAddress(otherKey.PublicKey)
-	if err := v.ImportBackup(&ImportData{Keys: []*ecdsa.PrivateKey{otherKey}, profiles: map[common.Address]*stealth.Profile{other: p}}); err == nil || v.Has(other) {
-		t.Fatal("duplicate profile was imported or changed existing state")
+	if err := v.file.setProfile(v.master, v.file.find(other), p); err == nil {
+		t.Fatal("duplicate profile accepted")
 	}
+	copy := copyStore(t, s)
 	v.Close()
-	v, err = s.Open(pw)
+	v, err = copy.Open(pw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,5 +195,68 @@ func TestSDKProfileImportAndRecoveryOfStealthSigningKey(t *testing.T) {
 	defer Wipe(key)
 	if hexutil.Encode(crypto.FromECDSA(key)) != vec.StealthPrivateKey {
 		t.Fatal("unexpected key after reopen")
+	}
+}
+
+func TestVerifyRejectsDifferentProfileForHistoricalSignatures(t *testing.T) {
+	b, err := os.ReadFile("testdata/recorded-ceilings.hex")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := hex.DecodeString(strings.TrimSpace(string(b)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const password = "format vector"
+	src := Store{File: filepath.Join(t.TempDir(), "profile vault")}
+	if _, err := vaultlock.WriteOutput(src.File, data); err != nil {
+		t.Fatal(err)
+	}
+	v, err := src.Open(password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer v.Close()
+	if err := v.Verify(); err != nil {
+		t.Fatal(err)
+	}
+	replacement, err := stealth.Generate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer replacement.Close()
+	for _, record := range v.file.Records {
+		next := *v.file
+		next.Keys = slices.Clone(next.Keys)
+		next.Keys[0].Profile = nil
+		if err := next.setProfile(v.master, 0, replacement); err != nil {
+			t.Fatal(err)
+		}
+		next.Records = []history.Entry{record}
+		plain, err := next.encode(snapshot.MaxSize)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := v.header.Seal(v.master, plain, snapshot.MaxSize)
+		clear(plain)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dest := Store{File: filepath.Join(t.TempDir(), "changed profile")}
+		if _, err := vaultlock.WriteOutput(dest.File, data); err != nil {
+			t.Fatal(err)
+		}
+		changed, err := dest.Open(password)
+		if err != nil {
+			t.Fatal("fixture must pass structural and signature checks", err)
+		}
+		if page, err := changed.Page(0); err == nil || len(page) != 0 {
+			t.Fatalf("displayed entry %d under a different profile", record.ID)
+		}
+		err = changed.Verify()
+		changed.Close()
+		if err == nil {
+			t.Fatalf("accepted a different profile for entry %d", record.ID)
+		}
 	}
 }

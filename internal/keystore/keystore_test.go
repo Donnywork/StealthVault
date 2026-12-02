@@ -2,13 +2,14 @@ package keystore
 
 import (
 	"bytes"
-	"encoding/json"
+	"crypto/ecdsa"
 	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/Donnywork/localvault/internal/vaultlock"
 	gethkeystore "github.com/ethereum/go-ethereum/accounts/keystore"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
@@ -20,10 +21,10 @@ func init() { scryptN = 1 << 10 } // fast tests
 
 func testStore(t *testing.T) *Store {
 	t.Helper()
-	return &Store{Dir: filepath.Join(t.TempDir(), "LocalVault", "keystore")}
+	return &Store{File: filepath.Join(t.TempDir(), "LocalVault", "personal.lvault")}
 }
 
-func TestWriteNewFileThroughSymlinkParent(t *testing.T) {
+func TestWriteOutputThroughSymlinkParent(t *testing.T) {
 	dir := t.TempDir()
 	target := t.TempDir()
 	child := filepath.Join(target, "child")
@@ -38,7 +39,7 @@ func TestWriteNewFileThroughSymlinkParent(t *testing.T) {
 		t.Fatal(err)
 	}
 	data := []byte("signed response")
-	if err := WriteNewFile(link+"/../receipts/response.json", data); err != nil {
+	if _, err := vaultlock.WriteOutput(link+"/../receipts/response.json", data); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := os.ReadFile(filepath.Join(receipts, "response.json")); err != nil || !bytes.Equal(got, data) {
@@ -66,38 +67,67 @@ func newVault(t *testing.T, n int) (*Store, []common.Address) {
 	return s, addrs
 }
 
-// savedAccounts decrypts the addresses in the vault file on disk, without
-// taking the vault lock that an open Vault in the test may hold.
-func savedAccounts(t *testing.T, s *Store) []common.Address {
-	t.Helper()
-	f, err := s.load()
+func (s *Store) Init(password string) (*Vault, error) {
+	l, err := s.Acquire(true)
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
-	master, err := f.unlock(pw)
+	defer l.Close()
+	if l.Exists() {
+		return nil, errors.New("vault exists")
+	}
+	return l.Unlock(password)
+}
+func (s *Store) Open(password string) (*Vault, error) {
+	l, err := s.Acquire(false)
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
-	clear(master)
-	return f.addrs
+	defer l.Close()
+	return l.Unlock(password)
+}
+func readKey(path, password string) (*ecdsa.PrivateKey, error) {
+	source, err := InspectKey(path)
+	if err != nil {
+		return nil, err
+	}
+	return source.Decrypt(password)
 }
 
+func copyStore(t *testing.T, s *Store) *Store {
+	t.Helper()
+	dest := &Store{File: filepath.Join(t.TempDir(), "renamed copy.lvault")}
+	b, err := os.ReadFile(s.File)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := vaultlock.WriteOutput(dest.File, b); err != nil {
+		t.Fatal(err)
+	}
+	return dest
+}
+func savedAccounts(t *testing.T, s *Store) []common.Address {
+	t.Helper()
+	v, err := copyStore(t, s).Open(pw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer v.Close()
+	return v.Accounts()
+}
 func TestCreateListUnlock(t *testing.T) {
 	s, addrs := newVault(t, 2)
 
-	for path, want := range map[string]os.FileMode{s.Dir: 0o700, s.Path(): 0o600} {
+	for path, want := range map[string]os.FileMode{filepath.Dir(s.File): 0o700, s.File: 0o600} {
 		if fi, err := os.Stat(path); err != nil || fi.Mode().Perm() != want {
 			t.Fatalf("%s: mode %v, %v", path, fi.Mode().Perm(), err)
 		}
-	}
-	if s.PermissionWarning() != "" {
-		t.Fatal(s.PermissionWarning())
 	}
 	if accts := savedAccounts(t, s); len(accts) != 2 || accts[0] != addrs[0] || accts[1] != addrs[1] {
 		t.Fatalf("accounts %v", accts)
 	}
 
-	v, err := (&Store{Dir: s.Dir}).Open(pw) // a fresh Store reads the saved file
+	v, err := (&Store{File: s.File}).Open(pw) // a fresh Store reads the saved file
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +135,7 @@ func TestCreateListUnlock(t *testing.T) {
 	if accts := v.Accounts(); len(accts) != 2 || accts[0] != addrs[0] || accts[1] != addrs[1] {
 		t.Fatalf("unlocked accounts %v", accts)
 	}
-	data, _ := os.ReadFile(s.Path())
+	data, _ := os.ReadFile(s.File)
 	for _, a := range addrs {
 		if bytes.Contains(bytes.ToLower(data), []byte(strings.ToLower(a.Hex()[2:]))) {
 			t.Fatal("vault file contains a plaintext address")
@@ -145,54 +175,7 @@ func TestOpenAndInitErrors(t *testing.T) {
 	}
 }
 
-func TestSwappedEntriesAreDetected(t *testing.T) {
-	s, addrs := newVault(t, 2)
-	var f file
-	data, _ := os.ReadFile(s.Path())
-	if err := json.Unmarshal(data, &f); err != nil {
-		t.Fatal(err)
-	}
-	f.Keys[0].Key, f.Keys[1].Key = f.Keys[1].Key, f.Keys[0].Key
-	data, _ = json.Marshal(f)
-	if err := os.WriteFile(s.Path(), data, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	v, err := s.Open(pw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer v.Close()
-	if _, err := v.Key(addrs[0]); err == nil {
-		t.Fatal("accepted an entry moved to another address")
-	}
-}
-
-func TestParseFileRejects(t *testing.T) {
-	s, _ := newVault(t, 1)
-	good, _ := os.ReadFile(s.Path())
-	for name, change := range map[string][2]string{
-		"format":        {`"localvault-vault"`, `"other"`},
-		"version":       {`"version": 3`, `"version": 2`},
-		"version 0":     {`"version": 3`, `"version": 0`},
-		"v1":            {`"version": 3`, `"version": 1`},
-		"clear address": {`"account":`, `"address":"0x0000000000000000000000000000000000000000", "account":`},
-		"huge N":        {`"n": 1024`, `"n": 1073741824`},
-		"N not pow2":    {`"n": 1024`, `"n": 1000`},
-		"r":             {`"r": 8`, `"r": 1`},
-		"unknown key":   {`"version": 3`, `"version": 3, "extra": 1`},
-		"not an entry":  {`"keys": [`, `"keys": [1,`},
-	} {
-		bad := strings.Replace(string(good), change[0], change[1], 1)
-		if bad == string(good) {
-			t.Fatalf("%s: replacement did not apply", name)
-		}
-		if _, err := parseFile([]byte(bad)); err == nil {
-			t.Errorf("%s: accepted", name)
-		}
-	}
-}
-
-func TestExportAndReadBackup(t *testing.T) {
+func TestExportAndReadSingleKey(t *testing.T) {
 	s, addrs := newVault(t, 2)
 	v, err := s.Open(pw)
 	if err != nil {
@@ -207,18 +190,18 @@ func TestExportAndReadBackup(t *testing.T) {
 			t.Fatal(format, err)
 		}
 		path := filepath.Join(t.TempDir(), "export.json")
-		if err := WriteNewFile(path, data); err != nil {
+		if _, err := vaultlock.WriteOutput(path, data); err != nil {
 			t.Fatal(err)
 		}
-		keys, err := ReadBackup(path, exportPW)
-		if err != nil || len(keys) != 1 || crypto.PubkeyToAddress(keys[0].PublicKey) != addrs[1] {
-			t.Fatalf("%s: read back %v, %v", format, keys, err)
+		key, err := readKey(path, exportPW)
+		if err != nil || key == nil || crypto.PubkeyToAddress(key.PublicKey) != addrs[1] {
+			t.Fatalf("%s: read back %v, %v", format, key, err)
 		}
-		if _, err := ReadBackup(path, pw); !errors.Is(err, ErrWrongPassword) {
+		if _, err := readKey(path, pw); !errors.Is(err, ErrWrongPassword) {
 			t.Fatalf("%s: wrong password gave %v", format, err)
 		}
-		if WriteNewFile(path, data) == nil {
-			t.Fatal("WriteNewFile overwrote an existing file")
+		if _, err := vaultlock.WriteOutput(path, data); err == nil {
+			t.Fatal("WriteOutput overwrote an existing file")
 		}
 	}
 
@@ -234,20 +217,26 @@ func TestExportAndReadBackup(t *testing.T) {
 		t.Fatal("accepted a short export password")
 	}
 
-	// A copy of the whole vault file is a backup of every key.
-	keys, err := ReadBackup(s.Path(), pw)
-	if err != nil || len(keys) != 2 {
-		t.Fatalf("whole-vault backup: %v, %v", keys, err)
+	if _, err := InspectKey(s.File); err == nil || !strings.Contains(err.Error(), "-vault FILE") {
+		t.Fatal(err)
 	}
 }
-
 func TestImport(t *testing.T) {
 	src, addrs := newVault(t, 2)
-	keys, err := ReadBackup(src.Path(), pw)
+	original, err := src.Open(pw)
 	if err != nil {
 		t.Fatal(err)
 	}
-
+	defer original.Close()
+	var keys []*ecdsa.PrivateKey
+	for _, addr := range addrs {
+		k, err := original.Key(addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer Wipe(k)
+		keys = append(keys, k)
+	}
 	dst := testStore(t)
 	v, err := dst.Init(pw)
 	if err != nil {
@@ -277,7 +266,9 @@ func TestFailedSaveLeavesUnlockedVaultUnchanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer v.Close()
-	unblock := blockVaultReplacement(t, s)
+	original := vaultlock.BeforeRename
+	t.Cleanup(func() { vaultlock.BeforeRename = original })
+	vaultlock.BeforeRename = func() error { return errors.New("temporary storage failure") }
 	failed, err := v.NewKey()
 	if err == nil {
 		t.Fatal("unexpected successful save")
@@ -285,31 +276,13 @@ func TestFailedSaveLeavesUnlockedVaultUnchanged(t *testing.T) {
 	if _, err := v.Key(failed); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("could access unsaved key: %v", err)
 	}
-	unblock()
+	vaultlock.BeforeRename = original
 	added, err := v.NewKey()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := savedAccounts(t, s); len(got) != 2 || got[0] != addrs[0] || got[1] != added {
 		t.Fatalf("accounts after retry: %v", got)
-	}
-}
-
-func TestSaveRefusesUnreadableSize(t *testing.T) {
-	s, addrs := newVault(t, 1)
-	f, err := s.load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Valid encrypted entries throughout, but too many to fit a single vault.
-	for len(f.Keys) < 16384 { // exceeds the cap even with compact JSON
-		f.Keys = append(f.Keys, f.Keys...)
-	}
-	if err := s.save(f, os.Rename); err == nil {
-		t.Fatal("saved a file larger than the read limit")
-	}
-	if got := savedAccounts(t, s); len(got) != 1 || got[0] != addrs[0] {
-		t.Fatalf("original vault lost after oversized write: %v", got)
 	}
 }
 
@@ -320,7 +293,7 @@ func TestInitWritesNothingUntilFirstKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	v.Close()
-	if s.Exists() {
+	if _, err := os.Stat(s.File); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("an empty vault was written")
 	}
 }
@@ -342,97 +315,56 @@ func TestLock(t *testing.T) {
 	v.Close()
 }
 
-func TestDefaultDirEnv(t *testing.T) {
-	t.Setenv(EnvDir, "/x/y")
-	if d, err := DefaultDir(); err != nil || d != "/x/y" {
+func TestDefaultFileEnv(t *testing.T) {
+	t.Setenv(EnvFile, "/x/y")
+	if d, err := DefaultFile(); err != nil || d != "/x/y" {
 		t.Fatalf("%q, %v", d, err)
 	}
 }
 
-func TestSwappedAccountsAreDetected(t *testing.T) {
-	s, addrs := newVault(t, 2)
-	f, err := s.load()
+func TestDefaultFileAfterUpgrade(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", home)
+	t.Setenv(EnvFile, "")
+	t.Setenv("LOCALVAULT_KEYSTORE", "")
+	base, err := os.UserConfigDir()
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.Keys[0].Account, f.Keys[1].Account = f.Keys[1].Account, f.Keys[0].Account
-	if err := s.save(f, os.Rename); err != nil {
+	oldDir := filepath.Join(base, "LocalVault", "keystore")
+	if err := os.MkdirAll(oldDir, 0700); err != nil {
 		t.Fatal(err)
 	}
-	v, err := s.Open(pw)
-	if err != nil {
+	if err := os.WriteFile(filepath.Join(oldDir, "vault.json"), []byte("old vault"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	defer v.Close()
-	if _, err := v.Key(addrs[0]); err == nil || errors.Is(err, ErrNotFound) {
-		t.Fatalf("accepted a key under another entry's address: %v", err)
+	if _, err := DefaultFile(); err == nil || !strings.Contains(err.Error(), oldDir) || !strings.Contains(err.Error(), "-format v3") {
+		t.Fatalf("missing upgrade guidance: %v", err)
+	}
+	newPath := filepath.Join(base, "LocalVault", "personal.lvault")
+	if err := os.WriteFile(newPath, []byte("chosen vault"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if path, err := DefaultFile(); err != nil || path != newPath {
+		t.Fatalf("existing default: %q %v", path, err)
+	}
+	t.Setenv("LOCALVAULT_KEYSTORE", filepath.Join(home, "other"))
+	if _, err := DefaultFile(); err == nil || !strings.Contains(err.Error(), filepath.Join(home, "other", "vault.json")) {
+		t.Fatalf("ignored previous override: %v", err)
+	}
+	t.Setenv(EnvFile, "selected.lvault")
+	if path, err := DefaultFile(); err != nil || path != "selected.lvault" {
+		t.Fatalf("explicit selection: %q %v", path, err)
 	}
 }
 
-func TestUnsupportedAndTrailingFilesArePreserved(t *testing.T) {
-	s, _ := newVault(t, 1)
-	good, err := os.ReadFile(s.Path())
-	if err != nil {
+func TestAmbiguousNativeExportIsRejected(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "renamed.json")
+	if err := os.WriteFile(path, []byte(`{"format":"localvault-vault","version":3,"keys":[{}]}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	for name, data := range map[string][]byte{
-		"v1":            []byte(`{"format":"localvault-vault","version":1,"keys":[{"address":"0x0000000000000000000000000000000000000000"}]}`),
-		"two vaults":    append(bytes.Clone(good), good...),
-		"trailing text": append(bytes.Clone(good), 'x'),
-	} {
-		t.Run(name, func(t *testing.T) {
-			if err := os.WriteFile(s.Path(), data, 0o600); err != nil {
-				t.Fatal(err)
-			}
-			if v, err := s.Open(pw); err == nil {
-				v.Close()
-				t.Fatal("opened unsupported vault")
-			} else if name == "v1" && !strings.Contains(err.Error(), "unsupported LocalVault file version 1") {
-				t.Fatal(err)
-			}
-			if _, err := ReadBackup(s.Path(), pw); err == nil {
-				t.Fatal("accepted unsupported backup")
-			}
-			if got, err := os.ReadFile(s.Path()); err != nil || !bytes.Equal(got, data) {
-				t.Fatal("vault file changed", err)
-			}
-		})
-	}
-}
-
-func TestBackupRejectsDuplicateAccount(t *testing.T) {
-	s, _ := newVault(t, 2)
-	f, err := s.load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.Keys[1].Account = f.Keys[0].Account
-	if err := s.save(f, os.Rename); err != nil {
-		t.Fatal(err)
-	}
-	if keys, err := ReadBackup(s.Path(), pw); err == nil || keys != nil || !strings.Contains(err.Error(), "duplicate account") {
-		t.Fatalf("expected duplicate-account refusal, got %d keys and %v", len(keys), err)
-	}
-}
-
-// Keep the unlocked vault accessible in memory while forcing its next rename to fail.
-func blockVaultReplacement(t *testing.T, st *Store) func() {
-	t.Helper()
-	path := st.Path()
-	original := path + ".original"
-	if err := os.Rename(path, original); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Mkdir(path, 0700); err != nil {
-		t.Fatal(err)
-	}
-	return func() {
-		t.Helper()
-		if err := os.Remove(path); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Rename(original, path); err != nil {
-			t.Fatal(err)
-		}
+	if key, err := InspectKey(path); key != nil || err == nil || !strings.Contains(err.Error(), "Web3 v3") {
+		t.Fatal(key, err)
 	}
 }

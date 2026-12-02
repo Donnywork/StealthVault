@@ -1,15 +1,13 @@
 package main
 
 import (
-	"crypto/ecdsa"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strconv"
 	"strings"
 
-	"github.com/Donnywork/localvault/internal/filecheck"
 	"github.com/Donnywork/localvault/internal/keystore"
+	"github.com/Donnywork/localvault/internal/vaultlock"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
 )
@@ -18,12 +16,6 @@ import (
 // one, or nil if there is none or the user goes back.
 func (s *vaultSession) selectAccount(prompt string) (*common.Address, error) {
 	addrs := s.vault.Accounts()
-	if len(addrs) == 0 {
-		if err := s.t.Printf("No accounts yet. Choose new or import.\n"); err != nil {
-			return nil, err
-		}
-		return nil, nil
-	}
 	for i, addr := range addrs {
 		if err := s.t.Printf("%d  %s\n", i+1, addr.Hex()); err != nil {
 			return nil, err
@@ -49,78 +41,70 @@ func (s *vaultSession) accounts() error {
 	return s.copyPublic([]byte(addr.Hex()), "You can also select and copy the address above.")
 }
 
-func (s *vaultSession) readBackupPath() (string, error) {
+func (s *vaultSession) verifyVault() error {
 	if err := showCurrentDirectory(s.t); err != nil {
-		return "", err
+		return err
 	}
-	return readPath(s.t, "Trusted backup file (relative or absolute, Enter to go back): ")
-}
-
-func (s *vaultSession) verifyBackup() error {
-	path, err := s.readBackupPath()
+	path, err := readPath(s.t, "Vault file to verify (Enter to go back): ")
 	if err != nil || path == "" {
 		return err
 	}
-	source, err := keystore.InspectBackup(path)
+	path, err = vaultlock.Resolve(path)
 	if err != nil {
 		return err
 	}
-	pw, err := s.t.ReadPassword("Backup password: ")
-	if err != nil {
-		return err
-	}
-	if source.Archive {
-		summary, err := keystore.ReadArchive(path, pw, "")
+	if s.vault != nil && s.vault.Matches(path) {
+		pw, err := s.t.ReadPassword("Vault password: ")
 		if err != nil {
 			return err
 		}
-		return s.t.Printf("Archive verified (%s).\n", summary)
+		if err := s.vault.VerifySaved(pw); err != nil {
+			return err
+		}
+		return s.t.Printf("Verified %q.\n", path)
 	}
-	keys, err := source.Keys(pw)
+	st := keystore.Store{File: path}
+	l, err := st.Acquire(false)
 	if err != nil {
 		return err
 	}
-	defer wipeAll(keys)
-	return s.printAddresses(fmt.Sprintf("Backup verified: %d account(s).", len(keys)), keys)
-}
-
-func (s *vaultSession) importBackup() error {
-	if err := filecheck.WritableDir(filepath.Clean(s.store.Dir), false); err != nil {
+	defer l.Close()
+	v, err := promptUnlock(s.t, l)
+	if err != nil {
 		return err
 	}
-	path, err := s.readBackupPath()
+	defer v.Close()
+	if err := v.Verify(); err != nil {
+		return err
+	}
+	return s.t.Printf("Verified %q.\n", v.Path())
+}
+
+func (s *vaultSession) importKey() error {
+	if err := showCurrentDirectory(s.t); err != nil {
+		return err
+	}
+	path, err := readPath(s.t, "Single-key export file (Enter to go back): ")
 	if err != nil || path == "" {
 		return err
 	}
-	source, err := openImportSource(path)
+	source, err := keystore.InspectKey(path)
 	if err != nil {
 		return err
 	}
-	pw, err := s.t.ReadPassword("Backup password: ")
+	pw, err := s.t.ReadPassword("Key export password: ")
 	if err != nil {
 		return err
 	}
-	data, err := source.Decrypt(pw)
+	key, err := source.Decrypt(pw)
 	if err != nil {
 		return err
 	}
-	defer data.Close()
-	if err := s.vault.ImportBackup(data); err != nil {
+	defer keystore.Wipe(key)
+	if err := s.vault.Import(key); err != nil {
 		return err
 	}
-	return s.printAddresses(fmt.Sprintf("Imported %d account(s). Use backup to save a fresh .lvbackup file.", len(data.Keys)), data.Keys)
-}
-
-func (s *vaultSession) printAddresses(heading string, keys []*ecdsa.PrivateKey) error {
-	if err := s.t.Printf("%s\n", heading); err != nil {
-		return err
-	}
-	for _, key := range keys {
-		if err := s.t.Printf("%s\n", crypto.PubkeyToAddress(key.PublicKey).Hex()); err != nil {
-			return err
-		}
-	}
-	return nil
+	return s.t.Printf("Imported %s. Copy the full vault file %q to back up this account.\n", crypto.PubkeyToAddress(key.PublicKey).Hex(), s.vault.Path())
 }
 
 func (s *vaultSession) export() error {
@@ -128,7 +112,7 @@ func (s *vaultSession) export() error {
 	if err != nil || addr == nil {
 		return err
 	}
-	if err := s.t.Printf("Single-key export saves the account key only. Use backup to include its stealth profile.\n"); err != nil {
+	if err := s.t.Printf("Single-key export saves the account key only. Copy the full vault file to include its stealth profile.\n"); err != nil {
 		return err
 	}
 	format, err := s.t.ReadLine("Export format [localvault] or v3: ")
@@ -149,7 +133,7 @@ func (s *vaultSession) export() error {
 	if err != nil || path == "" {
 		return err
 	}
-	path, err = s.store.OutputPath(path)
+	path, err = vaultlock.CheckOutput(path)
 	if err != nil {
 		return err
 	}
@@ -168,7 +152,7 @@ func (s *vaultSession) export() error {
 	if err != nil {
 		return err
 	}
-	if _, err := s.store.WriteOutput(path, data); err != nil {
+	if _, err := vaultlock.WriteOutput(path, data); err != nil {
 		return err
 	}
 	return s.t.Printf("Exported %s to %q (%s format).\nAnyone with this file and its password controls the key; store it safely.\n", addr.Hex(), path, format)

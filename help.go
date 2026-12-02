@@ -22,11 +22,10 @@ func commands() []cliCommand {
 		{"config", "[set KEY VALUE]", "Show fee limits, or review and confirm a change.", cmdConfig},
 		{"inspect", "[FILE|-]", "Decode and review a request without signing.", cmdInspect},
 		{"sign", "[-o FILE] [FILE|-]", "Review, approve and sign. Writes the response to stdout or a new file.", cmdSign},
-		{"backup", "[FILE]", "Save keys, signing history and fee limits in one encrypted .lvbackup file. Omit FILE to choose a path interactively.", cmdBackup},
-		{"restore", "-keystore NEW_DIR FILE", "Restore a .lvbackup file into a new directory.", cmdRestore},
-		{"verify-backup", "FILE", "Check a backup or key file without restoring it.", cmdVerifyBackup},
+		{"verify", "FILE", "Verify a vault file and its complete Transaction history offline.", cmdVerify},
+		{"history", "clear [-vault FILE] (-all | -older-than Nd)", "Preview and confirm removal from Transaction history.", cmdHistory},
 		{"export", "[-format localvault|v3] ADDRESS FILE", "Export one key with its own password.", cmdExport},
-		{"import", "FILE", "Add keys from an export or vault.json copy.", cmdImport},
+		{"import", "FILE", "Import one ordinary account from a key export.", cmdImport},
 		{"version", "", "Print the LocalVault version.", cmdVersion},
 	}
 }
@@ -88,9 +87,9 @@ func printUsage(w io.Writer) {
 	}
 	fmt.Fprint(w, `
 Run localvault help COMMAND for its arguments and flags.
-For vault commands, place -keystore DIR before positional arguments.
-The default is $LOCALVAULT_KEYSTORE or LocalVault/keystore under your OS user config directory.
+For vault commands, place -vault FILE before positional arguments.
+The default is $LOCALVAULT_FILE or LocalVault/personal.lvault under your OS user config directory.
 Signing requests can come from a file, piped stdin or an interactive paste.
-Passwords and approvals are read from the terminal. To browse history, unlock the TUI and type history.
+Passwords and approvals are read from the terminal. To browse Transaction history, unlock the TUI and type history.
 `)
 }

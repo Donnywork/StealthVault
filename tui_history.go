@@ -10,23 +10,17 @@ import (
 )
 
 func (s *vaultSession) history() error {
-	store, err := s.vault.History(false)
-	if err != nil {
-		return err
-	}
-	if store == nil {
-		return s.t.Printf("No signing history yet.\n")
-	}
-	defer store.Close()
 	var before int64
 pages:
 	for {
-		entries, err := store.Page(before)
+		entries, err := s.vault.Page(before)
 		if err != nil {
 			return err
 		}
 		if len(entries) == 0 {
-			return s.t.Printf("No signing history yet.\n")
+			if err := s.t.Printf("Transaction history is empty.\n"); err != nil {
+				return err
+			}
 		}
 		more := len(entries) > history.PageSize
 		if more {
@@ -38,14 +32,24 @@ pages:
 				return err
 			}
 		}
-		prompt := "Entry number (Enter to go back): "
+		prompt := "Entry number or clear (Enter to go back): "
 		if more {
-			prompt = "Entry number or next (Enter to go back): "
+			prompt = "Entry number, next or clear (Enter to go back): "
 		}
 		choice, err := s.t.ReadLine(prompt)
 		choice = strings.TrimSpace(choice)
 		if err != nil || choice == "" {
 			return err
+		}
+		if choice == "clear" {
+			count := s.vault.HistoryCount()
+			if err := s.clearHistory(); err != nil {
+				return err
+			}
+			if s.vault.HistoryCount() != count {
+				before = 0
+			}
+			continue
 		}
 		if more && choice == "next" {
 			before = entries[len(entries)-1].ID
