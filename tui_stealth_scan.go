@@ -80,18 +80,24 @@ func scanToClipboard(terminal scanTerminal, profiles scanProfiles) error {
 			return err
 		}
 	}
+	showResponse := func() error {
+		return terminal.Printf("\nWalletChan scan response (JSON)\n%s\n", out)
+	}
+	if err := showResponse(); err != nil {
+		return err
+	}
 	copyResponse := func() error {
 		confirmed, copyErr := terminal.Copy(out)
 		if confirmed && copyErr == nil {
 			return terminal.Printf("\nScan response copied. In WalletChan, open Scan, paste the response, and choose Apply matches.\n")
 		}
-		return terminal.Printf("\nClipboard delivery unconfirmed. Copy the response below into WalletChan and choose Apply matches.\n\n%s\n", out)
+		return terminal.Printf("\nClipboard delivery unconfirmed. Copy the JSON above into WalletChan and choose Apply matches.\n")
 	}
 	if err := copyResponse(); err != nil {
 		return err
 	}
 	for {
-		choice, err := terminal.ReadLine("Scan result: copy | show JSON | back (Enter to go back): ")
+		choice, err := terminal.ReadLine("Press Enter to go back, or type copy to copy the response again: ")
 		if err != nil {
 			return err
 		}
@@ -101,9 +107,9 @@ func scanToClipboard(terminal scanTerminal, profiles scanProfiles) error {
 		case "copy":
 			err = copyResponse()
 		case "show", "show json":
-			err = terminal.Printf("\nScan response for WalletChan\n%s\n", out)
+			err = showResponse()
 		default:
-			err = terminal.Printf("Choose copy, show, or back.\n")
+			continue
 		}
 		if err != nil {
 			return fmt.Errorf("scan result: %w", err)

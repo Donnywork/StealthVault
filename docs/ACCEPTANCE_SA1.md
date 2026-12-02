@@ -61,7 +61,7 @@ The recipient signs once to publish the link between their ordinary account addr
 ## 5. Find and spend the payment
 
 1. Open the recipient account’s home and choose **Receive → Scan → Scan now**. Continue or pause the scan as needed. Each log request covers at most ten blocks.
-2. Choose **Copy scan request**. In the unlocked LocalVault terminal, enter `stealth`, then `scan`, paste the request and press Enter. Check the number of announcements, matching addresses and owner. The vault copies the response. The result menu offers `show`, `copy` and `back`.
+2. Choose **Copy scan request**. In the unlocked LocalVault terminal, enter `stealth`, then `scan`, paste the request and press Enter. Check each matching address and its owner. LocalVault prints one JSON response for the batch and copies it to the clipboard. Type `copy` to copy it again, or press Enter to go back.
 3. Paste the response into **Scan → Response from LocalVault** and choose **Apply matches**. Back on the account home, check the combined Sepolia balance and the funded address under **Assets → Stealth addresses**.
 4. Open that address and verify its QR, copy and Sepolia Etherscan controls use the same address. Select **Activity**, then select a payment to open **Transaction details**. Follow **View log** and **Public registry**. A separately identified transfer has its own link. Check the block and log index under **Advanced details**. Use Back to return to the selected Activity row.
 5. Choose **Send** on the address home. Select ETH, enter **0.001** and a test destination, then **Review send**. Compare the sender and maximum fee. Copy the request, choose `sign` in the terminal and approve the decoded transaction. Paste the response into WalletChan and choose **Verify and broadcast**.

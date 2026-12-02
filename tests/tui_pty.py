@@ -479,9 +479,9 @@ class TestTUI(unittest.TestCase):
                 transcript = t.expect(rb"(?s)(.*?)Scan complete")[1]
                 self.assertNotIn(request, transcript)
                 t.expect(rb"Announcements checked  0\r+\nMatching addresses     0")
-                t.expect(re.escape(b"\x1b]52;c;" + base64.b64encode(response) + b"\x07"))
                 t.expect(re.escape(response))
-                result_menu = b"Scan result: copy | show JSON | back (Enter to go back): "
+                t.expect(re.escape(b"\x1b]52;c;" + base64.b64encode(response) + b"\x07"))
+                result_menu = b"Press Enter to go back, or type copy to copy the response again: "
                 t.answer(result_menu, b"show")
                 t.expect(re.escape(response))
                 t.answer(result_menu, b"copy")

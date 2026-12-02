@@ -27,15 +27,17 @@ func TestScanAllProfilesAndReturnOnlyPublicMatches(t *testing.T) {
 	dest := common.HexToAddress("0x3333333333333333333333333333333333333333")
 	v := &scanFixture{owners: []common.Address{a, b}, eligible: b}
 	ann := envelope.Announcement{StealthAddress: dest.Hex(), ViewTag: 2}
+	another := ann
+	another.StealthAddress = "0x4444444444444444444444444444444444444444"
 	miss := ann
 	miss.ViewTag = 1
-	matches, err := matchScanRequest(v, &envelope.ScanRequest{ID: "s", Announcements: []envelope.Announcement{miss, ann, ann}})
+	matches, err := matchScanRequest(v, &envelope.ScanRequest{ID: "s", Announcements: []envelope.Announcement{miss, ann, another, ann}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	resp, err := envelope.EncodeScanResult("s", matches)
-	want := `{"v":1,"id":"s","result":{"matches":[{"account":"` + b.Hex() + `","stealthAddress":"` + dest.Hex() + `"}]}}`
-	if err != nil || string(resp) != want || v.calls != 6 {
+	want := `{"v":1,"id":"s","result":{"matches":[{"account":"` + b.Hex() + `","stealthAddress":"` + dest.Hex() + `"},{"account":"` + b.Hex() + `","stealthAddress":"` + another.StealthAddress + `"}]}}`
+	if err != nil || string(resp) != want || v.calls != 8 {
 		t.Fatalf("matches: %s calls=%d err=%v", resp, v.calls, err)
 	}
 }
@@ -83,15 +85,18 @@ func TestScanResultMenu(t *testing.T) {
 		if len(terminal.copies) != 2 || terminal.copies[0] != terminal.copies[1] || strings.Contains(screen, input) {
 			t.Fatal("request echoed or clipboard response changed")
 		}
-		if strings.Contains(screen, terminal.copies[0]) == confirmed {
-			t.Fatal("raw output must follow clipboard outcome")
+		if strings.Count(screen, "WalletChan scan response (JSON)\n"+terminal.copies[0]+"\n") != 1 {
+			t.Fatal("the scan must display the same JSON it copies once, before any menu command")
+		}
+		if strings.Contains(screen, "Clipboard delivery unconfirmed") == confirmed {
+			t.Fatal("incorrect clipboard status")
 		}
 	}
 	terminal := &scanTerminalFixture{input: input, confirmed: true, commands: []string{"show", "back"}}
 	if err := scanToClipboard(terminal, &scanFixture{}); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(terminal.transcript.String(), terminal.copies[0]) || !strings.Contains(terminal.copies[0], `"matches":[]`) {
+	if strings.Count(terminal.transcript.String(), terminal.copies[0]) != 2 || !strings.Contains(terminal.copies[0], `"matches":[]`) {
 		t.Fatal("show did not reveal the empty result")
 	}
 }
