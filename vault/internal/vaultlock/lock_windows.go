@@ -115,7 +115,7 @@ func openFile(path string, access, disposition, flags uint32, sa *windows.Securi
 }
 
 func openVault(path string) (*os.File, error) {
-	f, err := openFile(path, windows.GENERIC_READ, windows.OPEN_EXISTING, 0, nil)
+	f, err := openFile(path, windows.GENERIC_READ, windows.OPEN_EXISTING, windows.FILE_FLAG_BACKUP_SEMANTICS, nil)
 	if err != nil {
 		return nil, err
 	}

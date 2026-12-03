@@ -958,9 +958,15 @@ type-ahead before displaying its text. Windows key events feed the shared
 line editor with echo disabled for passwords. Paste and path input use the
 same 500 ms quiet drain as Unix. Closing the terminal signals a Windows
 event to wake a blocked read, drains input and restores both console modes.
-The Vault workflow runs `go test -count=1 -v ./internal/vaultlock` on a
-native Windows runner. P5 extends Windows CI to the desktop app and adds
-the console launcher.
+The Windows job runs the full Go suite on NTFS, builds both release
+variants and exercises the packaged console launcher in a private console.
+The desktop release embeds a console executable built for the same CPU.
+On first launch it stages the companion beside itself and publishes the
+complete file under the same basename with a `.com` extension. The launcher
+starts that specific sibling `.exe`, passes through standard streams and
+arguments, waits for it, and returns its exit code. With arguments the
+desktop process attaches to the parent console for terminal prompts. The
+standalone `nogui` executable uses the console subsystem directly.
 
 P4 ports vault storage to Windows. Each owner takes a non-blocking exclusive
 `LockFileEx` lock on one byte beyond the largest valid snapshot. Readers can

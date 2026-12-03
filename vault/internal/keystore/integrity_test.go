@@ -348,6 +348,7 @@ func TestRecordValidationBeyondFirstPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer os.Chmod(parent, 0700)
+	defer os.Chmod(copy.File, 0600)
 	c, err := copy.Open(pw)
 	if err != nil {
 		t.Fatal(err)

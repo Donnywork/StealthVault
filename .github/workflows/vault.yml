@@ -37,9 +37,15 @@ jobs:
       # Password derivation in the Go race suite can starve the timed PTY tests.
       - if: runner.os != 'Windows'
         run: make check
-      - name: Test vault locking on Windows
+      - name: Run the Windows Go suite on NTFS
         if: runner.os == 'Windows'
         run: |
           $root = [IO.Path]::GetPathRoot([IO.Path]::GetTempPath())
           Write-Host "Test filesystem: $([IO.DriveInfo]::new($root).DriveFormat)"
-          go test -count=1 -v ./internal/vaultlock
+          go test -count=1 ./...
+      - name: Build and exercise the Windows release
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          make SHELL=bash release VERSION=windows-ci
+          go test -count=1 -v ./internal/tty -run '^TestWindowsRelease$' -windows-release "$(cygpath -aw "dist/windows-$(go env GOARCH)")"

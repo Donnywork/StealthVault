@@ -4,10 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync/atomic"
-	"syscall"
 	"unicode"
 
 	"github.com/Donnywork/localvault/internal/core"
@@ -38,7 +39,7 @@ func cmdTUI(args []string) (err error) {
 		return usageErr("tui takes no positional arguments")
 	}
 	s := vaultSession{Session: core.Session{Store: st}}
-	t, closeTTY, err := openTerminal(sessionInterruptedMsg, &s.transaction, nil, syscall.SIGTSTP)
+	t, closeTTY, err := openTerminal(sessionInterruptedMsg, &s.transaction, nil, suspendSignals...)
 	if err != nil {
 		return err
 	}
@@ -314,6 +315,9 @@ func readPath(t *tty.TTY, prompt string) (string, error) {
 }
 
 func parsePath(line string) (string, error) {
+	if runtime.GOOS == "windows" {
+		return parseWindowsPath(strings.TrimSpace(line))
+	}
 	line = strings.TrimLeftFunc(line, unicode.IsSpace)
 	if strings.HasPrefix(line, `"`) {
 		// Receipts escape control bytes and quotes using Go string syntax.
@@ -352,4 +356,32 @@ func parsePath(line string) (string, error) {
 		return prefixDirectory(home, value[2:]), nil
 	}
 	return value, nil
+}
+
+// Windows drag-and-drop uses double quotes around a literal path. Receipts
+// use Go quoting, which doubles backslashes in drive paths.
+func parseWindowsPath(line string) (string, error) {
+	if strings.HasPrefix(line, "\"") {
+		if len(line) < 2 || !strings.HasSuffix(line, "\"") {
+			return "", errors.New("incomplete quoted path")
+		}
+		if path, err := strconv.Unquote(line); err == nil && (strings.Contains(line, `\\`) || !filepath.IsAbs(line[1:len(line)-1])) {
+			return path, nil
+		}
+		return line[1 : len(line)-1], nil
+	}
+	if strings.HasPrefix(line, "'") {
+		if len(line) < 2 || !strings.HasSuffix(line, "'") {
+			return "", errors.New("incomplete quoted path")
+		}
+		return strings.ReplaceAll(line[1:len(line)-1], "''", "'"), nil
+	}
+	if strings.HasPrefix(line, "~/") || strings.HasPrefix(line, `~\`) {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		return home + line[1:], nil
+	}
+	return line, nil
 }

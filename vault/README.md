@@ -47,6 +47,13 @@ commit ID, with a `-dirty` suffix for tracked changes. The desktop build
 points to `svault tui` until the Wails window is available. With no
 arguments the terminal build prints command help and exits with status 2.
 
+For a Windows release, run `make release GOOS=windows GOARCH=amd64` from
+`vault/` using Go, Python 3 and a POSIX shell (Git Bash on Windows).
+Use `GOARCH=arm64` for Windows on Arm. Place `svault.exe` in a writable
+folder and run it once to create `svault.com` alongside it. In PowerShell,
+run `.\\svault.com tui` to start a terminal session, or use
+`.\\svault-nogui.exe tui` for the standalone console build.
+
 The vault has no network code. `go test` checks both build variants for
 dependencies on HTTP, TLS, RPC, p2p and process-spawning packages.
 
@@ -64,7 +71,8 @@ make check    # check formatting, run lint, then run Go race and terminal tests
 ```
 
 GitHub Actions runs `make check` on Linux and macOS for pull requests and
-pushes to `main`. Use `make fmt-check` to check formatting or `make test`
+pushes to `main`. Windows CI runs the Go suite on NTFS, builds both
+release binaries, and opens and quits the TUI through the launcher. Use `make fmt-check` to check formatting or `make test`
 for just the tests. The terminal tests create their own temporary vaults
 and require access to a controlling terminal.
 
