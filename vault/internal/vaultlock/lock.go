@@ -1,24 +1,17 @@
-// Package vaultlock gives one process at a time a vault file. It flocks the
-// vault file itself, so the lock follows the file through any path alias,
-// works on read-only copies and leaves no extra files next to the vault. A new
-// vault reserves its filename until its first save. A save locks its
-// replacement before renaming it into place, so the vault stays locked across
-// atomic replacement.
+// Package vaultlock gives one process at a time a vault file. A new vault
+// reserves its name until the first save. Each replacement is locked before
+// publication so ownership continues across an atomic save.
 package vaultlock
 
 import (
 	"crypto/rand"
 	"crypto/sha256"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
-	"syscall"
 
-	"github.com/Donnywork/localvault/internal/filecheck"
 	"github.com/Donnywork/localvault/internal/snapshot"
-	"golang.org/x/sys/unix"
 )
 
 var ErrBusy = errors.New("Vault is in use")
@@ -31,28 +24,21 @@ var (
 	SyncDir      = func(d *os.File) error { return d.Sync() }
 )
 
-// Resolve returns the physical absolute path of a vault file without
-// following a link in its final component.
-func Resolve(path string) (string, error) {
-	parent, name := filepath.Split(path)
-	if name == "" || name == "." || name == ".." {
-		return "", errors.New("expected a vault filename")
-	}
-	dir, err := filecheck.ResolveDir(parent)
-	if err != nil {
-		return "", err
-	}
-	if isReservationPath(dir, name) {
-		return "", errors.New("choose a filename outside LocalVault’s temporary lock files")
-	}
-	return filepath.Join(dir, name), nil
-}
-
 // Handle holds the lock on one vault file.
 type Handle struct {
-	path    string
-	file    *os.File // saved vault, or its physical parent during setup
-	pending *os.File // name reservation held until the first save
+	path     string
+	file     *os.File    // saved vault, or its physical parent during setup
+	identity os.FileInfo // file ID captured before publication can change its name
+	pending  io.Closer   // name reservation held until the first save
+}
+
+func hold(path string, f *os.File) (*Handle, error) {
+	info, err := f.Stat()
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
+	return &Handle{path: path, file: f, identity: info}, nil
 }
 
 func (h *Handle) Path() string { return h.path }
@@ -75,7 +61,7 @@ func Acquire(path string, create bool) (*Handle, error) {
 		return nil, err
 	}
 	if create {
-		if err := filecheck.EnsureVaultDir(filepath.Dir(path)); err != nil {
+		if err := ensureVaultDir(filepath.Dir(path)); err != nil {
 			return nil, err
 		}
 	}
@@ -83,7 +69,7 @@ func Acquire(path string, create bool) (*Handle, error) {
 }
 
 func acquire(path string, create bool) (*Handle, error) {
-	// An existing file may be replaced between open and flock. A missing file
+	// An existing file may be replaced between open and lock. A missing file
 	// may appear between lookup and acquisition of the name reservation.
 	for range 4 {
 		f, err := openVault(path)
@@ -97,11 +83,14 @@ func acquire(path string, create bool) (*Handle, error) {
 		if err != nil {
 			return nil, err
 		}
-		if err := tryLock(f, unix.LOCK_EX); err != nil {
+		if err := tryLock(f); err != nil {
 			f.Close()
 			return nil, err
 		}
-		h := &Handle{path: path, file: f}
+		h, err := hold(path, f)
+		if err != nil {
+			return nil, err
+		}
 		err = h.check()
 		if err == nil {
 			return h, nil
@@ -114,90 +103,21 @@ func acquire(path string, create bool) (*Handle, error) {
 	return nil, errors.New("vault changed during lookup")
 }
 
-// A nil handle and nil error mean the file appeared during lookup.
-func reserveMissing(path string, create bool) (result *Handle, err error) {
-	dir, err := os.Open(filepath.Dir(path))
-	if err != nil {
-		return nil, err
-	}
-	h := &Handle{path: path, file: dir}
-	defer func() {
-		if result == nil {
-			h.Close()
-		}
-	}()
-	if err := unix.Flock(int(dir.Fd()), unix.LOCK_EX); err != nil {
-		return nil, err
-	}
-	_, lookupErr := os.Lstat(path)
-	if !errors.Is(lookupErr, os.ErrNotExist) {
-		return nil, lookupErr
-	}
-	if create {
-		if err := filecheck.WritableDir(dir.Name()); err != nil {
-			return nil, err
-		}
-	}
-	h.pending, err = lockName(dir, path, create)
-	if err != nil {
-		return nil, err
-	}
-	if !create {
-		return nil, lookupErr
-	}
-	// Only the per-name lock spans password entry and the first save.
-	if err := unix.Flock(int(dir.Fd()), unix.LOCK_UN); err != nil {
-		return nil, err
-	}
-	return h, nil
-}
-
-func tryLock(f *os.File, mode int) error {
-	err := unix.Flock(int(f.Fd()), mode|unix.LOCK_NB)
-	if errors.Is(err, unix.EWOULDBLOCK) {
-		return ErrBusy
-	}
-	return err
-}
-
-func openVault(path string) (*os.File, error) {
-	f, err := os.OpenFile(path, os.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
-	if errors.Is(err, unix.ELOOP) {
-		return nil, fmt.Errorf("%q is a symbolic link. Open the vault file itself", path)
-	}
-	if err != nil {
-		return nil, err
-	}
-	info, err := f.Stat()
-	if err == nil && !info.Mode().IsRegular() {
-		err = fmt.Errorf("%q is not a regular file", path)
-	}
-	if err != nil {
-		f.Close()
-		return nil, err
-	}
-	return f, nil
-}
-
 // check confirms that the path still names the locked vault or setup directory.
 func (h *Handle) check() error {
-	held, err := h.file.Stat()
-	if err != nil {
-		return err
-	}
 	path := h.path
 	if h.pending != nil {
 		path = filepath.Dir(path)
 	}
-	named, err := os.Lstat(path)
+	named, err := statNamed(path)
 	if err != nil {
 		return err
 	}
-	if !os.SameFile(held, named) {
+	if !os.SameFile(h.identity, named) {
 		return ErrChanged
 	}
-	if h.pending == nil && held.Sys().(*syscall.Stat_t).Nlink != 1 {
-		return errors.New("vault must be a singly linked regular file")
+	if h.pending == nil {
+		return checkLinks(h.file)
 	}
 	return nil
 }
@@ -225,9 +145,8 @@ func (h *Handle) Matches(path string) bool {
 	if !h.Exists() {
 		return false
 	}
-	held, err := h.file.Stat()
-	named, e := os.Lstat(path)
-	return err == nil && e == nil && named.Mode().IsRegular() && os.SameFile(held, named)
+	named, err := statNamed(path)
+	return err == nil && named.Mode().IsRegular() && os.SameFile(h.identity, named)
 }
 
 // Read opens the locked vault for reading.
@@ -242,66 +161,27 @@ func (h *Handle) Read() (*os.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	a, err := h.file.Stat()
-	b, e := f.Stat()
-	if err != nil || e != nil || !os.SameFile(a, b) {
+	opened, err := f.Stat()
+	if err != nil || !os.SameFile(h.identity, opened) {
 		f.Close()
 		return nil, ErrChanged
 	}
 	return f, nil
 }
 
-// Writable reports what would stop Save from replacing the vault: an
-// unwritable directory, a read-only vault file, or a file in a shared sticky
-// directory that this user may not replace.
-func (h *Handle) Writable() error {
-	if h.file == nil {
-		return os.ErrClosed
-	}
-	if err := h.check(); err != nil {
-		return err
-	}
-	dir := filepath.Dir(h.path)
-	if err := filecheck.WritableDir(dir); err != nil {
-		return err
-	}
-	if !h.Exists() {
-		return nil
-	}
-	if err := unix.Faccessat(unix.AT_FDCWD, h.path, unix.W_OK, unix.AT_EACCESS); err != nil {
-		return fmt.Errorf("%q is read-only. Make it writable to save changes: %w", h.path, err)
-	}
-	file, err := h.file.Stat()
-	if err != nil {
-		return err
-	}
-	parent, err := os.Stat(dir)
-	if err != nil {
-		return err
-	}
-	uid := uint32(os.Geteuid())
-	if parent.Mode()&os.ModeSticky != 0 && uid != 0 &&
-		file.Sys().(*syscall.Stat_t).Uid != uid && parent.Sys().(*syscall.Stat_t).Uid != uid {
-		return fmt.Errorf("cannot replace %q: another user owns it in a shared directory", h.path)
-	}
-	return nil
-}
-
-// Stage and publish relative to one directory descriptor. It stays valid even
-// if the directory is renamed while the snapshot is being prepared.
+// Stage and flush the complete snapshot in its destination directory.
 func stage(dir *os.File, prefix string, data []byte) (*os.File, error) {
 	name := prefix + rand.Text() + ".tmp"
-	fd, err := unix.Openat(int(dir.Fd()), name, unix.O_CREAT|unix.O_EXCL|unix.O_RDWR|unix.O_CLOEXEC, 0600)
+	tmp, err := createStage(dir, name)
 	if err != nil {
 		return nil, err
 	}
-	tmp := os.NewFile(uintptr(fd), name)
 	if _, err = tmp.Write(data); err == nil {
 		err = tmp.Sync()
 	}
 	if err != nil {
 		tmp.Close()
-		unix.Unlinkat(int(dir.Fd()), name, 0)
+		removeStage(dir, tmp)
 		return nil, err
 	}
 	return tmp, nil
@@ -327,15 +207,14 @@ func (h *Handle) Save(data []byte, previous [sha256.Size]byte) error {
 	if err != nil {
 		return err
 	}
-	fd := int(dir.Fd())
 	published := false
 	defer func() {
 		if !published {
 			tmp.Close()
-			unix.Unlinkat(fd, tmp.Name(), 0)
+			removeStage(dir, tmp)
 		}
 	}()
-	if err := tryLock(tmp, unix.LOCK_EX); err != nil {
+	if err := tryLock(tmp); err != nil {
 		return err
 	}
 	if err := BeforeRename(); err != nil {
@@ -354,91 +233,21 @@ func (h *Handle) Save(data []byte, previous [sha256.Size]byte) error {
 	if err := h.check(); err != nil {
 		return err
 	}
-	if h.Exists() {
-		err = unix.Renameat(fd, tmp.Name(), fd, name)
-	} else {
-		err = renameNew(fd, tmp.Name(), name)
+	identity, err := tmp.Stat()
+	if err != nil {
+		return err
 	}
+	err = publish(dir, tmp, name, h.Exists())
 	if err != nil {
 		return &os.LinkError{Op: "rename", Old: tmp.Name(), New: h.path, Err: err}
 	}
 	published = true
-	syncErr := SyncDir(dir)
+	syncErr := syncPublished(dir, tmp)
 	h.Close()
 	h.file = tmp
+	h.identity = identity
 	if syncErr != nil {
 		return errors.Join(ErrUncertain, syncErr)
 	}
 	return nil
-}
-
-// CheckOutput checks the new filename and its availability before the caller
-// prompts. WriteOutput takes the same reservation again for publication.
-func CheckOutput(path string) (string, error) {
-	if err := filecheck.NewFile(path); err != nil {
-		return "", err
-	}
-	dest, err := Resolve(path)
-	if err != nil {
-		return "", err
-	}
-	dir, err := openOutputParent(dest)
-	if err != nil {
-		return "", err
-	}
-	return dest, dir.Close()
-}
-
-func openOutputParent(path string) (*os.File, error) {
-	dir, err := os.Open(filepath.Dir(path))
-	if err != nil {
-		return nil, err
-	}
-	if err := unix.Flock(int(dir.Fd()), unix.LOCK_SH); err != nil {
-		dir.Close()
-		return nil, err
-	}
-	reservation, err := lockName(dir, path, false)
-	if err != nil {
-		dir.Close()
-		return nil, err
-	}
-	if reservation != nil {
-		reservation.Close()
-	}
-	return dir, nil
-}
-
-// WriteOutput durably publishes a new file at path. A shared directory lock
-// keeps the output out of a pending vault's destination during publication.
-func WriteOutput(path string, data []byte) (string, error) {
-	path, err := Resolve(path)
-	if err != nil {
-		return "", err
-	}
-	dir, err := openOutputParent(path)
-	if err != nil {
-		return "", err
-	}
-	defer dir.Close()
-	tmp, err := stage(dir, ".localvault-out-", data)
-	if err != nil {
-		return "", err
-	}
-	fd := int(dir.Fd())
-	if err := tmp.Close(); err != nil {
-		unix.Unlinkat(fd, tmp.Name(), 0)
-		return "", err
-	}
-	if err := renameNew(fd, tmp.Name(), filepath.Base(path)); err != nil {
-		unix.Unlinkat(fd, tmp.Name(), 0)
-		if errors.Is(err, os.ErrExist) {
-			return "", fmt.Errorf("%q: %w; choose a new path", path, os.ErrExist)
-		}
-		return "", fmt.Errorf("%q: %w", path, err)
-	}
-	if err := SyncDir(dir); err != nil {
-		return "", fmt.Errorf("%q was created, but its directory could not be synced: %w", path, err)
-	}
-	return path, nil
 }

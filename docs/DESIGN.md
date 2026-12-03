@@ -958,11 +958,32 @@ type-ahead before displaying its text. Windows key events feed the shared
 line editor with echo disabled for passwords. Paste and path input use the
 same 500 ms quiet drain as Unix. Closing the terminal signals a Windows
 event to wake a blocked read, drains input and restores both console modes.
-The Windows vault lock and console launcher are tracked in P4 and P5.
+The Vault workflow runs `go test -count=1 -v ./internal/vaultlock` on a
+native Windows runner. P5 extends Windows CI to the desktop app and adds
+the console launcher.
 
-When porting `vaultlock`, revisit the `/tmp` name reservation (§11): Windows
-has no shared `/tmp`, and since `706b199` the reservation window is short. An
-exclusive create may replace it.
+P4 ports vault storage to Windows. Each owner takes a non-blocking exclusive
+`LockFileEx` lock on one byte beyond the largest valid snapshot. Readers can
+copy the encrypted snapshot while the vault is open. Vault handles include
+`FILE_SHARE_DELETE`. Acquisition rejects leaf reparse points and files with
+multiple hard links. New files and directories grant access to the current
+user through a protected DACL.
+
+During setup, a named Windows kernel mutex reserves the filename. The name
+includes a hash of the parent volume and file ID and the folded filename, so
+case variants and parent aliases share a reservation across processes.
+Output publication reserves its destination the same way. Closing the last
+handle releases the name, including after a process exits before its first
+save. The Unix reservation in §11 still coordinates users through `/tmp`.
+
+The first save and each output use an exclusive, same-directory
+`MoveFileEx` with `MOVEFILE_WRITE_THROUGH`. For a subsequent save, the
+vault verifies the original file ID and content digest, then uses
+`FileRenameInformationEx` with replace and POSIX flags on a write-through
+handle. These flags allow replacement while a reader holds the old snapshot
+open. The staged snapshot already holds its own lock. A final flush failure
+after publication returns `ErrUncertain` so the caller can reopen and inspect
+history. A filesystem that refuses the replacement leaves the old vault locked.
 
 ### 17.7 Order of work
 
