@@ -60,8 +60,18 @@ Read before changing anything substantial:
   upstream-file edits, and tick the task in `docs/ROADMAP.md`.
 - Agents open PRs; **only the human maintainer merges.** An unfinished task
   ends as a draft PR whose "Not done" line says where to resume.
-- Keep history linear: rebase or fast-forward. The only merge commits are
-  WalletChan subtree syncs.
+- PRs land with GitHub's **Create a merge commit**, never squash or
+  rebase-merge. Merging keeps each commit's ID, so stacked PRs retarget to
+  `main` cleanly, `git log --first-parent main` shows one entry per PR, and
+  `git revert -m 1 <merge>` undoes a whole PR. A WalletChan sync must be
+  merged this way: squashing it destroys the subtree merge that the next
+  `git subtree pull` relies on.
+- Tidy a branch (rebase onto `main`, reorder or fix up commits) only before
+  review starts. After that, add commits on top and bring in `main` with
+  `git merge main`; never force-push a branch someone is reviewing.
+- When one task needs another's unmerged work, stack the PR: base it on the
+  other task's branch and say so in "Not done". GitHub retargets it to
+  `main` when the first PR merges.
 
 ### Commit messages
 
@@ -81,8 +91,9 @@ feat(vault): echo scan pastes like signing pastes
 | scope | `vault`, `wallet` (`walletchan/`), `site`, `fixtures`, `ci`, `docs`, `repo` (root files, several components) |
 | description | imperative, lower case, no final period, ≤ 72 characters with the prefix |
 
-Exceptions: git-subtree's generated `Squashed 'walletchan/' …` commits
-(their trailers locate the upstream base) and imported upstream history.
+Exceptions: GitHub's `Merge pull request #N from …` commits, git-subtree's
+generated `Squashed 'walletchan/' …` commits (their trailers locate the
+upstream base) and imported upstream history.
 For a WalletChan sync, pass the merge subject with `-m "chore(wallet): sync
 WalletChan to <sha>"`.
 
