@@ -11,6 +11,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -23,13 +24,17 @@ import (
 	"github.com/Donnywork/localvault/internal/signer"
 )
 
-const maxBody = envelope.MaxSize + 1024
+const (
+	maxBody    = envelope.MaxSize + 1024
+	maxPending = 32
+)
 
 var (
 	errLocked    = errors.New("vault is locked")
 	errBadInput  = errors.New("bad input")
 	errNotQueued = errors.New("no pending request with this id")
 	errNotFirst  = errors.New("approve the first pending request first")
+	errQueueFull = errors.New("pending request queue is full")
 )
 
 // API is the JSON API. Requests are reviewed one at a time, in order.
@@ -41,23 +46,18 @@ type API struct {
 }
 
 type pending struct {
-	tx  *core.Pending
-	msg *core.PendingMessage
+	request Request
+	tx      *core.Pending
+	msg     *core.PendingMessage
 }
 
-func (p *pending) item() Request {
-	r := Request{Kind: "transaction"}
-	var a interface {
-		ID() string
-		Review() string
-		Digest() [32]byte
-	} = p.tx
-	if p.msg != nil {
-		r.Kind, a = "message", p.msg
-	}
+func requestOf(kind string, a interface {
+	ID() string
+	Review() string
+	Digest() [32]byte
+}) Request {
 	d := a.Digest()
-	r.ID, r.Review, r.Digest = a.ID(), a.Review(), hex.EncodeToString(d[:])
-	return r
+	return Request{ID: a.ID(), Kind: kind, Review: a.Review(), Digest: hex.EncodeToString(d[:])}
 }
 
 // New returns the API for a session whose Store names the vault file.
@@ -115,8 +115,10 @@ func statusOf(err error) int {
 		return http.StatusConflict
 	case errors.Is(err, errBadInput), errors.Is(err, keystore.ErrWrongPassword), errors.Is(err, signer.ErrInvalid):
 		return http.StatusBadRequest
-	case errors.Is(err, core.ErrRejected), errors.Is(err, core.ErrNotApproved), errors.Is(err, signer.ErrUnsupported):
+	case errors.Is(err, core.ErrRejected), errors.Is(err, core.ErrNotApproved), errors.Is(err, core.ErrQuoteExpired), errors.Is(err, signer.ErrUnsupported):
 		return http.StatusUnprocessableEntity
+	case errors.Is(err, errQueueFull):
+		return http.StatusTooManyRequests
 	}
 	return http.StatusInternalServerError
 }
@@ -217,7 +219,7 @@ func (a *API) requests(*http.Request) (any, error) {
 	}
 	out := Requests{Requests: []Request{}}
 	for _, p := range a.queue {
-		out.Requests = append(out.Requests, p.item())
+		out.Requests = append(out.Requests, p.request)
 	}
 	return out, nil
 }
@@ -228,6 +230,9 @@ func (a *API) submit(r *http.Request) (any, error) {
 	v, err := a.vault()
 	if err != nil {
 		return nil, err
+	}
+	if len(a.queue) >= maxPending {
+		return nil, errQueueFull
 	}
 	data, err := io.ReadAll(r.Body)
 	if err != nil {
@@ -242,27 +247,29 @@ func (a *API) submit(r *http.Request) (any, error) {
 		if p.msg, err = core.PrepareMessage(v, msg); err != nil {
 			return nil, fmt.Errorf("%w: %w", core.ErrRejected, err)
 		}
+		p.request = requestOf("message", p.msg)
 	} else {
 		if p.tx, err = core.Prepare(v, req); err != nil {
 			return nil, err
 		}
+		p.request = requestOf("transaction", p.tx)
 		if err := p.tx.Ready(); err != nil {
-			return Submitted{Request: p.item(), Refused: err.Error()}, nil
+			if core.ForcesLock(err) {
+				return nil, err
+			}
+			return Submitted{Request: p.request, Refused: err.Error()}, nil
 		}
 	}
-	item := p.item()
-	for _, q := range a.queue {
-		if q.item().ID == item.ID {
-			return nil, fmt.Errorf("%w: request %s is already pending", errBadInput, item.ID)
-		}
+	if _, err := a.find(p.request.ID); err == nil {
+		return nil, fmt.Errorf("%w: request %s is already pending", errBadInput, p.request.ID)
 	}
 	a.queue = append(a.queue, p)
-	return Submitted{Request: item}, nil
+	return Submitted{Request: p.request}, nil
 }
 
 func (a *API) find(id string) (int, error) {
 	for i, p := range a.queue {
-		if p.item().ID == id {
+		if p.request.ID == id {
 			return i, nil
 		}
 	}
@@ -296,7 +303,7 @@ func (a *API) approve(r *http.Request) (any, error) {
 		if err := p.msg.Approve(in.ID, digest); err != nil {
 			return nil, err
 		}
-		a.queue = a.queue[1:]
+		a.queue = slices.Delete(a.queue, 0, 1)
 		out, err := p.msg.Sign()
 		if err != nil {
 			return nil, err
@@ -306,7 +313,7 @@ func (a *API) approve(r *http.Request) (any, error) {
 	if err := p.tx.Approve(in.ID, digest); err != nil {
 		return nil, err
 	}
-	a.queue = a.queue[1:]
+	a.queue = slices.Delete(a.queue, 0, 1)
 	if err := p.tx.Ready(); err != nil {
 		return nil, err
 	}
@@ -330,7 +337,7 @@ func (a *API) reject(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	a.queue = append(a.queue[:i], a.queue[i+1:]...)
+	a.queue = slices.Delete(a.queue, i, i+1)
 	return a.requests(r)
 }
 
@@ -391,11 +398,16 @@ func (a *API) setLimit(r *http.Request) (any, error) {
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	if _, err := config.Apply(v.Limits(), in.Key, in.Value); err != nil {
+	current := v.Limits()
+	next, err := config.Apply(current, in.Key, in.Value)
+	if err != nil {
 		return nil, fmt.Errorf("%w: %v", errBadInput, err)
 	}
 	if err := v.SetLimit(in.Key, in.Value); err != nil {
 		return nil, err
 	}
-	return settingsOf(v.Limits()), nil
+	if next.MaxGas != current.MaxGas || next.MaxFeePerGas.Cmp(current.MaxFeePerGas) != 0 {
+		a.queue = slices.DeleteFunc(a.queue, func(p *pending) bool { return p.tx != nil })
+	}
+	return settingsOf(next), nil
 }

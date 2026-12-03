@@ -842,15 +842,20 @@ release builds; a test asserts `internal/gui` never calls `net.Listen`,
 | `GET /api/status` | Vault path, locked or unlocked, account and pending counts |
 | `POST /api/unlock`, `POST /api/lock` | Unlock (`confirm` needed to create a vault); lock drops pending requests |
 | `GET`/`POST /api/accounts` | List accounts; create one |
-| `GET`/`POST /api/requests` | List pending; submit an envelope (a refused request returns its review and reason, unqueued) |
+| `GET`/`POST /api/requests` | List or submit requests. The queue holds up to 32. A full queue returns 429 before preparation. |
 | `POST /api/approve` | `{id, digest}`; only the first pending request; transactions are recorded before the response is returned |
 | `POST /api/reject` | Drop a pending request |
 | `GET /api/history?before=N` | One page of Transaction history |
-| `GET`/`POST /api/settings` | Show limits; change one (the click is the approval) |
+| `GET`/`POST /api/settings` | Show limits or change one. Saving a different limit discards queued transactions for resubmission and preserves personal messages in order. |
 
-Errors are `{"error": "…"}` with 400 (bad input, wrong password), 409
+A submission refused during the readiness check returns 200 with its review
+and a `refused` reason and leaves the queue unchanged. A storage error that
+requires locking the vault returns 500, locks the session and clears the queue.
+
+Error bodies are `{"error": "…"}` with 400 (bad input, wrong password), 409
 (locked, not pending, not first), 415 (POST without JSON), 422 (rejected,
-refused, digest mismatch) or 500.
+unsupported, digest mismatch or a swap that expired while queued), 429
+(queue full) or 500.
 
 **No-internet enforcement.** Any Wails build links `net/http`, so the
 link-based test holds only for `nogui`:
