@@ -1,0 +1,920 @@
+# LocalVault — Architecture and Design
+
+> Sections 1–16 describe the LocalVault code imported into `vault/` from
+> `Donnywork/localvault` at **`7859bb2`** (2026-12-02), version `0.0.5-sa1`;
+> paths in them are relative to `vault/`. Commits since `a780866`:
+>
+> | Commit | Change |
+> | --- | --- |
+> | `8c9dc4e` | `internal/snapshot`: authenticated header + payload codec for vault and key files |
+> | `b427bf3` | One portable vault file; adds `internal/vaultlock` and `history clear`; removes `archive`/`backup`/`bundle` |
+> | `248a4ca` | Docs: normative `docs/VAULT_FORMAT.md`; README and acceptance docs |
+> | `706b199` | TUI saves an **empty vault** once a new password is confirmed; Setup state removed |
+> | `82c5fbc` | Tests for empty-vault save retries and snapshot validation |
+>
+> **Not yet merged (WIP patch, 2026-12-03):** `tty.ReadScanPaste` removed (scan pastes now
+> echo); a non-empty scan against a vault without stealth profiles is an
+> error; an unmatched batch gets an explanation.
+>
+> `vault/docs/VAULT_FORMAT.md` and `vault/docs/ENVELOPE.md` are normative and win over
+> byte layouts repeated here. §16 lists suggestions; §17 is the agreed target
+> architecture, under which LocalVault is renamed **StealthVault** (this repository,
+> `Donnywork/StealthVault`).
+
+---
+
+## 1. Purpose and scope
+
+LocalVault is an **offline** Ethereum signing vault in Go. Keys and signing
+stay outside the browser:
+
+- **WalletChan** (browser extension) builds an *unsigned* transaction and
+  wraps it in a JSON **envelope** for the user to copy.
+- **LocalVault** decodes the transaction bytes itself, shows a review derived
+  only from those bytes, enforces a fixed policy plus the user's fee limits,
+  and signs only after the user types a fresh random code on `/dev/tty`.
+- WalletChan verifies the signed response and broadcasts it.
+
+> *The browser handles the internet. The vault handles the keys.*
+
+| Area | Supported today |
+| --- | --- |
+| Network | Ethereum **Sepolia only** (chain ID 11155111) |
+| Tx type | EIP-1559 (`0x02`) only; legacy, 2930, 4844 and 7702 refused |
+| Ordinary accounts | ETH transfer; ERC-6538 `registerKeys` for the account's own meta-address; outgoing stealth payments (ETH or token, 2–3 step plans) |
+| Stealth addresses (ERC-5564 scheme 1) | Spend ETH; ERC-20 `transfer` (USDC known, others flagged UNKNOWN); Uniswap V2 ETH↔USDC swaps and exact USDC approval; `personal_sign` (EIP-191) |
+| Scanning | `stealthScan`: match announcements to the vault's profiles (read-only) |
+| Transport | Copy-paste, file or pipe (M0–M2). Native messaging (M3) reserved |
+| Platforms | macOS and Linux (unix syscalls, `/dev/tty`, `flock`). No Windows |
+
+---
+
+## 2. Trust model and invariants
+
+```mermaid
+flowchart LR
+  subgraph U["Untrusted"]
+    WC["WalletChan · browser · RPC · dapp"]
+    IN["clipboard · pipes · files · argv"]
+  end
+  subgraph T["Trusted: LocalVault"]
+    P["envelope parser"] --> S["signer: decode + policy"] --> R["review"]
+    TTY["terminal (/dev/tty): password + approval"]
+    V[("encrypted vault file<br/>keys · profiles · history")]
+    R --> TTY --> V
+  end
+  WC -->|"v1 JSON envelope"| P
+  IN -->|"v1 JSON envelope"| P
+```
+
+Invariants enforced in code:
+
+1. **What is shown is what is signed.** `signer.decodeUnsigned` re-derives the
+   London signing hash from the decoded fields and requires it to equal
+   `keccak256(params.tx)`. The review (`signer.Review.Format`) contains only
+   values the vault decoded.
+2. **Envelope claims are expectations.** `chainId` and `from` are checked
+   against the transaction bytes and the keystore; stealth ownership is
+   re-derived from the profile and ephemeral key.
+3. **Approval only from the terminal.** Passwords and approval codes come from
+   `/dev/tty`, never argv, env or stdin. Each approval needs a fresh random
+   4-character code; pending input is flushed before every prompt.
+4. **No network code.** `TestNoNetworkingPackages` fails if the binary links
+   `net/http`, `crypto/tls`, `net/rpc`, `net/smtp`, `os/exec` or geth
+   `rpc`/`ethclient`/`p2p`. Base `net` is linked only via `google/uuid`.
+5. **Record before release.** Request, exact response bytes, time and
+   effective policy are durably saved *before* the response is printed or
+   written, so a failed delivery is recoverable from history.
+6. **Fail closed.** Unknown fields, duplicate keys, unknown methods,
+   non-canonical encodings, unsupported calldata and over-limit fees are
+   refused.
+
+Out of scope: a compromised OS or terminal; chain state (nonce, balances,
+recipient code — WalletChan rechecks before broadcast); the unrestricted
+authority of an EOA key.
+
+---
+
+## 3. Data flow (copy-paste, today)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant W as WalletChan
+  participant U as User
+  participant L as LocalVault (CLI or TUI sign)
+  participant V as Vault file
+  W->>W: build unsigned 0x02 tx, wrap in v1 envelope
+  W-->>U: copy envelope
+  U->>L: paste, file or stdin (≤ 32 KiB)
+  L->>L: envelope.ParseSigningInput (strict syntax)
+  U->>L: password on /dev/tty
+  L->>V: unlock (flock, scrypt, unwrap, decrypt, re-verify history)
+  L->>L: signer.Prepare (decode + policy + review)
+  Note over L: reviewForSigning: CheckProfile, sender must be a vault account,<br/>print review (stop on REFUSED), swap deadline, vault writable
+  U->>L: ConfirmCode (fresh 4-character code)
+  L->>L: signApproved: derive key, signer.Sign, self-verify
+  L->>V: recordSigned: Vault.Append, durable save
+  L-->>U: print, copy (pasteboard or OSC 52) or write file
+  U->>W: paste signed response
+  W->>W: VerifyResponse, re-check chain and nonce, broadcast
+```
+
+---
+
+## 4. Repository layout and package graph
+
+~11.0k lines of Go: 6.7k production (incl. 175-line `lvtool`), 4.3k tests
+(100 test functions), plus a 1,052-line Python PTY suite (13 tests). Largest
+files: `main.go` (583), `envelope.go` (502), `vaultlock/lock.go` (444),
+`keystore/keystore.go` (437).
+
+```
+localvault/
+  main.go              CLI dispatch, exit codes, signals, sign/inspect/new/accounts/export/import/verify
+  help.go              command table, flag helpers, version
+  approval.go          shared review → approve → sign → record (CLI + TUI)
+  limits.go            config command: explain/show/change limits
+  history_clear.go     history clear (CLI + TUI), age parsing, confirmation
+  stealth_commands.go  stealth init/show (CLI + TUI)
+  command_hint.go      shell-quoted rerun hints, cwd display
+  tui.go               session: menu, unlock/lock, sign, show/copy/save
+  tui_accounts.go      account selection, verify, import, export
+  tui_history.go       paged history browser and detail view
+  tui_message.go       personal_sign review and signing
+  tui_stealth_scan.go  stealthScan matching and result delivery
+  cmd/lvtool/          dev helper: build envelopes, verify responses (not shipped)
+  internal/
+    envelope/   v1 wire format: strict parse/encode
+    signer/     tx decoding, policy, review, operation decoders, Sign, VerifyResponse
+    stealth/    ERC-5564 scheme-1 profile, match, key derivation
+    keystore/   vault model: accounts, profiles, settings, history; seal/open; export/import
+    snapshot/   file header, scrypt wrap of master key, HKDF payload AEAD
+    vaultlock/  flock exclusive access, setup name reservation, atomic durable publish, output files
+    filecheck/  path resolution, pre-prompt destination checks
+    config/     validation of maxGas and maxFeePerGasGwei
+    history/    Entry type; reconstructs and re-verifies historical reviews
+    tty/        /dev/tty prompts, raw-mode paste, drain/flush, password, clipboard
+  tests/tui_pty.py     end-to-end PTY tests
+  docs/                ENVELOPE.md, VAULT_FORMAT.md (normative), ACCEPTANCE*.md, SA1_RELEASE_CHECKS.md
+```
+
+Untracked in the local checkout: an empty `internal/bundle/` and stale
+18.9 MB `localvault`/`lvtool` binaries from Dec 1.
+
+Imports:
+
+```mermaid
+flowchart TD
+  main --> envelope & signer & keystore & history & config & tty & vaultlock
+  keystore --> snapshot & vaultlock & history & config & signer & stealth & envelope
+  history --> signer & envelope & config
+  config --> signer
+  signer --> envelope
+  vaultlock --> filecheck & snapshot
+  classDef leaf fill:none,stroke-dasharray:4 3
+  class tty,stealth,snapshot,envelope,filecheck leaf
+```
+
+Dashed nodes import only the standard library, `x/sys` or geth crypto.
+`signer` does no I/O and holds no keys; `envelope` checks syntax only;
+`keystore` is the only package that sees the master key.
+
+---
+
+## 5. Command-line interface
+
+| Command | Behaviour |
+| --- | --- |
+| `tui` | Persistent session: unlock once, then sign, browse history, manage accounts |
+| `new` | Generate a secp256k1 key and add it (creates the vault on first use); prints the address |
+| `accounts` | List addresses (needs the password; addresses are encrypted) |
+| `stealth init\|show ADDRESS` | Create or show the account's meta-address (`st:eth:0x…`) |
+| `config [set KEY VALUE]` | Show limits, or change one after a confirmation code |
+| `inspect [FILE\|-]` | Review without signing; built-in default limits unless `-vault` is given |
+| `sign [-o FILE] [FILE\|-]` | Review, approve, sign, record, then write to stdout or a new file |
+| `verify FILE` | Unlock read-only; decrypt every key, recheck every history record |
+| `history clear (-all \| -older-than Nd)` | Preview counts across accounts, confirm with a code |
+| `export [-format localvault\|v3] ADDRESS FILE` | Single-key export under its own password |
+| `import FILE` | Import one ordinary account from a LocalVault or Web3 v3/v1 key file |
+| `version`, `help [COMMAND]` | |
+
+**Vault path:** `-vault FILE` (before positional arguments), else
+`$LOCALVAULT_FILE`, else `<UserConfigDir>/LocalVault/personal.lvault` (`~/Library/Application
+Support` on macOS; `$XDG_CONFIG_HOME` or `~/.config` on Linux). The
+legacy `LOCALVAULT_KEYSTORE` variable or an old directory vault gives a
+migration error pointing to v3 export/import.
+
+**Exit codes:** `0` OK · `1` error (incl. wrong password) · `2` usage · `3`
+rejected or refused (`errRejected`, `signer.ErrUnsupported`,
+`signer.ErrInvalid`) · `130` interrupted.
+
+**Signals** (`SIGINT`, `SIGTERM`, `SIGHUP`, `SIGQUIT`, plus `SIGTSTP` in the
+TUI) restore the terminal and exit 130; after an approval the message says to
+check history before re-signing. In CLI `sign`, the signal handler and output
+writer race through one atomic `claimOutcome` CAS.
+
+---
+
+## 6. TUI session
+
+`vaultSession` holds the TTY, `Store`, unlocked `*Vault` and the last signed
+response (bytes, history ID) for show/copy/save retries.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Locked
+  Locked --> Unlocked: unlock with password
+  Locked --> Unlocked: file missing, new password twice, SaveIfNew writes an empty vault
+  Unlocked --> Locked: lock, ErrUncertain or ErrChanged
+  state Unlocked {
+    [*] --> NoAccounts: vault has no accounts
+    [*] --> Ready: vault has accounts
+    NoAccounts --> Ready: new or import
+  }
+  Locked --> [*]: quit
+  Unlocked --> [*]: quit
+```
+
+| State | Commands |
+| --- | --- |
+| Locked | `unlock`, `verify`, `quit` |
+| Unlocked, no accounts | `new`, `import`, `verify`, `lock`, `quit` |
+| Ready | `sign`, `history`, `accounts`, `stealth` (init/show/scan), `new`, `import`, `export`, `verify`, `config`, `lock`, `quit`; after a signature also `show`, `copy`, `save`, `dismiss` |
+
+- Locked menu shows `Creating new vault: "<path>"` if the file is missing,
+  else `Active vault: "<path>"`.
+- A zero-account vault is a valid saved file (§10.4).
+- Single-owner, synchronous menu; a review and its approval belong to one
+  sign operation.
+- JSON pasted at the menu prompt (`{` prefix or over-long line) is refused
+  with a hint.
+- Any new `sign` attempt, `lock` or `quit` clears the cached response.
+- `ErrUncertain` (durability unknown) or `ErrChanged` (file replaced
+  externally) forces a lock.
+- Clipboard: local macOS writes the native pasteboard (cgo) and reads it back
+  to confirm. SSH, tmux, screen, Linux or no cgo: OSC 52, reported as
+  "requested".
+
+---
+
+## 7. Envelope protocol (v1)
+
+`internal/envelope`, specified in `docs/ENVELOPE.md`; the only contract with
+WalletChan.
+
+- Input ≤ **32 768 bytes** (size-capped reader); decoded `tx` ≤ 8 KiB.
+- UTF-8, valid JSON, no trailing data, **no duplicate keys at any depth**
+  (custom token walker), no unknown keys (case-sensitive), no `null` for
+  required members, `v` literally `1`.
+- `id`: `^[A-Za-z0-9_-]{1,64}$`. Integers: digits only.
+- Hex: `0x`, even length, per-field max bytes. Addresses lowercase, uppercase
+  or valid EIP-55.
+
+| Method | Params | Result |
+| --- | --- | --- |
+| `signTransaction` | `chainId`, `from`, `tx` (unsigned 0x02), optional `stealth{account, ephemeralPubKey}`, `payment[2\|3]`, `recipientPublicKey` | `{signedTx, hash}` |
+| `personal_sign` | `chainId`=Sepolia, `from`, **required** `stealth{…}`, `message` (1–4096 UTF-8 bytes, hex) | `{signature}` (65 bytes, v = 27/28) |
+| `stealthScan` | `chainId`=Sepolia, `announcements[≤150]{stealthAddress, ephemeralPubKey, viewTag}` | `{matches:[{account, stealthAddress}]}` |
+| `ping`, `getAccounts` | reserved for M3, rejected | |
+
+- Error responses (`{code, message}`) parse but the CLI never emits them; a
+  rejection produces no output.
+- `ParseSigningInput` sniffs `method` leniently, then uses that method's
+  strict decoder. `ParseScanRequest` is separate, so scan input never reaches
+  signing.
+- `signer.VerifyResponse` (and `lvtool verify`) defines WalletChan's checks:
+  matching `id`; canonical 0x02 `signedTx`; unsigned part byte-identical to
+  `tx`; recovered low-S sender equals `from`; `hash = keccak256(signedTx)`.
+
+---
+
+## 8. Signer: decode, policy, review
+
+### 8.1 Decode (`tx.go`)
+- First byte `0x02`; RLP-decode into a local `unsignedDynamicFeeTx` (geth RLP
+  rejects non-canonical encodings and trailing bytes).
+- Chain ID a positive uint64; fee and value fields ≤ 256 bits, non-negative.
+- Rebuild `types.DynamicFeeTx`; require `LondonSigner.Hash(tx) ==
+  keccak256(raw)`; `tx.chainId == params.chainId`.
+
+### 8.2 Base policy (`checkPolicy`, collects refusals)
+- Chain in `allowedChains` (Sepolia); `to` present; empty access list.
+- `21000 ≤ gas ≤ maxGas`; `0 < maxFeePerGas ≤ maxFeePerGasGwei·10⁹`;
+  `tip ≤ maxFee`; `nonce ≠ 2⁶⁴−1`.
+
+`Prepare` returns a `Prepared` with `Review.Refusals` filled so the user sees
+why; `Sign` re-checks `Refused()`.
+
+### 8.3 Operation decoders
+
+| Path | Trigger | Checks |
+| --- | --- | --- |
+| ETH transfer | no `stealth`, no `payment`, empty data | Base policy. Warns on self-send, zero address, zero value, gas > 25 200 |
+| Registration (`registerKeys`) | `to` = ERC-6538 registry `0x6538…6538` | Zero value; calldata exactly `RegisterCall(meta)`; `CheckProfile` re-derives `meta` from the sender's profile; gas ≤ 553 308 |
+| Outgoing stealth payment | `params.payment` (2 or 3 txs) | Every step decoded and policy-checked; nonces strictly increase; `params.tx` equals one step; step 0 funds a one-time address (value > 0), data only with a `recipientPublicKey` deriving it; 3-step: zero-value ERC-20 `transfer(recipient, amount>0)`; last step: zero-value call to announcer `0x5564…5564` with 324-byte calldata **rebuilt canonically** and compared byte-for-byte; fees summed |
+| Stealth-address spend | `params.stealth` | Owner derivation verified (`CheckProfile` → `VerifyStealthSender`); ETH or canonical 68-byte `transfer` with zero value; USDC (`0x1c7D…7238`) in 6 decimals, other tokens **UNKNOWN TOKEN** in review and prompt; gas ≤ 245 520; warns when paying one of the vault's own accounts (`OwnedDestination`) |
+| Swap / approval (stealth only) | Uniswap V2 Router02 `0xeE56…CfE3`, or USDC `approve` | Exact `approve(router, amount)`, 0 < amount < 2²⁵⁶−1; `swapExactETHForTokens` / `swapExactTokensForETH`, canonical ABI, path ETH(WETH)↔USDC, beneficiary = sender, positive min output, positive int64 deadline re-checked before approval **and** after key derivation |
+| Other calldata | | Refused |
+
+Gas ceilings (`gas_policy.go`) were measured with `eth_simulateV1` on a
+finalized Sepolia snapshot and apply on top of `maxGas`.
+
+### 8.4 Review (`review.go`)
+The single display model: network, from, to, amount (ETH and wei), nonce,
+gas, max fee, tip, max network fee (`gas × maxFeePerGas`), max total cost,
+signing hash, limits in force, optional `Payment`/`Swap`/`Token`/`Owner`/
+`MetaAddress`. `Format()` renders it, `Summary()` is the history label,
+`ApprovalAction()` is the prompt text (names unknown tokens).
+
+### 8.5 Sign (`sign.go`)
+Refuses on refusals or an unverified profile; checks `key → address == From`;
+signs with `LondonSigner`; **self-verifies** with `verifySigned`, the routine
+WalletChan's checks follow.
+
+### 8.6 Personal messages (`tui_message.go`)
+Stealth addresses only. Shown line by line via `strconv.QuoteToASCII`.
+Digest `keccak("\x19Ethereum Signed Message:\n" ‖ len ‖ msg)`; signature
+self-recovered before release; cached for the session, not stored in history.
+
+---
+
+## 9. Stealth profiles (ERC-5564 scheme 1, `internal/stealth`)
+
+- Profile: distinct secp256k1 scalars **spending** `s` and **viewing** `v`
+  (64 bytes, spending first). Meta-address `compress(S) ‖ compress(V)`
+  (66 bytes), shown as `st:eth:0x…`.
+- Shared secret `h = keccak256(compress(v · R))`, non-zero and `< n`.
+- **Match:** view tag `h[0]`; on a tag match compare `addr(h·G + S)` with the
+  announced address (uses only `v` and public `S`).
+- **Spend key:** `k = (h + s) mod n`; `addr(k)` must equal the requested
+  sender.
+- At most one profile per account; meta-addresses unique in the vault. Test
+  vectors from the public SDK (`internal/stealth/testdata/sdk_vectors.json`).
+- Scanning checks every announcement against every profile; an address
+  matching two owners is an error. Nothing is written to the vault.
+
+---
+
+## 10. Vault storage
+
+### 10.1 One portable file
+One `*.lvault` file (mode 0600, ≤ 128 MiB) holds accounts, profiles,
+settings and full history. Every save atomically replaces the whole file, so
+a plain copy is a consistent backup.
+
+### 10.2 Key hierarchy
+
+```mermaid
+flowchart LR
+  PW["password"] -->|"scrypt N=2^18, r=8, p=1, 32-byte salt"| KEK["KEK (32 B)"]
+  KEK -->|"AES-256-GCM, nonce_w, AAD = header[0:54]"| M["master key<br/>32 B random, fixed for the vault's lifetime"]
+  M -->|"HKDF-SHA256, info localvault/snapshot/v1"| PK["payload key"]
+  PK -->|"AES-256-GCM, fresh nonce_s per save,<br/>AAD = full 134-byte header"| PL["payload"]
+  M -->|"AES-256-GCM, random 96-bit nonce per seal"| SEALS["inner seals"]
+  SEALS --- A["account address<br/>AAD localvault/account/v3<br/>or localvault/account/with-profile/v3"]
+  SEALS --- K["private scalar<br/>AAD localvault/key/v1/ ‖ address"]
+  SEALS --- SP["stealth profile<br/>AAD localvault/profile/v3/ ‖ address"]
+```
+
+- Readers accept scrypt N only as a power of two from 2 to 2¹⁸
+  (`snapshot.supportedN`), r = 8, p = 1, so a file cannot demand more than
+  256 MiB.
+- The header is checked against the file size before any derivation or
+  allocation.
+- "Has a profile" is bound into the account seal's AAD, so deleting a profile
+  seal fails authentication instead of silently resetting.
+- Private scalars stay sealed in memory until `Key()`/`profileAt()` opens one
+  for one operation, then are wiped (best effort).
+
+### 10.3 Header (134 bytes, big-endian)
+
+| Offset | Size | Field |
+| ---: | ---: | --- |
+| 0 | 8 | `LVVAULT\0` (vault) / `LVKEYEX\0` (single-key export) |
+| 8 | 2 | version = 1 |
+| 10 | 12 | scrypt N, r, p |
+| 22 | 32 | salt |
+| 54 | 12 | wrap nonce |
+| 66 | 48 | wrapped master + tag |
+| 114 | 8 | payload ciphertext length (incl. tag) = file size − 134 |
+| 122 | 12 | snapshot nonce |
+
+### 10.4 Payload (plaintext)
+
+```
+u64 maxGas | u64 maxFeePerGasGwei | u64 historyHighWater | u32 nKeys | u32 nRecords
+nKeys    × [u32 len | JSON {account:{nonce,ciphertext}, key:{…}, profile?:{…}}]
+nRecords × [u32 len | JSON history.Entry]   (ascending ID, ID ≤ highWater)
+EOF (no trailing bytes)
+```
+
+- `nKeys = 0` only with `highWater = 0` and no records: an empty vault is the
+  32-byte prefix. Readers before `706b199` reject it until an account exists.
+- Frames: `DisallowUnknownFields`, UTF-8 validation, one value per frame.
+- Encoding marshals one bounded item at a time and checks capacity first, so
+  an oversized vault fails with `ErrCapacity` ("clear history and retry").
+
+### 10.5 Unlock
+`Store.Acquire` → `vaultlock.Acquire` (flock) → `openSnapshot` (header check
+before the password prompt) → password → `Unwrap` → `ReadPayload` (SHA-256
+tee records the snapshot digest) → `decodeFile`. **Every history record is
+re-verified**: envelope parse, `RecordedReview` under recorded limits and
+ceiling, `VerifyResponse` with ECDSA recovery. `unlockAccounts` then opens
+each address seal, rejects duplicates and caches each profile's meta-address.
+
+### 10.6 Mutation
+Each mutation (`Import`, `InitStealth`, `SetLimit`, `Append`, `Clear`) builds
+a shallow copy `next` (copy-on-append via `slices.Clip`/`Clone`), seals it and
+calls `vaultlock.Save(data, digestAtUnlock)`; only on success does
+`v.file = next`. TUI `unlock` of a missing file saves the empty vault at once
+(`SaveIfNew`); CLI `new`/`import` create the vault with its first account.
+
+### 10.7 History
+- `history.Entry`: `id`, `SignedAt` (UTC), exact `Request`, `Limits`, exact
+  `Response` bytes, optional `kind="stealth"`, `owner`, `ownedDestination`,
+  `specialGasCeiling`.
+- `Append` assigns `highWater+1`, re-verifies (incl. stealth owner) and saves.
+  IDs are never reused.
+- `Page(before)`: 10 entries newest first (+1 to detect more), re-verifying
+  profile facts per entry.
+- `Clear(ids)` keeps `highWater`; records exactly at the cutoff survive. The
+  confirmation shows the absolute path, cutoff in local time with its UTC offset and counts
+  across accounts.
+- `Verify` decrypts every key and re-verifies each record's owner, sender
+  presence and registration meta.
+
+### 10.8 Single-key exchange (`key_exchange.go`)
+- **LocalVault format:** same header with `LVKEYEX\0`, HKDF info
+  `localvault/single-key/v1`, payload address (20) ‖ scalar (32); exactly
+  202 bytes; import checks the address.
+- **Web3 v3** export, **v3/v1** import via geth `accounts/keystore`. Public
+  fields (IV, MAC length, ciphertext, KDF params) are checked before
+  decryption; declared address must match; import ≤ 1 MiB.
+- Exports never include profiles or history; copy the vault for those.
+
+---
+
+## 11. Locking and durable publication (`internal/vaultlock`)
+
+Goals: one owner per vault; atomic, durable saves; external replacement
+detected, never overwritten.
+
+**Acquire (existing file):** open `O_NOFOLLOW|O_NONBLOCK` (regular file, not a
+symlink), then `flock(LOCK_EX|LOCK_NB)` on the file itself (follows the inode,
+works on read-only media). Held lock → `Vault is in use`. The path must still
+name the same inode with `nlink == 1`; up to 4 retries if replaced in between.
+
+**Acquire (new file):** `flock` the parent directory, confirm the name is
+absent, then exclusively `flock` a **name reservation**
+`/tmp/.localvault-name-v1-<sha256(dev/ino/casefold+NFD(name))>` (empty, 0444;
+literal `/tmp` so every process agrees; case/normalisation variants share
+it). The directory lock is released; the reservation is held until the first
+save.
+
+**Save:**
+1. `Writable()` (directory `W_OK|X_OK`, file `W_OK`, sticky-dir ownership)
+   runs before approval via `CheckSave`, so nothing unrecordable is approved.
+2. Stage `.lvsave-<random>.tmp` (0600) via `openat` on a directory fd; write;
+   `fsync`.
+3. `flock` the staged inode before it becomes visible.
+4. Re-hash the on-disk file against the unlock digest; mismatch →
+   `ErrChanged` (catches same-inode restores).
+5. Verify the path still names the held inode.
+6. `renameat` over the old file, or exclusive rename for the first save
+   (`renameat2(RENAME_NOREPLACE)` Linux, `renamex_np(RENAME_EXCL)` macOS).
+7. `fsync` the directory; failure → `ErrUncertain`: session closed, user told
+   to check history for the request ID and hash before re-signing.
+
+**Output files** (responses, exports): `CheckOutput` before prompting;
+`WriteOutput` takes a shared directory flock, checks no pending reservation
+claims the name, stages, `fsync`s, exclusively renames (never overwrites),
+then `fsync`s the directory.
+
+---
+
+## 12. Terminal I/O safety (`internal/tty`)
+
+- All interaction uses `/dev/tty`, so `pbpaste | localvault sign | pbcopy`
+  still prompts.
+- **Flush before every prompt** (`TIOCFLUSH`/`TCFLSH`): typed-ahead or pasted
+  text cannot answer a later prompt.
+- `ReadLine`: canonical, ≤ 512 bytes (below the OS line limit, so truncated
+  answers are never acted on).
+- `ReadPassword`: canonical, echo off, signals on, 8 KiB buffer cleared after.
+- `ReadPaste`: **raw mode** (avoids macOS's 1024-byte canonical limit);
+  printable ASCII, Backspace, Ctrl-C/Ctrl-D abort. After Enter it **drains
+  until 500 ms of quiet**; any non-whitespace tail (`envelope⏎yes⏎…`) rejects
+  the paste.
+- `ReadScanPaste` (at `7859bb2`): same without echo; removed by the
+  uncommitted change.
+- `ReadPath`: printable Unicode, Ctrl-U/Ctrl-W; `parsePath` handles shell
+  escapes, single quotes, Go-quoted receipts and `~/`.
+- `ConfirmCode`: 4 characters from `ACDEFHJKMNPRTUVWXY3479`,
+  case-insensitive; over-long answers reject.
+- `Close` (also used by signal handlers) wakes a blocked prompt via a
+  self-pipe, drains, flushes and restores termios. Input uses `select` (macOS
+  has no `poll` on `/dev/tty`); FDs checked against `FD_SETSIZE`.
+- Untrusted strings in errors go through `printable()` or `%q`.
+
+---
+
+## 13. Configuration (fee limits)
+
+Stored in every vault from creation:
+
+| Key | Default | Validation |
+| --- | --- | --- |
+| `maxGas` | 100 000 | ≥ 21 000 |
+| `maxFeePerGasGwei` | 50 | ≥ 1, whole gwei |
+
+Worst case per transaction at defaults: 0.005 ETH. `config` shows current vs
+recommended values, worst-case fee and warnings (below 25 200 breaks normal
+transfers; above recommended widens exposure). Changes need a confirmation
+code and apply from the next request. Envelopes cannot change limits. History
+stores the limits in force at signing.
+
+---
+
+## 14. Build, dependencies, tests
+
+**Build:** `make build [OUT_DIR=…]` → `scripts/build.sh` → `go build -o DIR/
+. ./cmd/lvtool`. Plain build: cgo on, debug info kept, `version` a source
+constant.
+
+Sizes on darwin/arm64, go1.27.3, at `248a4ca`:
+
+| Build | Size | Notes |
+| --- | ---: | --- |
+| `go build .` (cgo) | 9.4 MB | links ApplicationServices, CoreFoundation, libSystem, libresolv |
+| `-trimpath -ldflags="-s -w"` (cgo) | 6.3 MB | |
+| `CGO_ENABLED=0 -trimpath -ldflags="-s -w"` | 6.2 MB | no native pasteboard confirmation |
+| same, linux/amd64 | 6.5 MB | fully static |
+
+**Direct dependencies:** go-ethereum v1.17.10 (`core/types`, `crypto`, `rlp`,
+`accounts/keystore`, `common`), `x/crypto` (scrypt), `x/sys`, `x/term`,
+`x/text` (case folding, NFD), `google/uuid` (v3 export ID). The binary's
+closure is 235 packages, 71 non-standard; 23 of those are unused KZG/BLS code
+(gnark-crypto, go-eth-kzg, bitset) pulled in by `core/types`, which `signer`
+and geth `accounts/keystore` import. `accounts/keystore` also adds `event`,
+`fsnotify`, `golang-set`. secp256k1 is libsecp256k1 (cgo) or decred (pure
+Go) depending on `CGO_ENABLED`.
+
+**Tests:**
+- 100 Go test functions: envelope strictness, signer policy/payment/swap/
+  stealth, keystore integrity and format vectors, vaultlock fault injection
+  (`BeforeRename`, `SyncDir` hooks), tty paste/drain, CLI workflows,
+  no-network test.
+- `tests/tui_pty.py` (1,052 lines, 13 tests): real PTYs for terminal
+  restoration, paste hostility, sessions, empty-vault creation.
+- `make check`: gofmt, ruff format, `go vet`, `go mod tidy -diff`, ruff lint,
+  `go test -race`, PTY tests. CI: ubuntu-latest and macos-latest, pinned
+  action SHAs.
+- Fixtures: `internal/keystore/testdata/snapshot-v1.hex` (568-byte vector,
+  password `format vector`, N = 16); `recorded-ceilings.hex` (historical
+  reviews use the recorded policy).
+
+---
+
+## 15. Known constraints
+
+- Sepolia only; announcer, registry, USDC and Uniswap router addresses
+  hard-coded.
+- No password-change command (would only need a re-wrap).
+- Every save rewrites and `fsync`s the whole file; every unlock re-verifies
+  every record (one ECDSA recovery each, plus a stealth derivation per stealth
+  record when paging or verifying).
+- History is unbounded up to the 128 MiB cap; at the cap, saves fail until
+  history is cleared.
+- `inspect` without `-vault` uses built-in limits even if `LOCALVAULT_FILE` is
+  set.
+- Personal-message signatures are not recorded.
+- The approval code is anti-paste, not a secret (≈ 2.3×10⁵ combinations;
+  slight modulo bias, 256 mod 22).
+- Passwords are Go strings and cannot be reliably wiped; key wiping is best
+  effort.
+- Linux first save needs `renameat2(RENAME_NOREPLACE)`; some network
+  filesystems return `EINVAL`.
+
+---
+
+## 16. Suggestions
+
+Ordered by value for effort; none adds a layer.
+
+### 16.1 Release binary
+1. **Release target for the `nogui` build:** `CGO_ENABLED=0 go build
+   -trimpath -buildvcs=true -ldflags "-s -w -X main.version=$(git describe
+   --always --dirty)"`. 6.2 MB vs 9.4 MB, static, cross-compiles to
+   darwin/linux × amd64/arm64. Without cgo, macOS copy uses OSC 52. Make
+   `version` a `var`. GUI builds need cgo on macOS/Linux and are built
+   natively per OS (§17).
+2. **Checksums and reproducibility:** pin the toolchain (`go 1.27.3` plus a
+   `toolchain` line); a CI job builds twice and compares bytes; publish
+   SHA-256 sums.
+3. **Remove local clutter:** stale binaries and empty `internal/bundle/`.
+
+### 16.2 Dependencies
+4. **Drop `core/types` and geth `accounts/keystore`.** Removes 23 KZG/BLS
+   packages plus `event`, `fsnotify`, `golang-set` (~⅓ of third-party code).
+   Replacements: the EIP-1559 hash `keccak256(0x02 ‖ rlp([chainId, nonce, tip,
+   maxFee, gas, to, value, data, []]))` (~30 lines with existing `rlp` and
+   `crypto`); Web3 v3 export/import (scrypt/pbkdf2, AES-128-CTR, keccak MAC,
+   ~100 lines; drops `google/uuid`). Keep geth as a test-only oracle in
+   `_test.go`. Measure size before and after (`go tool nm -size`).
+5. **Dependency allowlist:** a test compares `go list -deps` with a
+   checked-in list, so any new package is a reviewed diff. Add `govulncheck
+   ./...` to `make check`.
+
+### 16.3 Architecture and performance
+6. **Benchmarks:** `BenchmarkUnlock` (1k, 10k records) and `BenchmarkSave`.
+   Document the results; if slow, prefer a soft history cap with a "clear history" hint over
+   incremental storage.
+7. **`/tmp` name reservation:** the name is predictable and the file has no
+   owner check, so another local user can pre-create it and block first-time
+   setup at that path (fails closed; local DoS only). Check owner is the
+   current uid or root, or document it in §15.
+8. **Approval-code modulo bias:** redraw when `b >= 242` (3 lines).
+9. **`password` command:** re-wrap 48 bytes and save.
+
+### 16.4 Maintainability and audit
+10. **Move this file to `docs/DESIGN.md`**, linking to `VAULT_FORMAT.md` and
+    `ENVELOPE.md` instead of repeating tables (repeated tables have already
+    drifted once).
+11. **One acceptance checklist** instead of `ACCEPTANCE.md`, `_M1`, `_M2`,
+    `_SA1` and `SA1_RELEASE_CHECKS.md`.
+12. **Audit map (½ page):** the files that decide whether a signature is safe
+    (`signer/tx.go`, `signer/review.go`, `signer/sign.go`, `stealth/`,
+    `approval.go`) and their reading order; state that TUI, path and lock
+    code cannot cause a wrong signature.
+13. **Keep existing packages.** The graph is acyclic with no needless
+    interfaces. §17 adds only the packages listed in §17.6.
+
+---
+
+## 17. Target architecture: desktop GUI, CLI and native messaging
+
+**Status:** agreed 2026-12-03, not implemented. Work is tracked in
+`docs/ROADMAP.md`.
+
+| Decision | Choice |
+| --- | --- |
+| Network | **StealthVault (desktop) never connects to the internet**, in any build or mode |
+| Browser link | Native messaging → keyless relay → local AF_UNIX socket ("option B") |
+| Browser | Chrome only |
+| GUI | Wails **v3.1.0**, HTML/TypeScript, in-process JSON API |
+| GUI approval | One click in the app; no typed code, no OS dialog |
+| CLI/TUI approval | Unchanged (typed code, flush, drain) |
+| Distribution | One file per OS runs GUI, TUI, CLI and `native-host` |
+| Platforms | Windows, macOS, Linux |
+| Names | Desktop app and binary **StealthVault** / `stealthvault`; extension **StealthVault Wallet** (based on WalletChan); repo folder `vault/`. Internal identifiers stay unchanged (see below) |
+
+**Renaming rule.** User-facing names change: app and binary, window
+titles, docs, `STEALTHVAULT_FILE` (replacing `LOCALVAULT_FILE`), config
+directory `<UserConfigDir>/StealthVault/`, native-messaging host
+`com.donnywork.stealthvault`. Identifiers stored on disk or in extension
+storage do **not** change, because renaming them would break existing vaults
+and accounts: file magic `LVVAULT\0`/`LVKEYEX\0`, HKDF info and AAD labels
+(`localvault/...`), the `.lvault` extension, the `/tmp/.localvault-name-v1-`
+reservation prefix, and the extension's `type: "localVault"` account records.
+Go package and TS module names also stay until a refactor has another reason
+to touch them.
+
+### 17.1 Browser link options
+
+| Option | Shape | Verdict |
+| --- | --- | --- |
+| A. Host is the vault | Chrome spawns `stealthvault native-host`, which unlocks and signs itself | Rejected: fights the app for the vault lock, unlocks per browser session, nothing for an on/off switch to control |
+| **B. Relay + local IPC** | Chrome spawns `stealthvault native-host`, a keyless relay that forwards frames to the running app over a user-only Unix socket | **Chosen** |
+| C. Localhost TCP/HTTP | App listens on a port | Rejected: reachable by any local process and, via DNS rebinding/CSRF, by web pages; violates the network requirement |
+
+Native messaging is not a port: Chrome starts the host from a per-user
+manifest, only for extension IDs in `allowed_origins`
+(`chrome-extension://<WalletChan ID>/`), and talks over stdin/stdout with
+4-byte length-prefixed JSON (host → extension ≤ 1 MB).
+
+### 17.2 Runtime
+
+```mermaid
+flowchart LR
+  RPC["Ethereum RPC<br/>(internet)"]
+  subgraph CH["Chrome"]
+    WC["WalletChan extension"]
+  end
+  NH["stealthvault native-host<br/>relay: no keys, never opens the vault"]
+  subgraph APP["stealthvault process that owns the unlocked vault"]
+    IPC["internal/ipc<br/>listener = on/off switch"]
+    GUI["GUI: Wails webview<br/>HTML/TypeScript"]
+    TUI["TUI / CLI<br/>(power users)"]
+    CORE["internal/core<br/>unlock · prepare · approve · sign · record"]
+    LIB["signer · envelope · keystore · snapshot · stealth<br/>(unchanged)"]
+  end
+  VAULT[("vault file<br/>encrypted keys + tx history")]
+  USER(("User"))
+
+  WC <-->|"HTTPS"| RPC
+  WC <-->|"native messaging<br/>stdin/stdout, length-prefixed JSON"| NH
+  NH <-->|"AF_UNIX socket, 0600<br/>exists only while listening is ON"| IPC
+  IPC --> CORE
+  GUI -->|"in-process JSON API /api/*<br/>(no socket)"| CORE
+  TUI --> CORE
+  CORE --> LIB --> VAULT
+  USER -->|"click Approve"| GUI
+  USER -->|"typed code"| TUI
+```
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant W as WalletChan
+  participant H as native-host relay
+  participant A as StealthVault app
+  actor U as User
+  participant V as Vault file
+  W->>H: connectNative, signTransaction envelope
+  alt listening OFF or app not running
+    H-->>W: error: StealthVault is not accepting requests
+  else listening ON
+    H->>A: forward frame over AF_UNIX
+    A->>A: strict parse, Prepare, review (queued, one at a time)
+    A->>U: show review, notify without stealing focus
+    alt user approves
+      U->>A: click Approve (enabled after about 1 s)
+      A->>A: match request ID + review digest, sign, self-verify
+      A->>V: Append + durable save (record before release)
+      A->>H: signed response
+      H->>W: signed response
+      W->>W: VerifyResponse, re-check nonce, broadcast via RPC
+    else user rejects
+      U->>A: click Reject
+      A->>H: error response: rejected
+      H->>W: error response: rejected
+    end
+  end
+```
+
+- Each mode is its own process from the same file. The vault `flock` allows
+  one owner, and the owner is the process that listens.
+- **On/off switch** = whether the owner listens on the socket. Off: the relay
+  replies "StealthVault is not accepting requests" at once and never starts the
+  app.
+- The extension submits; only the user approves. Requests are queued and
+  reviewed one at a time. Record before release is unchanged.
+- AF_UNIX works on all three OSes (Windows 10 1803+) through Go's `net`; no
+  named-pipe library.
+- Same-user processes can reach the socket, like the clipboard today; covered
+  by "compromised OS out of scope" — add this to §2.
+- `ping`/`getAccounts` (M3) answer only while unlocked and listening;
+  `getAccounts` asks the user once per session (it reveals addresses).
+- **GUI click rules:** Approve is never the default or focused button (Enter
+  and Space cannot approve); it enables ~1 s after the review is fully shown;
+  new requests notify and raise the window without stealing focus; incoming
+  requests are rate-limited.
+- **Approve binds to what was shown:** `POST /api/approve` carries the request
+  ID and the rendered review's digest; core signs only if both match the
+  pending `Prepared`.
+
+### 17.3 Patterns adopted from magpie (github.com/yetone/magpie)
+
+magpie is one Go executable with shared logic packages and thin GUI (Wails),
+CLI and TUI front ends, chosen by arguments, with build tags to drop the GUI.
+
+| magpie practice | StealthVault use |
+| --- | --- |
+| `main.go` only calls `cli.Main(version)`; version set by `-ldflags -X` | Same; dispatch moves to `internal/cli` |
+| `gui_on.go` (`!nogui`) / `gui_off.go` (`nogui`) | Same; `nogui` is the static, cross-compiled, auditor-friendly build |
+| Per-OS files (`signals_unix.go`/`_windows.go`, …) | Same for `tty` and `vaultlock` |
+| Windows exe linked `-H windowsgui`; `AttachConsole(ATTACH_PARENT_PROCESS)` with arguments | Same |
+| Embedded `.com` console launcher beside the exe; terminals resolve `name` to `.com` first | Same; build the launcher with `-buildvcs=false` for stable bytes |
+| One function per operation outside the GUI (`settingsapi.Apply`) plus parity tests | `internal/core`; CLI/TUI/GUI parity tests |
+| Plain JSON API on an `http.Handler` served in-process by Wails; no binding generator | Same (§17.4) |
+| GUI logs to a file when started without a terminal | Same, never logging envelopes, keys or passwords |
+| Single GUI instance | Same; CLI `sign` refuses while the app holds the vault (flock) |
+| `docs/subsystems/*.md` with source links, updated in the same PR | Matches §16 item 10 |
+
+Not adopted: `magpie web` (serves the handler on TCP), its dependency set
+(lipgloss, gRPC, sigstore, …), silent self-update (updates stay manual and
+checksum-verified).
+
+### 17.4 GUI
+
+**Shell:** Wails on the system webview — WebView2 on Windows (no cgo,
+cross-compiles), WKWebView on macOS and WebKitGTK 4.1 on Linux (cgo, built
+natively).
+
+**Pin `github.com/wailsapp/wails/v3 v3.1.0`** (latest stable, 2026-11-01;
+v3.0.0 GA 2026-10-26; checked on proxy.golang.org 2026-12-03).
+- Exact version only, never `-nightly`/`-beta`; upgrades are their own PRs
+  and re-run the network check below.
+- Needs Go ≥ 1.26 (we use 1.27.3).
+- No `wails3` CLI (no bindings, no packaging); the Makefile uses `go build`.
+  Wails' `go.mod` lists CLI tooling, but only imported packages link; record
+  the GUI build's `go list -deps` in the allowlist (§16 item 5).
+
+**JSON API:** a plain `http.Handler` over `internal/core`, given only to
+Wails' asset server, so `fetch("/api/…")` is answered in-process with no
+socket. Testable with `httptest`; no generated code; Wails code limited to
+window setup. Never bound to a listener: no `web` mode, no dev server in
+release builds; a test asserts `internal/gui` never calls `net.Listen`,
+`http.ListenAndServe` or `http.Server`.
+
+**No-internet enforcement.** Any Wails build links `net/http`, so the
+link-based test holds only for `nogui`:
+
+| Layer | Enforcement |
+| --- | --- |
+| Our Go code | Source test: no TCP/UDP dial or listen and no HTTP client in our packages; `internal/ipc` is the only `Listen`/`Dial` caller, `"unix"` only. `nogui` keeps `TestNoNetworkingPackages` (`net` allowed for `internal/ipc`). Dependency allowlist |
+| Webview | CSP `default-src 'self'; connect-src 'self'`; navigation outside embedded assets blocked; fonts embedded; Wails production tag; WebView2 SmartScreen and WKWebView fraudulent-site lookups off |
+| Release check | Run unlock, sign via WalletChan, history and settings under `lsof -i`/`nettop` (macOS), `ss -p` (Linux), Resource Monitor (Windows): no TCP/UDP sockets from StealthVault or its webview processes; record in the release checklist |
+
+Outside our control: OS updates of the webview engine (WebView2 Evergreen,
+macOS/Linux system updates).
+
+**Page integrity = approval integrity.** Any script in the webview could call
+`/api/approve`. An API token would not help: there are no outside callers,
+and injected script could read it. Required:
+- CSP `default-src 'self'; script-src 'self'; connect-src 'self'; object-src
+  'none'; base-uri 'none'; frame-ancestors 'none'`; no inline script or
+  `eval`.
+- Untrusted text (envelope `id`, addresses, amounts, `personal_sign`
+  messages, errors) rendered with `textContent`, never `innerHTML`; the
+  review uses only core-decoded fields.
+- No navigation, no remote content, DevTools off in release.
+- State changes are `POST application/json` only.
+- Approve carries the review digest (§17.2).
+
+**Front end (TypeScript):**
+
+| Job | Tool | Needs Node |
+| --- | --- | --- |
+| Bundle | esbuild via `go run github.com/evanw/esbuild/cmd/esbuild@<pinned>` | No |
+| Type-check | `tsc --noEmit` (`typescript` package) | Yes, until the Go-native `tsgo` (TypeScript 7) can replace it |
+
+- `package.json` lists only `typescript` (and `preact` if used; both have no
+  dependencies); npm suffices, pnpm optional.
+- Plain TypeScript and hand-written CSS, or Preact (~4 KB). No CSS framework
+  or large component library.
+- API types mirrored in one `api.ts`, generated from Go structs or checked by
+  a Go test.
+- The built bundle is committed and embedded (`//go:embed`), so `go build`
+  needs only Go; CI rebuilds and fails on any difference.
+
+Screens: unlock, request queue with review/approve, history, accounts and
+stealth, settings (limits, listening switch, Connect to WalletChan).
+
+### 17.5 Packaging
+
+No arguments (or double-click) opens the GUI; `stealthvault tui`, `stealthvault
+sign …` run in the terminal; Chrome runs `stealthvault native-host`.
+
+- **macOS:** notarized `StealthVault.app`; an optional "Install command-line
+  tool" action symlinks its binary onto `PATH`.
+- **Windows:** one signed GUI-linked `stealthvault.exe`. It embeds a tiny
+  `stealthvault.com` console launcher and writes it beside itself on first run;
+  terminals resolve `stealthvault` to the `.com`, which hands its console to the
+  exe (needed for TUI and password prompts).
+- **Linux:** `.deb` (preferred) installs `/usr/bin/stealthvault`, a `.desktop`
+  file and a WebKitGTK 4.1 dependency; its fixed path suits Chrome's manifest.
+  AppImage alternative: re-registers the manifest from `$APPIMAGE` on start;
+  may need FUSE. The GUI binary needs WebKitGTK even for `tui`; for SSH-only
+  servers, the static `nogui` binary is an optional extra download.
+- **Chrome registration:** `stealthvault browser install` (or "Connect to
+  WalletChan") writes the per-user manifest. Windows: default value of
+  `HKCU\Software\Google\Chrome\NativeMessagingHosts\<host name>` → manifest
+  path. macOS: `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/`.
+  Linux: `~/.config/google-chrome/NativeMessagingHosts/`.
+- **Signing:** Apple notarization, Windows Authenticode, published checksums,
+  reproducible `nogui` build (§16.1).
+
+### 17.6 Package layout
+
+```
+main.go                 version var + cli.Main(version)
+internal/cli/           dispatch, gui_on.go / gui_off.go, console_windows.go
+internal/core/          UI-free session: unlock, prepare, approve(review), sign, record
+                        (from approval.go + session logic in tui.go)
+internal/tui/           today's tui*.go, on core
+internal/gui/           Wails shell + JSON API over core (!nogui)
+internal/gui/web/       TypeScript sources, api.ts, committed esbuild bundle (go:embed)
+internal/nmhost/        native-messaging framing + relay; never imports keystore
+internal/ipc/           AF_UNIX listener/dialer; only package importing net
+internal/tty/           tty_unix.go, tty_windows.go (CONIN$/CONOUT$, console modes)
+internal/vaultlock/     lock_unix.go, lock_windows.go (LockFileEx; CreateFile with
+                        FILE_SHARE_DELETE for rename-over; MoveFileEx WRITE_THROUGH)
+signer, envelope, keystore, snapshot, stealth, history, config, filecheck   unchanged
+```
+
+When porting `vaultlock`, revisit the `/tmp` name reservation (§11): Windows
+has no shared `/tmp`, and since `706b199` the reservation window is short. An
+exclusive create may replace it.
+
+### 17.7 Order of work
+
+1. Extract `internal/core` from `approval.go`/`tui.go`; PTY tests stay green.
+2. `cli.Main`, `version` var, `nogui`/GUI build tags, release targets.
+3. Port `tty` and `vaultlock` to Windows; add a Windows CI runner.
+4. `ipc` + `nmhost` relay + on/off switch, with the TUI as first consumer;
+   specify the M3 envelope additions in `docs/ENVELOPE.md`.
+5. JSON API over `core` (tested with `httptest`), then the Wails shell and
+   TypeScript UI.
+6. Packaging, signing, Chrome self-registration.

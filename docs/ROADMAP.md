@@ -1,0 +1,61 @@
+# Roadmap
+
+The agent work queue. Each task is one branch and one PR. Pick the first
+unchecked task whose dependencies are done, or a task the maintainer assigns.
+Tasks in the same **lane** may run in parallel; they touch different files.
+
+Design references are to `docs/DESIGN.md`.
+
+## M — Migration (maintainer, with agent help)
+
+- [ ] **M1 Create repository.** Subtree imports, agent files, CI port
+  (`docs/MIGRATION.md`). *Done when:* `make check` passes on
+  `main` and CI is green on macOS and Linux.
+- [ ] **M2 Rename user-facing names.** Binary `stealthvault`,
+  `STEALTHVAULT_FILE`, config dir `StealthVault/`, extension name
+  "StealthVault Wallet", Go module `github.com/Donnywork/StealthVault/vault`.
+  Stored identifiers unchanged (DESIGN §17). *Done when:* checks pass and
+  `grep -ri localvault` hits only stored identifiers, history and credits.
+
+## P — Desktop app (DESIGN §17)
+
+| ID | Task | Directories | Depends on | Lane |
+| --- | --- | --- | --- | --- |
+| P1 | Extract `internal/core` (unlock, prepare, approve, sign, record) from `approval.go`/`tui.go` | `vault/` (root, `internal/core`) | M1 | A |
+| P2 | `cli.Main`, `version` var via `-ldflags -X`, `gui_on`/`gui_off` build tags, release Makefile targets | `vault/` (root, `internal/cli`) | P1 | A |
+| P3 | Windows port of `internal/tty` (CONIN$/CONOUT$, console modes) | `vault/internal/tty` | M1 | B |
+| P4 | Windows port of `internal/vaultlock` (LockFileEx, FILE_SHARE_DELETE, MoveFileEx); revisit `/tmp` reservation | `vault/internal/vaultlock` | M1 | C |
+| P5 | Windows CI runner; `.com` launcher | `.github/`, `vault/` | P2, P3, P4 | A |
+| P6 | M3 envelope spec + fixtures (`ping`, `getAccounts`, error responses) | `vault/docs/ENVELOPE.md`, `fixtures/envelope/` | M1 | D |
+| P7 | `internal/ipc` (AF_UNIX) + `internal/nmhost` relay + listening switch, TUI as first consumer | `vault/internal/{ipc,nmhost}`, TUI | P1, P6 | A |
+| P8 | Extension side: `connectNative`, request queue, error handling | `walletchan/` (new files + hooks) | P6 | D |
+| P9 | JSON API over core, tested with `httptest` | `vault/internal/gui` (no Wails yet) | P1 | B |
+| P10 | Wails v3.1.0 shell + TypeScript UI (unlock, queue, review/approve, history, settings) | `vault/internal/gui`, `vault/internal/gui/web` | P9 | B |
+| P11 | No-internet enforcement: source test, CSP, release network check | `vault/` | P10 | B |
+| P12 | Packaging and signing per OS; `stealthvault browser install` | `vault/`, `.github/` | P5, P10 | A |
+
+Acceptance for every P task: component checks pass; behaviour matches the
+DESIGN section named in the task; new behaviour has tests; DESIGN updated if
+the design changed.
+
+## S — Website (`site/`)
+
+| ID | Task | Depends on |
+| --- | --- | --- |
+| S1 | Scaffold from `pgsty/oink-starter`, pin OINK v1.8.0, `github_subdir: site`, GitHub Pages workflow | M1 |
+| S2 | Home landing (`data/home/en.yaml`), How it works, Security pages | S1 |
+| S3 | Download page and release page template (`release-card`, `checksums`) | S1 |
+| S4 | Demo video (local MP4 + poster, hosted outside git) | P10 |
+
+*Done when:* `make site` builds with no warnings and the page reads well on
+mobile and desktop in light and dark mode.
+
+## B — Backlog (DESIGN §16)
+
+- [ ] Dependency allowlist test + `govulncheck`
+- [ ] Approval-code modulo bias fix
+- [ ] `password` command (re-wrap)
+- [ ] Drop `core/types` and geth `accounts/keystore` (geth as test oracle)
+- [ ] Reproducible `nogui` build + published checksums
+- [ ] Unlock/save benchmarks (1k, 10k records)
+- [ ] Monthly WalletChan sync (recurring)

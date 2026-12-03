@@ -1,0 +1,14 @@
+.DS_Store
+
+# Hugo site build outputs and caches
+site/public/
+site/resources/
+site/.hugo_build.lock
+site/.hugo_cache/
+
+# Machine-local Go workspaces
+go.work
+go.work.sum
+
+# Release staging
+dist/
