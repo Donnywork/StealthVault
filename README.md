@@ -46,7 +46,7 @@ StealthVault/
   .gitignore              includes site/public/, site/resources/, site/.hugo_build.lock
   .github/workflows/
     vault.yml             paths: vault/**, fixtures/**         Go: make check (macOS, Linux; Windows later)
-    extension.yml         paths: walletchan/**, fixtures/**    pnpm install, typecheck (+ lint, tests after ROADMAP W1/W2)
+    extension.yml         paths: walletchan/**, fixtures/**    pnpm install, typecheck, test:sa1 (+ lint after ROADMAP W2)
     integration.yml       envelope round-trip both ways (added in ROADMAP P6)
     site.yml              hugo build, deploy to GitHub Pages (added in ROADMAP S1)
   vault/                  Go module (path renamed in ROADMAP M2)
@@ -123,7 +123,7 @@ git switch -c sync/walletchan-$(date +%Y-%m-%d) main
 git subtree pull --prefix=walletchan walletchan-upstream master --squash \
   -m "chore(wallet): sync WalletChan to $(git rev-parse --short walletchan-upstream/master)"
 # resolve conflicts: usually files listed in walletchan/CHANGES.md
-make check   # plus test:sa1 and lint once ROADMAP W1/W2 are done
+make check   # plus lint once ROADMAP W2 is done
 git push -u origin HEAD   # PR "chore(wallet): sync WalletChan to <sha>"
 ```
 

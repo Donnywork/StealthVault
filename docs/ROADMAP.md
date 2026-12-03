@@ -22,7 +22,7 @@ Design references are to `docs/DESIGN.md`.
 Found during migration (2026-12-03); both also fail on the original
 `Donnywork/walletchan` `add-localvault` branch.
 
-- [ ] **W1 Green `test:sa1`.** 153/154 pass; `moduleSizeBudget` fails because
+- [x] **W1 Green `test:sa1`.** 153/154 pass; `moduleSizeBudget` fails because
   `components/Transfer/TokenTransfer.tsx` has 416 lines (budget 400). Split
   the component; do not raise the budget. *Done when:* `pnpm --filter
   @walletchan/extension test:sa1` passes and runs in `extension.yml`.

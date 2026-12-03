@@ -36,4 +36,5 @@ jobs:
           cache-dependency-path: walletchan/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck:extension
-      # Lint and test:sa1 are added once green (ROADMAP W1, W2).
+      - run: pnpm --filter @walletchan/extension test:sa1
+      # Lint is added once green (ROADMAP W2).
