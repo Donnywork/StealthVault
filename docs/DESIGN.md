@@ -284,10 +284,13 @@ WalletChan.
 | `signTransaction` | `chainId`, `from`, `tx` (unsigned 0x02), optional `stealth{account, ephemeralPubKey}`, `payment[2\|3]`, `recipientPublicKey` | `{signedTx, hash}` |
 | `personal_sign` | `chainId`=Sepolia, `from`, **required** `stealth{…}`, `message` (1–4096 UTF-8 bytes, hex) | `{signature}` (65 bytes, v = 27/28) |
 | `stealthScan` | `chainId`=Sepolia, `announcements[≤150]{stealthAddress, ephemeralPubKey, viewTag}` | `{matches:[{account, stealthAddress}]}` |
-| `ping`, `getAccounts` | reserved for M3, rejected | |
+| `ping`, `getAccounts` | none (M3, native messaging only; parser lands in P7) | `{ready: true}`, `{accounts: [EIP-55…]}` |
 
 - Error responses (`{code, message}`) parse but the CLI never emits them; a
-  rejection produces no output.
+  rejection produces no output. Over native messaging the app and relay use
+  the codes in ENVELOPE.md: `unavailable`, `locked`, `rejected`, `refused`,
+  `invalid`, `busy`, `internal`.
+- Vectors in `fixtures/envelope/`, checked by `internal/envelope/fixtures_test.go`.
 - `ParseSigningInput` sniffs `method` leniently, then uses that method's
   strict decoder. `ParseScanRequest` is separate, so scan input never reaches
   signing.
