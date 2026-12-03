@@ -27,6 +27,10 @@ jobs:
       run:
         working-directory: vault
     steps:
+      # The envelope vectors are byte-exact compact JSON with LF endings.
+      - if: runner.os == 'Windows'
+        working-directory: .
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -44,7 +48,7 @@ jobs:
           Write-Host "Test filesystem: $([IO.DriveInfo]::new($root).DriveFormat)"
           go test -count=1 ./...
       - name: Build and exercise the Windows release
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && !cancelled()
         shell: bash
         run: |
           make SHELL=bash release VERSION=windows-ci

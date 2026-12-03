@@ -39,7 +39,7 @@ func cmdTUI(args []string) (err error) {
 		return usageErr("tui takes no positional arguments")
 	}
 	s := vaultSession{Session: core.Session{Store: st}}
-	t, closeTTY, err := openTerminal(sessionInterruptedMsg, &s.transaction, nil, suspendSignals...)
+	t, closeTTY, err := openTerminal(sessionInterruptedMsg, &s.transaction, nil, true)
 	if err != nil {
 		return err
 	}

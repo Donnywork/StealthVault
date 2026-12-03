@@ -51,8 +51,8 @@ For a Windows release, run `make release GOOS=windows GOARCH=amd64` from
 `vault/` using Go, Python 3 and a POSIX shell (Git Bash on Windows).
 Use `GOARCH=arm64` for Windows on Arm. Place `svault.exe` in a writable
 folder and run it once to create `svault.com` alongside it. In PowerShell,
-run `.\\svault.com tui` to start a terminal session, or use
-`.\\svault-nogui.exe tui` for the standalone console build.
+run `.\svault.com tui` to start a terminal session, or use
+`.\svault-nogui.exe tui` for the standalone console build.
 
 The vault has no network code. `go test` checks both build variants for
 dependencies on HTTP, TLS, RPC, p2p and process-spawning packages.

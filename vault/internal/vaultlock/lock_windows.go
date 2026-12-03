@@ -9,7 +9,6 @@ import (
 	"syscall"
 	"unsafe"
 
-	"github.com/Donnywork/localvault/internal/snapshot"
 	"golang.org/x/sys/windows"
 )
 
@@ -153,8 +152,9 @@ func checkLinks(f *os.File) error {
 
 func tryLock(f *os.File) error {
 	// Windows enforces byte locks even on another handle in this process.
-	// Use a single byte beyond any snapshot so readers can copy the file.
-	offset := windows.Overlapped{Offset: snapshot.MaxSize}
+	// Lock at 1 TiB so buffered reads and the EOF probe of a full 128 MiB
+	// snapshot stay clear of the locked range.
+	offset := windows.Overlapped{OffsetHigh: 1 << 8}
 	err := windows.LockFileEx(windows.Handle(f.Fd()), windows.LOCKFILE_EXCLUSIVE_LOCK|windows.LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, &offset)
 	if errors.Is(err, windows.ERROR_LOCK_VIOLATION) {
 		return ErrBusy

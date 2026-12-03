@@ -370,7 +370,8 @@ func TestRecordValidationBeyondFirstPage(t *testing.T) {
 func TestCopyAcrossVaultPublication(t *testing.T) {
 	st, v := openTestVault(t)
 	entry := testSigningRecord(t, v, v.Accounts()[0])
-	first, err := os.Open(st.File)
+	// This reader permits replacement while its original snapshot is open.
+	first, err := v.lock.Read()
 	if err != nil {
 		t.Fatal(err)
 	}

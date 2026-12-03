@@ -969,8 +969,11 @@ desktop process attaches to the parent console for terminal prompts. The
 standalone `nogui` executable uses the console subsystem directly.
 
 P4 ports vault storage to Windows. Each owner takes a non-blocking exclusive
-`LockFileEx` lock on one byte beyond the largest valid snapshot. Readers can
-copy the encrypted snapshot while the vault is open. Vault handles include
+`LockFileEx` lock at 1 TiB, beyond the end-of-file probe for the largest
+valid snapshot (128 MiB). Readers can copy the encrypted snapshot while
+the vault is open. A reader must allow delete sharing for a concurrent
+save to succeed. A reader that denies it can finish and close before a
+retry. Vault handles include
 `FILE_SHARE_DELETE`. Acquisition rejects leaf reparse points and files with
 multiple hard links. New files and directories grant access to the current
 user through a protected DACL.
