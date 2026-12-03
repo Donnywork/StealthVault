@@ -17,6 +17,21 @@ Design references are to `docs/DESIGN.md`.
   Stored identifiers unchanged (DESIGN §17). *Done when:* checks pass and
   `grep -ri localvault` hits only stored identifiers, history and credits.
 
+## W — Extension baseline
+
+Found during migration (2026-12-03); both also fail on the original
+`Donnywork/walletchan` `add-localvault` branch.
+
+- [ ] **W1 Green `test:sa1`.** 153/154 pass; `moduleSizeBudget` fails because
+  `components/Transfer/TokenTransfer.tsx` has 416 lines (budget 400). Split
+  the component; do not raise the budget. *Done when:* `pnpm --filter
+  @walletchan/extension test:sa1` passes and runs in `extension.yml`.
+- [ ] **W2 Lint baseline.** `pnpm lint`: 44 errors, 3 warnings in 27 files;
+  22 files are untouched upstream code, 5 are ours
+  (`components/Stealth/`). Fix ours; for upstream files, prefer an ESLint
+  override or ignore list over editing upstream code. *Done when:* `pnpm
+  lint` passes and runs in `extension.yml` and `make extension`.
+
 ## P — Desktop app (DESIGN §17)
 
 | ID | Task | Directories | Depends on | Lane |

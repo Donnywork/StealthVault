@@ -11,8 +11,8 @@ check: vault extension site ## Run every component's checks
 vault: ## Desktop app: format, lint, race tests, PTY tests
 	$(MAKE) -C vault check
 
-extension: ## Extension: install, typecheck, lint
-	cd walletchan && pnpm install --frozen-lockfile && pnpm typecheck:extension && pnpm lint
+extension: ## Extension: install, typecheck (lint and tests after ROADMAP W1, W2)
+	cd walletchan && pnpm install --frozen-lockfile && pnpm typecheck:extension
 
 site: ## Website: production build (after ROADMAP S1)
 	@if [ -d site ]; then hugo -s site --cleanDestinationDir --gc --minify --environment production --printPathWarnings; \

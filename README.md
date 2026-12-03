@@ -46,9 +46,9 @@ StealthVault/
   .gitignore              includes site/public/, site/resources/, site/.hugo_build.lock
   .github/workflows/
     vault.yml             paths: vault/**, fixtures/**         Go: make check (macOS, Linux; Windows later)
-    extension.yml         paths: walletchan/**, fixtures/**    pnpm install, typecheck, lint, tests
-    integration.yml       paths: vault/**, walletchan/**, fixtures/**   envelope round-trip both ways
-    site.yml              paths: site/**, docs/**              hugo build, deploy to GitHub Pages
+    extension.yml         paths: walletchan/**, fixtures/**    pnpm install, typecheck (+ lint, tests after ROADMAP W1/W2)
+    integration.yml       envelope round-trip both ways (added in ROADMAP P6)
+    site.yml              hugo build, deploy to GitHub Pages (added in ROADMAP S1)
   vault/                  Go module (path renamed in ROADMAP M2)
   walletchan/             squashed subtree of upstream + our changes; own pnpm workspace, lockfile, patches/
     CHANGES.md            our modifications, dated
@@ -89,7 +89,7 @@ StealthVault/
 ```sh
 make check            # all components
 make vault            # cd vault && make check
-make extension        # cd walletchan && pnpm install --frozen-lockfile && pnpm typecheck:extension && pnpm lint
+make extension        # cd walletchan && pnpm install --frozen-lockfile && pnpm typecheck:extension
 make site             # hugo -s site --cleanDestinationDir --gc --minify --environment production --printPathWarnings
 make site-dev         # hugo serve -s site
 make sync-walletchan  # subtree-pull upstream on a new branch (see below)
