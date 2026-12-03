@@ -26,16 +26,20 @@ function render(child: ReturnType<typeof createElement>) {
   );
 }
 test("the private receipt's exit goes through Transfer to wallet home and selects Holdings", async () => {
-  const [send, transfer, app] = await Promise.all(
-    ["components/Stealth/Send.tsx", "components/Transfer/TokenTransfer.tsx", "App.tsx"].map((path) =>
-      readFile(new URL("../../src/" + path, import.meta.url), "utf8"),
-    ),
+  const [send, stealth, transfer, app] = await Promise.all(
+    [
+      "components/Stealth/Send.tsx",
+      "components/Stealth/useTransferStealth.tsx",
+      "components/Transfer/TokenTransfer.tsx",
+      "App.tsx",
+    ].map((path) => readFile(new URL("../../src/" + path, import.meta.url), "utf8")),
   );
   assert.match(send, /<SavedPayment\b[^]*?onExit=\{onExit\}/u);
   assert.match(
-    transfer,
-    /<PrivateSend\b[^]*?onBack=\{\(\) => setStealthRecipient\(null\)\}[^]*?onExit=\{onBack\}/u,
+    stealth,
+    /<PrivateSend\b[^]*?onBack=\{\(\) => setStealthRecipient\(null\)\}[^]*?onExit=\{onExit\}/u,
   );
+  assert.match(transfer, /useTransferStealth\(\{[^]*?onExit: onBack,[^]*?\}\)/u);
   const back = app.match(/<TokenTransfer\b[^]*?onBack=\{\(\) => \{([^}]+)\}/u)?.[1] ?? "";
   assert.match(back, /setTransferToken\(null\)/u);
   assert.match(back, /setView\("main"\)/u);

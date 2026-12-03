@@ -1,14 +1,12 @@
 import { RecipientChainNotice } from "./RecipientChainNotice";
 import { Button, VStack } from "@chakra-ui/react";
 import { WarningTwoIcon } from "@chakra-ui/icons";
-import { lazy, memo, Suspense, useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
-import { SepoliaSwitch } from "@/components/Stealth/SepoliaSwitch";
-import { RegistryOffer } from "@/components/Stealth/RegistryOffer";
+import { StealthRecipientOptions } from "@/components/Stealth/StealthRecipientOptions";
+import { useTransferStealth } from "@/components/Stealth/useTransferStealth";
 import { FromAccountDisplay } from "@/components/FromAccountDisplay";
-import {
-  StickyActionBar,
-} from "@/components/ui";
+import { StickyActionBar } from "@/components/ui";
 import { useNetworks } from "@/contexts/NetworksContext";
 import { getChainEnvironmentLabel } from "@/lib/chainIcons";
 import { getResolvedChainById, getVisibleChains } from "@/lib/chains";
@@ -31,10 +29,6 @@ import { useTransferRecipient } from "./hooks/useTransferRecipient";
 import { useTransferSubmission } from "./hooks/useTransferSubmission";
 import type { TokenTransferProps } from "./types";
 
-const PrivateSend = lazy(() =>
-  import("@/components/Stealth/Send").then((m) => ({ default: m.Send })),
-);
-
 function TokenTransfer({
   token: initialToken,
   fromAddress,
@@ -45,18 +39,6 @@ function TokenTransfer({
   onBack,
   onTransferInitiated,
 }: TokenTransferProps) {
-  const [stealthRecipient, setStealthRecipient] = useState<string | null>(null);
-  const [privateSepolia, setPrivateSepolia] = useState(false);
-  const openPrivate = (recipient: string) => {
-    setPrivateSepolia(false);
-    setStealthRecipient(recipient);
-  };
-  const stealthAccount = accounts.find(
-    (a) =>
-      a.type === accountType &&
-      a.address.toLowerCase() === fromAddress.toLowerCase() &&
-      (a.type === "localVault" || a.type === "privateKey" || a.type === "seedPhrase"),
-  );
   const { networksInfo } = useNetworks();
   const [isNetworkPickerOpen, setIsNetworkPickerOpen] = useState(false);
   const catalog = useTransferCatalog({
@@ -131,6 +113,18 @@ function TokenTransfer({
     ? chainName.replace(/\s+testnet$/i, "").trim() || chainName
     : chainName;
   const explorerUrl = getResolvedChainById(catalog.selectedChainId, networksInfo)?.explorer ?? "";
+  const stealth = useTransferStealth({
+    accounts,
+    accountType,
+    fromAddress,
+    chainId: catalog.selectedChainId,
+    chainName,
+    token: catalog.selectedToken,
+    amount: preparation.tokenAmount,
+    isNativeToken: preparation.isNativeToken,
+    hexData: preparation.hexData,
+    onExit: onBack,
+  });
 
   const sponsored = useSponsoredTransfer({
     token: catalog.selectedToken,
@@ -203,36 +197,7 @@ function TokenTransfer({
     resetSelectionFields();
   };
 
-  if (stealthAccount?.type === "localVault" && stealthRecipient !== null && catalog.selectedChainId !== 11155111 && !privateSepolia) {
-    return (
-      <SepoliaSwitch
-        address={fromAddress}
-        chainId={catalog.selectedChainId}
-        chainName={chainName}
-        onBack={() => setStealthRecipient(null)}
-        onSwitch={() => setPrivateSepolia(true)}
-      />
-    );
-  }
-  if (stealthAccount && stealthRecipient !== null) {
-    const token = catalog.selectedToken;
-    const carryAsset = catalog.selectedChainId === 11155111 ||
-      (token?.contractAddress === "native" && token.symbol === "ETH");
-    return (
-      <Suspense fallback={null}>
-        <PrivateSend
-          key={stealthAccount.id}
-          account={stealthAccount}
-          initialRecipient={stealthRecipient}
-          initialToken={carryAsset ? token : null}
-          initialAmount={preparation.tokenAmount}
-          initialData={carryAsset && preparation.isNativeToken ? preparation.hexData : ""}
-          onBack={() => setStealthRecipient(null)}
-          onExit={onBack}
-        />
-      </Suspense>
-    );
-  }
+  if (stealth.screen) return stealth.screen;
 
   if (isNetworkPickerOpen) {
     return (
@@ -344,9 +309,7 @@ function TokenTransfer({
         <VStack align="stretch" spacing={0}>
           <RecipientSection
             recipientState={recipientState}
-            onStealthInput={
-              stealthAccount ? openPrivate : undefined
-            }
+            onStealthInput={stealth.account ? stealth.open : undefined}
             explorerUrl={explorerUrl}
             hasPoisoningWarning={
               Boolean(recipientSafety.match) && recipientState.isValid && !recipientState.isResolving
@@ -361,24 +324,14 @@ function TokenTransfer({
               onSwitch={handleChainChange}
             />
           )}
-          {stealthAccount && !recipientState.isChainQualified && (
-            <RegistryOffer
-              accountId={stealthAccount.id}
+          {stealth.account && !recipientState.isChainQualified && (
+            <StealthRecipientOptions
+              account={stealth.account}
+              accountType={accountType}
               recipient={recipientState.recipient}
               chainId={catalog.selectedChainId}
-              open={openPrivate}
+              open={stealth.open}
             />
-          )}
-          {stealthAccount && !recipientState.isChainQualified && (
-            <Button
-              alignSelf="flex-start"
-              mt={2}
-              size="sm"
-              variant="link"
-              onClick={() => openPrivate(recipientState.recipient)}
-            >
-              {accountType === "localVault" ? "Send stealth payment" : "Stealth payments on Sepolia"}
-            </Button>
           )}
           <EnsRecipientHistoryNotice
             recipient={recipientState.interoperableName?.isEnsName

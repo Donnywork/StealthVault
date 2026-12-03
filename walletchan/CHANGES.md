@@ -21,7 +21,7 @@ changes touch upstream code.
 
 ## Where upstream files are touched
 
-125 upstream files are modified and 129 files are added (counts as of
+125 upstream files are modified and 131 files are added (counts as of
 2026-12-03). Modified files are where upstream syncs can conflict; keep edits
 in them small.
 
@@ -33,7 +33,7 @@ in them small.
 | `apps/extension/tests/` | 14 |
 | Other: `App.tsx`, `lib/` (chains, clear signing), `preview/types.ts`, `app/safeAccountType.ts`, Vite configs, `package.json`, `pnpm-lock.yaml`, `THIRD_PARTY_NOTICES.md`, `run-security-tests.mjs`, `domain-reputation/Dockerfile` | 14 |
 
-New code lives mainly in `apps/extension/src/components/Stealth/` (40
+New code lives mainly in `apps/extension/src/components/Stealth/` (42
 files), `apps/extension/src/chrome/stealth/` (29),
 `apps/extension/src/chrome/localVault/` (11) and
 `apps/extension/tests/{localVault,stealth}/`.
