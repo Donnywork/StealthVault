@@ -32,14 +32,14 @@ profile.
 Registration publishes the link between your ordinary address and your
 meta-address in the ERC-6538 registry, so senders can look it up.
 
-1. Add the account to the extension (**Accounts → Add account → LocalVault**)
+1. Add the account to the extension (**Accounts → Add account → StealthVault**)
    and fund it with enough Sepolia ETH for the registration fee.
-1. Open **Receive**. Paste the meta-address into **LocalVault meta-address**
+1. Open **Receive**. Paste the meta-address into **StealthVault meta-address**
    and click **Prepare registration**, then **Copy request**.
 1. In the vault, `sign` and paste. The review shows the action *Register
    stealth meta-address*, your full meta-address and zero ETH value. The vault
    re-derives the meta-address from its own profile and refuses a mismatch.
-1. Paste the response into **Response from LocalVault** and click **Verify and
+1. Paste the response into **Response from StealthVault** and click **Verify and
    broadcast**. The extension tracks the transaction until Sepolia finalizes
    it and then shows **Registered**.
 {.steps}
@@ -67,7 +67,7 @@ Any funded account in the extension can pay a registered recipient.
 1. The vault checks every announcement against every profile in the file and
    prints the matches. Nothing is written to the vault. The JSON response is
    copied to the clipboard.
-1. Paste it into **Scan → Response from LocalVault** and choose **Apply
+1. Paste it into **Scan → Response from StealthVault** and choose **Apply
    matches**. Found addresses appear under **Assets → Stealth addresses**.
 {.steps}
 

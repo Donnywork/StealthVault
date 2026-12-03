@@ -33,7 +33,7 @@ The menu shows `Creating new vault` because the file does not exist yet.
 
 ## 2. Add the account to the extension {#add}
 
-In the extension, open **Accounts → Add account → LocalVault**, paste the
+In the extension, open **Accounts → Add account → StealthVault**, paste the
 address, give it a name and click **Add account**. The extension stores only
 the public address.
 
@@ -44,9 +44,9 @@ account, and wait until it is confirmed.
 
 1. In the extension, choose **Send**, pick **Sepolia** and **ETH**, enter a
    recipient and `0.001`, and confirm. Instead of a signature prompt you see
-   two boxes: **1. Copy this request into LocalVault** and **2. Paste the
+   two boxes: **1. Copy this request into StealthVault** and **2. Paste the
    signed response**.
-1. Click **Copy LocalVault request**.
+1. Click **Copy StealthVault request**.
 1. In the vault session, type `sign`, paste the request and press Enter.
 1. Read the review. It is decoded from the transaction bytes, not from what
    the extension claims:

@@ -21,7 +21,7 @@ Place `-vault FILE` before positional arguments.
 | `verify FILE` | Unlock read-only and check every key, profile, setting and history record |
 | `history clear (-all \| -older-than Nd)` | Preview removal across all accounts, then confirm with a code |
 | `export [-format localvault\|v3] ADDRESS FILE` | Export one ordinary account under its own password |
-| `import FILE` | Add one ordinary account from a LocalVault or Web3 v3/v1 key file |
+| `import FILE` | Add one ordinary account from a native (`localvault` format) or Web3 v3/v1 key file |
 | `version`, `help [COMMAND]` | |
 
 ## Vault file {#vault-file}
