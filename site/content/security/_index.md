@@ -55,10 +55,11 @@ reason and produces no output.
 
 ## The no-internet guarantee {#no-internet}
 
-The vault contains no network code. Its test suite includes
+The vault never opens a network connection. Its test suite includes
 `TestNoNetworkingPackages`, which fails if the binary links `net/http`,
 `crypto/tls`, `net/rpc`, `net/smtp`, `os/exec` or go-ethereum's RPC, client
-or peer-to-peer packages.
+or peer-to-peer packages. Go's base `net` package is linked, because a
+dependency (`google/uuid`) imports it, but no code path dials or listens.
 
 You can check this yourself:
 

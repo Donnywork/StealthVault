@@ -12,7 +12,7 @@ StealthVault is developed in one repository,
 | `vault/` | StealthVault desktop vault (Go) | GPL-3.0 |
 | `walletchan/` | StealthVault Wallet, the Chrome extension | Extension GPL-3.0-only; rest of the workspace MIT |
 | `site/` | This website | Content CC BY 4.0 |
-| `fixtures/envelope/` | Request and response examples shared by both apps' tests | GPL-3.0 |
+| `fixtures/envelope/` | Request and response examples for both apps' tests (planned, ROADMAP P6) | GPL-3.0 |
 | `docs/` | Design, roadmap and migration record | GPL-3.0 |
 
 ## Credits {#credits}

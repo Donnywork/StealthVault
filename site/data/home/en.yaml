@@ -9,7 +9,7 @@ hero:
     StealthVault is a private Ethereum wallet split in two. A browser extension
     talks to the network. An offline desktop vault holds the keys, shows you
     exactly what it will sign, and signs only after you approve.
-  note: The vault has no network code, and a test fails the build if it links any.
+  note: The vault never connects to the network, and a test fails the build if it links HTTP, TLS, RPC or peer-to-peer code.
   note_icon: fa-solid fa-plug-circle-xmark
   actions:
     - { label: Get started, url: docs/get-started/, icon: fa-solid fa-rocket, style: primary }
@@ -57,7 +57,7 @@ capabilities:
           - { prefix: '  ', text: 'Type:            EIP-1559 ETH transfer' }
           - { prefix: '  ', text: 'Amount:          0.001 ETH' }
           - { prefix: '  ', text: 'Max total cost:  0.00226 ETH' }
-          - { class: p, prefix: '> ', text: 'To sign, type the code K7QM and press Enter' }
+          - { class: p, prefix: '> ', text: 'To sign, type the code K7XM and press Enter' }
     - ref: 02 / Privacy
       title: Stealth payments, found offline
       url: docs/guides/stealth-payments/

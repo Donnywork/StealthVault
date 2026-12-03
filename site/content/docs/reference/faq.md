@@ -8,8 +8,8 @@ weight: 40
 No. The vault refuses every chain except Sepolia (11155111).
 
 **Does the vault ever go online?**
-No. It contains no network code, and a test fails the build if the binary
-links HTTP, TLS, RPC or peer-to-peer packages. See [Security](/security/#no-internet).
+No. It never opens a network connection, and a test fails the build if the
+binary links HTTP, TLS, RPC or peer-to-peer packages. See [Security](/security/#no-internet).
 
 **Why do I have to type a code instead of pressing Enter?**
 A code you must read from the screen makes approval a deliberate act: a
@@ -24,13 +24,15 @@ balances. It never sees private keys, viewing keys or spending keys.
 The keys are gone. There is no seed phrase and no recovery service. Keep
 copies of the file and remember the password.
 
-**Can I import a key from MetaMask or geth?**
-Yes, from a Web3 v3 (or v1) key file: `svault import FILE`. Only use keys
-that have never held real funds.
+**Can I import an existing key?**
+Yes, from a Web3 Secret Storage (v3 or v1) key file, such as geth or Foundry
+write: `svault import FILE`. A raw private key, as MetaMask exports it, is not
+accepted. Only use keys that have never held real funds.
 
-**Why does the vault refuse my first transfer to a new address?**
-Creating an account on Sepolia can need more gas than the default `maxGas`.
-See [Gas and fee limits](/docs/guides/fee-limits/).
+**Why does the vault refuse a request with a 200 000 gas limit?**
+When the extension cannot estimate gas it falls back to 200 000, which is
+above the default `maxGas` of 100 000. See
+[Gas and fee limits](/docs/guides/fee-limits/).
 
 **Where is the desktop app?**
 It is the next milestone; see [Project status](/docs/overview/status/).

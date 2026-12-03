@@ -49,7 +49,7 @@ account, and wait until it is confirmed.
 1. Click **Copy StealthVault request**.
 1. In the vault session, type `sign`, paste the request and press Enter.
 1. Read the review. It is decoded from the transaction bytes, not from what
-   the extension claims:
+   the extension claims. Shortened example:
 
    ```text
    Transaction request (decoded by LocalVault from the request bytes)

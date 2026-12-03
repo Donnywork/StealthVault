@@ -40,6 +40,7 @@ input. A rejection produces no output at all.
 Before broadcasting, the extension requires: the same `id`; a canonical
 signed EIP-1559 transaction whose unsigned part is byte-identical to `tx`;
 a recovered low-S signer equal to `from`; and `hash = keccak256(signedTx)`.
-It then re-checks the chain and nonce. Shared request and response examples
-used by both test suites are in
-[`fixtures/envelope/`](https://github.com/Donnywork/StealthVault/tree/main/fixtures/envelope).
+It then re-checks the chain and nonce. Request and response examples shared
+by both test suites will live in
+[`fixtures/envelope/`](https://github.com/Donnywork/StealthVault/tree/main/fixtures/envelope)
+(ROADMAP P6).

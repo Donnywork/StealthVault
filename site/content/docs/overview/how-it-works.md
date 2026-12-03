@@ -10,7 +10,7 @@ open. StealthVault splits the wallet in two:
 | Half | Runs | Has | Does not have |
 | --- | --- | --- | --- |
 | **StealthVault Wallet** (Chrome extension) | In the browser | Internet access, live chain data, your public addresses | Private keys |
-| **StealthVault** (desktop vault) | On your computer, offline | Private keys, stealth profiles, signing history | Any network code |
+| **StealthVault** (desktop vault) | On your computer, offline | Private keys, stealth profiles, signing history | Network access |
 
 > *The browser handles the internet. The vault handles the keys.*
 

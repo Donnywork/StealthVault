@@ -22,10 +22,11 @@ You pay *gas used × (base fee + tip)*, never more than *gas limit × max fee
 per gas*. The review shows that worst case as **Max network fee**, and **Max
 total cost** adds the amount.
 
-A plain transfer to a funded address uses 21 000 gas; the extension adds 20%,
-giving 25 200. The first transfer to a brand-new Sepolia address costs more
-and can exceed the default `maxGas`; the vault cannot see chain state, so it
-flags a high limit and refuses one above your setting.
+A plain ETH transfer uses 21 000 gas; the extension adds 20%, giving 25 200.
+If the extension cannot estimate gas, it falls back to a 200 000 gas limit,
+which the default `maxGas` refuses. Retry once the RPC answers, or raise the
+limit only if you know why the transaction needs it. The vault cannot see
+chain state, so it judges only the numbers in the request.
 
 ## Changing a limit {#change}
 
