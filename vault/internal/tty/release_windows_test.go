@@ -101,10 +101,28 @@ func exerciseLauncherConsole(t *testing.T, dir, how string) {
 	input := openTestDevice(t, "CONIN$")
 	output := openTestDevice(t, "CONOUT$")
 	mode := consoleMode(t, input)
+	launcher := filepath.Join(dir, "portable vault.com")
+	if how == "quit" {
+		// Exercise real console stdout as well as the redirected handles below.
+		screen, err := os.OpenFile("CONOUT$", os.O_WRONLY, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer screen.Close()
+		cmd := exec.Command(launcher, "version")
+		cmd.Stdout, cmd.Stderr = screen, screen
+		if err := cmd.Run(); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(consoleText(t, output), "svault windows-ci") {
+			t.Fatal("version did not reach console stdout")
+		}
+	}
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, filepath.Join(dir, "portable vault.com"), "tui", "-vault", filepath.Join(dir, "temporary test vault"))
+	cmd := exec.CommandContext(ctx, launcher, "tui", "-vault", filepath.Join(dir, "temporary test vault"))
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NEW_PROCESS_GROUP}
+	cmd.WaitDelay = time.Second
 	cmd.Stdin = strings.NewReader("quit\r\n")
 	var redirected bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &redirected, &redirected
