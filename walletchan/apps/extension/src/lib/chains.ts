@@ -20,6 +20,7 @@ export type ChainAccountType =
   | "trezor"
   | "impersonator"
   | "safe"
+  | "localVault"
   | "safeBunker";
 
 export interface ResolvedChain {

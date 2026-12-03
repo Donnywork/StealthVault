@@ -14,5 +14,6 @@ export function getAccountTypeLabel(account: Account): string {
   if (account.type === "safeBunker") return "Bunker";
   if (account.type === "trezor") return "Trezor";
   if (account.type === "safe") return "Safe";
+  if (account.type === "localVault") return "LocalVault";
   return "View Only";
 }

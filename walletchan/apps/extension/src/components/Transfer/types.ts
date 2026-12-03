@@ -9,6 +9,7 @@ export type TransferAccountType =
   | "trezor"
   | "impersonator"
   | "safe"
+  | "localVault"
   | "safeBunker";
 
 export interface TokenTransferProps {

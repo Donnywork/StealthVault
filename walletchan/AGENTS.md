@@ -17,7 +17,7 @@ smaller explicitly flagged built-in subset.
 
 ## Critical: Test ALL Wallet Types
 
-**IMPORTANT**: WalletChan supports FIVE signing wallet types:
+WalletChan has five direct signer types (`directSigner: true`):
 
 1. **Private Key accounts** (`type: "privateKey"`) - Local signing with imported private keys
 2. **Seed Phrase accounts** (`type: "seedPhrase"`) - Local signing with HD wallet derivation
@@ -33,13 +33,18 @@ Existing **Safe multisig accounts** (`type: "safe"`) are contract accounts, not
 another direct signer type. Safe proposals are approved or executed through a
 linked eligible owner account and the owner path must be tested independently.
 
+The fork's **LocalVault** account (`type: "localVault"`, `directSigner: false`)
+has one signing flow. Test plain Sepolia ETH transfers through its copy-paste
+route and rejection on shared signing paths. See `apps/extension/tests/localVault/`.
+The sibling LocalVault repo's `docs/ACCEPTANCE_M2.md` is the manual acceptance checklist.
+
 **When implementing ANY feature that touches transactions, signatures, or authentication:**
 
 - **Test with ALL FIVE signing wallet types** before considering it done.
   Ledger and Trezor require real-device QA in addition to automated no-device
   coverage.
 - Different wallet types use different code paths (e.g., `confirmTransactionAsync` vs `confirmTransactionAsyncPK`)
-- Agent password must work for signing transactions/messages for ALL types (not just Bankr API accounts)
+- Verify agent-password signing for each eligible direct signer type.
 - Private key reveal is blocked for agent password regardless of wallet type
 
 **Common mistake**: Fixing something only for Bankr API accounts and forgetting
@@ -55,7 +60,7 @@ that private key/seed phrase/Ledger/Trezor accounts have separate handlers.
   eligibility. Pending requests, WalletConnect, and external EIP-712 verifier
   protection share this policy; do not add independent signer-type lists there.
   Direct signing EOAs (including hardware and remotely signed EOAs) use
-  `directSigner: true`; imported Safes and view-only records use `false`.
+  `directSigner: true`. Imported Safes, LocalVault and view-only records use `false`.
 - A capability declaration does not implement signing or authorize a request.
   Review transport/device dispatch, persisted request types, auth/session and
   release checks, chain/method support, and `safe/accountTypePolicy.ts` separately.
@@ -240,6 +245,7 @@ apps/extension/src/
 │   │   ├── accountStateRouter.ts # Non-secret account state/selection
 │   │   ├── accountManagementRouter.ts # Master-gated account/seed mutations
 │   │   ├── ledgerRouter.ts # Trusted-UI Ledger pairing/import transport
+│   │   ├── localVaultRouter.ts # Trusted-UI LocalVault account + copy-paste signing transport
 │   │   ├── secretManagementRouter.ts # Reveal and signing confirmation transport
 │   │   ├── batchRequestRouter.ts # ERC-5792 intake/status/decisions
 │   │   ├── delegationRouter.ts # EIP-7702 status/probe/set/revoke transport
@@ -378,6 +384,12 @@ apps/extension/src/
 │   │   ├── transactionBroadcast.ts # Sign-once raw-RPC effect boundary
 │   │   └── client.ts       # Viem client and bounded RPC transport
 │   ├── ledger/              # Ledger public metadata, offscreen bridge, and guarded signing
+│   ├── localVault/          # Copy-paste envelopes, Sepolia transfer policy, prepare/submit handlers
+│   ├── stealth/             # Wallet UI, Sepolia-only RPC, ordered sends, scan matches and vault withdrawals
+│   │   └── transferData.ts  # Private ETH calldata and one-time recipient checks
+│   │   ├── authority.ts    # Master session, account and site authorization for LocalVault
+│   │   ├── broadcast.ts    # Bounded configured RPC and verified hash handling
+│   │   └── resultJournal.ts # Durable provider result delivery and worker recovery
 │   ├── ensBrowsing/        # Untrusted ENS/GNS browsing audit domain (see README.md)
 │   │   ├── recipientHistory.ts # Read-only Send ENS address-update history
 │   │   ├── handlers.ts     # Stable message-entry facade
@@ -411,6 +423,7 @@ apps/extension/src/
 │   ├── provider/            # Effect-free external provider validation domain
 │   │   ├── messageValidation.ts # Fail-closed external envelope dispatcher
 │   │   ├── transactionValidation.ts # Address/calldata/quantity schemas
+│   │   ├── dappTransaction.ts # Original transaction fields and calldata alias normalization
 │   │   ├── signatureValidation.ts # Method/signer/payload schemas
 │   │   ├── batchValidation.ts # Shared injected/WC wallet_sendCalls bounds
 │   │   ├── metadataValidation.ts # EIP-3085/EIP-747 URL/metadata policy
@@ -624,6 +637,7 @@ apps/extension/src/
 │   ├── hooks/                 # App-owned renderer runtime boundaries
 │   ├── home/                  # App-owned home presentation
 │   └── screens/               # Small App-owned route screens
+├── lib/decoder/attachedData.ts # Local interpretation of data on private ETH transfers
 ├── components/                # Feature domains and compatibility facades (see README.md)
 │   ├── Activity/              # Transaction-history UI domain
 │   ├── BatchConfirmation/     # ERC-5792 review/decision UI domain

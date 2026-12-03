@@ -2,8 +2,7 @@
 
 ## Overview
 
-WalletChan is a multi-account Ethereum/EVM browser wallet that supports seven
-account models:
+The `add-localvault` fork supports nine Ethereum/EVM account models:
 
 1. **Private Key Accounts** - Standard wallets with local key storage for transaction signing
 2. **Seed Phrase Accounts** - BIP39/BIP44 groups whose derived keys sign locally
@@ -16,6 +15,8 @@ account models:
 6. **Trezor Accounts** - Hardware-backed accounts using the Chromium background Connect 10 adapter
 7. **Bankr API Accounts** - Optional remote-signing accounts that execute
    supported transactions through the Bankr API
+8. **LocalVault Accounts** - Public addresses for plain Sepolia ETH transfers signed in a separate Go vault. See [LocalVault Architecture](#localvault-architecture).
+9. **Safe Bunker Accounts** - Safe contract accounts with a rotating owner derived from a source seed phrase.
 
 This document describes the core architecture and transaction handling implementation.
 
@@ -36,8 +37,8 @@ the same `isDirectSigningAccount` guard. Pending-account resolution, shared
 signature confirmation types, and `signatures/externalTypedData.ts` use this
 classification. Thus declaring a future hardware EOA as a direct signer also
 includes its stored address in external V3/V4 verifier protection. The request's
-pinned signer remains protected independently. Safe and impersonator records
-are not direct signers; imported-Safe owner signatures remain available.
+pinned signer remains protected independently. Safe, Safe Bunker, impersonator and LocalVault
+records have `directSigner: false`. Imported-Safe owner signatures remain available.
 
 Trezor participates in this shared direct-signer policy and external EIP-712
 verifier protection. Its core force-inclusion capabilities remain disabled.
@@ -1203,6 +1204,61 @@ Wallet-UI messages `ledgerConnect`, `ledgerScan`, `ledgerCancel`,
 `confirmTransactionAsyncLedger`; Ledger signatures branch inside the existing
 trusted `confirmSignatureRequest` route.
 
+### LocalVault Architecture
+
+A `localVault` account stores only the public address of a key held by the
+separate LocalVault program (envelope spec: LocalVault `docs/ENVELOPE.md`).
+It is **not** a direct signer (`directSigner: false`) and every row in
+`hardware/accountCapabilities.ts` and `safe/accountTypePolicy.ts` is off, so
+shared signature, batch, WalletConnect-signature, Safe, swap, sponsored and
+fee-token paths reject it exactly like a view-only account. Message-signature
+prompts are reject-only.
+
+Its only effect path is the single-transaction confirmation screen, limited by
+`localVault/policy.ts` to plain ETH transfers on Sepolia (no calldata, no
+replacement, no 7702/7715/privacy/split metadata). The supported entry points are
+Send and injected dapp `eth_sendTransaction`. WalletConnect is unavailable for
+LocalVault accounts. The injected adapter and WalletConnect share validation for
+their eligible accounts before constructing the pending transaction. It accepts
+`input` as a calldata alias and rejects conflicting fields, sender or chain
+mismatches, and unsupported transaction fields.
+
+1. `prepareLocalVaultTransaction` (trusted UI) builds the unsigned EIP-1559
+   transaction with the pending nonce and the reviewed gas overrides, stores it
+   in `chrome.storage.session` under `localVaultRequest:{txId}` (no secret), and
+   returns the `signTransaction` request envelope for the user to copy.
+2. `submitLocalVaultResponse` (trusted UI, via `runPendingRequestResolution`)
+   checks the pasted JSON fields and request `id`, then verifies
+   canonical type-0x02 bytes whose unsigned part equals the stored request,
+   a low-S signature recovering to the account address, and the hash
+   (`localVault/envelope.ts`). Preparation and submission use the configured
+   bounded RPC transport. Submit checks the RPC chain ID and pending nonce,
+   reserves the nonce by saving the verified hash to Activity, and rechecks
+   the master session, account and dapp permission before sending the signed
+   bytes. The receipt worker can resume from that hash after an interruption.
+
+All three wallet-UI messages (`addLocalVaultAccount`, which is master-gated in
+`localVault/accountHandlers.ts`, plus the two above) are owned by
+`background/localVaultRouter.ts`, composed in
+`background/composition/localVaultRoutes.ts`.
+Because it is not a direct signer, its address is not part of the external
+V3/V4 typed-data `verifyingContract` protection in M1
+(`signatures/externalTypedData.ts`).
+
+### Sepolia stealth payments
+
+Public and private Send share the composer layout. Both show a percentage slider and MAX. Both offer optional hex data for native ETH. Private Send reviews it on the transfer to the one-time address. Decode uses bundled token signatures and UTF-8 in the private composer, before the one-time address exists. When an older unsigned LocalVault ETH draft has an oversized transfer gas limit, requesting its signing envelope rechecks that allowance and saves any reduction at the reviewed fee cap. The Sepolia switch shows the current and payment networks together. Private Send reads the selected sender’s pending asset balance through its enabled Sepolia endpoint. ETH MAX estimates the transfer to a fresh address and the ERC-5564 announcement, with the same fee headroom as public Send. Moving the slider uses exact integer token units locally. The private review uses the same Gas fee popover as a normal transaction. Editing fees or switching to one transaction re-estimates an unsigned payment at the same one-time address and issues a fresh review ID. While the initiating screen is open, a timed-out receipt check polls its saved hash and continues the approved payment when mined. A missing hash requires explicit Resume to rebroadcast. **Done** dismisses the confirmed receipt and returns to Holdings. **Back to edit** returns to the current unsigned draft.
+
+The trusted wallet UI enters through `stealthWallet`. LocalVault, private-key and seed accounts send to stealth meta-addresses. LocalVault uses an offline approval for each ordered transaction. LocalVault scans, sends from matched addresses, approves Sepolia ETH/USDC swaps and signs EIP-191 personal messages through v1 copy-paste envelopes. The parent home aggregates balances and opens each address. Explicitly linked addresses also handle injected dapp personal_sign prompts. Stealth RPC requests require an enabled user endpoint, chain ID 11155111 and matching deployment bytecode. Ordered sends save each signed hash before dispatch. Resume verifies that hash and its effects before the next step. Atomic sends require a compatible delegation and support ETH and pinned Sepolia USDC. [Domain and test boundaries](../apps/extension/src/chrome/stealth/README.md)
+
+Opening Receive checks the owning LocalVault account’s public registration on its enabled Sepolia endpoint. A registered meta-address can be copied directly. An empty registry entry opens the inline registration form, and a failed read offers Retry.
+
+Scan resumes its saved position. For a new automatic scan the background uses the earliest local confirmed registration across its LocalVault accounts, or the Sepolia announcer deployment if any account lacks that history. **Search full history** also includes payments received before registration. Empty completed ranges advance the checkpoint without an offline exchange.
+Each log request covers at most ten blocks and narrows on a provider range or response-size limit.
+**Scan now** reads one batch of up to twelve consecutive ranges. For longer scans, **Continue scan**
+searches toward the saved finalized block and **Pause scan** stops after the current batch.
+Reopening Scan restores the saved position or the pending LocalVault scan request.
+
 ### Trezor Architecture
 
 - **Browser and dependency boundary:** Trezor is Chromium-only. Exact-pinned
@@ -1290,8 +1346,8 @@ trusted `confirmSignatureRequest` route.
   Trezor Suite origin/transport markers in every JavaScript artifact.
 - **Production budgets and packaging:** the generated background bundle
   receives syntax-only Terser compaction with `compress: false` and
-  `mangle: false` before the 4.25 MiB combined Safe Bunker/Trezor budget runs. This removes
-  whitespace and comments without optimizer or identifier-rewrite semantics.
+  `mangle: false` before the 4.75 MiB background bundle budget runs. This removes
+  whitespace and comments. A preceding production transform shortens local variables within first-party worker TypeScript. It preserves function, class, property and module-level names.
   Release scripts delete the exact same-version Chrome or Firefox ZIP before
   writing it, preventing `zip -r` from retaining stale chunks. Firefox removes
   the whole Trezor vendor subtree, including empty directories, before archive
@@ -4205,7 +4261,7 @@ their functions without wrappers so existing callers retain export identity.
 | `getTxById(txId)`                  | Hydrate one row with its transfer records  |
 | `addTxToHistory(tx)`               | Add new entry with "processing" status    |
 | `updateTxInHistory(txId, updates)` | Update status, txHash, error, completedAt |
-| `clearTxHistory()`                 | Remove all history entries                |
+| `clearTxHistory()`                 | Clear history and keep unresolved LocalVault submissions |
 
 ### Storage Details
 
@@ -4295,6 +4351,8 @@ chrome.runtime.onMessage.addListener((message) => {
 Settings → Data and privacy has separate entries for clearing transaction and
 signature history. Both use the same account checklist. The confirmation dialog
 names the history type and account scope, with initial focus on Cancel.
+Full and per-account transaction history clearing retain pending LocalVault
+hashes and undelivered results for nonce reservation and worker recovery.
 
 
 ## ERC-5792 Bundle Status Storage
@@ -6170,6 +6228,8 @@ passkey sessions must not restore merely because `getCachedPassword()` is null:
 | `changePassword`                   | Rotate the master password after explicit current-password verification |
 | `addBankrAccount`                  | Add new Bankr account with API key       |
 | `addPrivateKeyAccount`             | Add new private key account              |
+| `addLocalVaultAccount`             | Add a public LocalVault address in a master session |
+| `prepareLocalVaultTransaction` / `submitLocalVaultResponse` | Bind a review to the live master session, then verify and submit its signed response |
 | `addSeedPhraseGroup`               | Generate/import seed phrase              |
 | `deriveSeedAccount`                | Derive new account from seed phrase      |
 | `revealPrivateKey`                 | Reveal private key (security-sensitive)  |
@@ -6905,7 +6965,7 @@ notification clicks. The focused callback implementations remain under
 | `getAutoLockTimeout`               | Get current auto-lock timeout (ms)                                                              |
 | `setAutoLockTimeout`               | Set auto-lock timeout (ms)                                                                      |
 | `getTxHistory`                     | Get completed transaction history                                                               |
-| `clearTxHistory`                   | Clear all transaction history                                                                   |
+| `clearTxHistory`                   | Clear transaction history and keep unresolved LocalVault submissions                            |
 | `fetchTokenInfo`                   | Resolve ERC-20 name/symbol/decimals through background RPC helpers                              |
 | `resolveTokenMetadata`             | Resolve token metadata and logo, including user custom tokens                                   |
 | `lookupCustomToken`                | Read-only lookup in `customTokens`                                                              |

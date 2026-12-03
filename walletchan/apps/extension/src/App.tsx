@@ -70,7 +70,8 @@ import type {
   BankrConfigDraft,
 } from "@/components/AccountSettings";
 import PendingTxBanner from "@/components/PendingTxBanner";
-import PortfolioTabs from "@/components/PortfolioTabs";
+import { AccountPortfolio as PortfolioTabs } from "@/components/Stealth/AccountPortfolio";
+import { StealthDialog } from "@/components/Stealth/StealthDialog";
 import { useNetworks } from "@/contexts/NetworksContext";
 import { hasEncryptedApiKey } from "@/chrome/crypto";
 import { PendingTxRequest } from "@/chrome/requests/pendingTxStorage";
@@ -135,7 +136,7 @@ import {
   type UnlockReturnTarget,
 } from "@/app/unlockRouting";
 import { SafeApprovalsSurface, SafeFeatureUnavailable, SafeHomeActivity, SafeHomeApprovalRail, SafeHomeQuickActions } from "@/app/SafeAppSurfaces";
-import { toLegacyAccountType } from "@/app/safeAccountType";
+import { toBatchAccountType, toLegacyAccountType } from "@/app/safeAccountType";
 import { SeedGroupBackupSurface } from "@/app/SeedGroupBackupSurface";
 import { HomeAccountReminders } from "@/app/home/HomeBackupReminder";
 import { PrivatePortfolioHome, useWalletHomeMode, WalletModeToggle } from "@/app/home";
@@ -191,6 +192,7 @@ function App() {
     setWalletHomeMode("private");
     setPrivateHomeTab("activity");
   }, [setWalletHomeMode]);
+  const [stealthView, setStealthView] = useState<{ owner: string; address?: string } | null>(null);
   const [portfolioRefreshTrigger, setPortfolioRefreshTrigger] = useState(0);
   const [portfolioChainRelinkRequest, setPortfolioChainRelinkRequest] = useState<PortfolioChainRelinkRequest | null>(null);
   const portfolioChainRelinkRevisionRef = useRef(0);
@@ -2481,7 +2483,7 @@ function App() {
               onBack={() => {
                 setTransferToken(null);
                 setView("main");
-                setHoldingsTabTrigger((n) => n + 1);
+                setHoldingsTabTrigger((current) => Math.max(current + 1, activityTabTrigger + 1));
               }}
               onTransferInitiated={(sponsored?: boolean) => {
                 setTransferToken(null);
@@ -2834,12 +2836,12 @@ function App() {
       selectedBatchRequest.accountAddress ??
       storedBatchAccount?.address ??
       (selectedBatchRequest.accountId ? "" : address);
-    const batchAccountType =
+    const batchAccountType = toBatchAccountType(
       selectedBatchRequest.accountType ??
       toLegacyAccountType(storedBatchAccount?.type) ??
       (selectedBatchRequest.accountId
         ? undefined
-        : toLegacyAccountType(activeAccount?.type));
+        : toLegacyAccountType(activeAccount?.type)));
     return (
       <Box bg="bg.base" h="100%" display="flex" flexDirection="column">
         <Box
@@ -3333,7 +3335,8 @@ function App() {
     });
     setView("swap");
   };
-  const walletModeToggle = privateHomeEnabled ? <WalletModeToggle mode={walletHomeMode} publicDappConnected={Boolean(activeDappContext?.connected)} onChange={setWalletHomeMode} /> : undefined;
+  const connectedDapp = activeDappContext?.connected ? activeDappContext : null;
+  const walletModeToggle = privateHomeEnabled ? <WalletModeToggle mode={walletHomeMode} publicDappConnected={Boolean(connectedDapp)} onChange={setWalletHomeMode} /> : undefined;
   return (
     <Box bg="surface.base" h="100%" minH={0} display="flex" flexDirection="column">
       <Box
@@ -3488,18 +3491,12 @@ function App() {
             {/* Portfolio balance, primary actions, assets, positions, and activity */}
             {walletHomeMode === "public" && address && (
               <PortfolioTabs
+                owner={activeAccount}
+                openAddress={(child) => activeAccount && setStealthView({ owner: activeAccount.id, address: child })}
                 address={address}
                 accounts={accounts}
-                connectedDappChainId={
-                  activeDappContext?.connected
-                    ? selectedChain?.chainId ?? null
-                    : null
-                }
-                connectedDappTabId={
-                  activeDappContext?.connected
-                    ? activeDappContext.tabId
-                    : null
-                }
+                connectedDappChainId={connectedDapp ? selectedChain?.chainId ?? null : null}
+                connectedDappTabId={connectedDapp?.tabId ?? null}
                 chainRelinkRequest={portfolioChainRelinkRequest}
                 onChainBalancesChange={handleHomeChainBalancesChange}
                 onHideTokens={() => setView("hideTokens")}
@@ -3507,6 +3504,7 @@ function App() {
                 quickActions={
                   activeAccount?.type !== "safe" ? (
                     <HomeQuickActions
+                      onReceive={activeAccount?.type === "localVault" ? () => setStealthView({owner: activeAccount.id}) : undefined}
                       hasConnectedApps={walletConnectSessionCount > 0}
                       onSend={() => { setTransferToken(resolveSendEntryToken(null, networksInfo, activeAccount?.type === "safeBunker" ? activeAccount.chainId : undefined)); setView("transfer"); }}
                       onSwap={() => { setSwapInitialBuyToken(undefined); setSwapInitialSellToken(undefined); setView("swap"); }}
@@ -3559,6 +3557,9 @@ function App() {
                   setView("swap");
                 }}
               />
+            )}
+            {activeAccount?.type === "localVault" && stealthView?.owner === activeAccount.id && (
+              <StealthDialog key={activeAccount.id} account={activeAccount} ownAddresses={accounts.map(a => a.address)} initialAddress={stealthView.address} onClose={() => setStealthView(null)} />
             )}
             {walletHomeMode === "private" && (
               <PrivatePortfolioHome

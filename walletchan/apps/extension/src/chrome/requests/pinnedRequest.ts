@@ -62,6 +62,7 @@ export function pinnedSignatureRequest(
 ): PinnedSignatureRequest {
   return {
     ...base,
+    ...(account.type === "localVault" && account.stealthParentId ? {stealthParentId:account.stealthParentId} : {}),
     accountId: account.id,
     accountAddress: account.address.toLowerCase(),
     accountType: account.type,
@@ -69,7 +70,8 @@ export function pinnedSignatureRequest(
 }
 
 export function pinnedBatchTxRequest(
-  account: ProviderRequestAccount,
+  // Batch intake rejects LocalVault (no erc5792Batch capability) before this.
+  account: Exclude<ProviderRequestAccount, { type: "localVault" }>,
   base: BatchBase,
 ): PinnedBatchTxRequest {
   return {

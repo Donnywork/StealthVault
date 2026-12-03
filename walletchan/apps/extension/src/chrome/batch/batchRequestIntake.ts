@@ -77,8 +77,11 @@ export async function handleWalletSendCalls(
       clearProviderRequestSurfaceHint(senderWindowId); openExtensionPopup(senderWindowId); return;
     }
     const isSafe = account?.type === "safe";
-    const supportsBatch = !!account && (getAccountTypeCapabilities(account.type).erc5792Batch || isImpersonator);
-    if (!account || !supportsBatch) {
+    const supportsBatch =
+      !!account &&
+      (getAccountTypeCapabilities(account.type).erc5792Batch ||
+        isImpersonator);
+    if (!account || !supportsBatch || account.type === "localVault") {
       await writeResultToStorage(`batchTxAck:${bundleId}`, {
         success: false,
         error: "Active account does not support batch transactions",

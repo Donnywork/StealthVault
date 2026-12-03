@@ -101,10 +101,12 @@ export function useTransferRecipient({
       avatar: identities.get(key)?.avatar ?? null,
     };
   }, [accountsByAddress, contactIdentitiesByAddress, getAccountDisplayName, identities, recipient]);
-  const interoperable = useInteroperableRecipient(recipient, allowInteroperableNames);
+  const isStealthInput = /^st:/i.test(recipient.trimStart());
+  const interoperable = useInteroperableRecipient(recipient, allowInteroperableNames && !isStealthInput);
   const networkMismatch = interoperable.active && interoperable.chainId !== null && interoperable.chainId !== chainId && !interoperable.error;
   const matchesNetwork = !interoperable.active || (interoperable.chainId === chainId && !!interoperable.address && !interoperable.error && !interoperable.isResolving);
-  const remoteResolver = useAddressResolver(localRecipientIdentity || interoperable.active ? "" : recipient, 500, chainId);
+  const remoteInput = localRecipientIdentity || interoperable.active || isStealthInput ? "" : recipient;
+  const remoteResolver = useAddressResolver(remoteInput, 500, chainId);
   const resolver = interoperable.active ? {
     resolvedAddress: matchesNetwork ? interoperable.address : null,
     resolvedName: interoperable.parsed?.isEnsName ? interoperable.parsed.addressOrName : null,
@@ -216,6 +218,7 @@ export function useTransferRecipient({
     chainId,
     networkMismatch,
     matchesNetwork,
+    isChainQualified: interoperable.active,
     expectedChainId: interoperable.chainId,
     interoperableName: interoperable.parsed,
     recipient,

@@ -1,18 +1,18 @@
 import { RecipientChainNotice } from "./RecipientChainNotice";
 import { Button, VStack } from "@chakra-ui/react";
 import { WarningTwoIcon } from "@chakra-ui/icons";
-import { memo, useCallback, useMemo, useState } from "react";
+import { lazy, memo, Suspense, useCallback, useMemo, useState } from "react";
 import type { PortfolioToken } from "@/chrome/portfolio/api";
+import { SepoliaSwitch } from "@/components/Stealth/SepoliaSwitch";
+import { RegistryOffer } from "@/components/Stealth/RegistryOffer";
 import { FromAccountDisplay } from "@/components/FromAccountDisplay";
 import {
-  AppHeader,
-  AppScreen,
-  ScreenBody,
   StickyActionBar,
 } from "@/components/ui";
 import { useNetworks } from "@/contexts/NetworksContext";
 import { getChainEnvironmentLabel } from "@/lib/chainIcons";
 import { getResolvedChainById, getVisibleChains } from "@/lib/chains";
+import { SendForm } from "./SendForm";
 import { AmountSection } from "./AmountSection";
 import { CalldataSection } from "./CalldataSection";
 import { DeploymentBanner } from "./DeploymentBanner";
@@ -31,6 +31,10 @@ import { useTransferRecipient } from "./hooks/useTransferRecipient";
 import { useTransferSubmission } from "./hooks/useTransferSubmission";
 import type { TokenTransferProps } from "./types";
 
+const PrivateSend = lazy(() =>
+  import("@/components/Stealth/Send").then((m) => ({ default: m.Send })),
+);
+
 function TokenTransfer({
   token: initialToken,
   fromAddress,
@@ -41,6 +45,18 @@ function TokenTransfer({
   onBack,
   onTransferInitiated,
 }: TokenTransferProps) {
+  const [stealthRecipient, setStealthRecipient] = useState<string | null>(null);
+  const [privateSepolia, setPrivateSepolia] = useState(false);
+  const openPrivate = (recipient: string) => {
+    setPrivateSepolia(false);
+    setStealthRecipient(recipient);
+  };
+  const stealthAccount = accounts.find(
+    (a) =>
+      a.type === accountType &&
+      a.address.toLowerCase() === fromAddress.toLowerCase() &&
+      (a.type === "localVault" || a.type === "privateKey" || a.type === "seedPhrase"),
+  );
   const { networksInfo } = useNetworks();
   const [isNetworkPickerOpen, setIsNetworkPickerOpen] = useState(false);
   const catalog = useTransferCatalog({
@@ -64,7 +80,8 @@ function TokenTransfer({
   });
   const recipientSafety = useSendRecipientSafety({
     recipient: recipientState.recipient,
-    resolvedAddress: recipientState.isValid && !recipientState.isResolving ? recipientState.resolvedAddress : null,
+    resolvedAddress:
+      recipientState.isValid && !recipientState.isResolving ? recipientState.resolvedAddress : null,
     fromAddress,
     chainId: catalog.selectedChainId,
   });
@@ -81,14 +98,12 @@ function TokenTransfer({
 
   const getChainName = useCallback(
     (candidateChainId: number) =>
-      getResolvedChainById(candidateChainId, networksInfo)?.name ??
-      `Chain ${candidateChainId}`,
+      getResolvedChainById(candidateChainId, networksInfo)?.name ?? `Chain ${candidateChainId}`,
     [networksInfo],
   );
   const getNativeSymbol = useCallback(
     (candidateChainId: number) =>
-      getResolvedChainById(candidateChainId, networksInfo)?.nativeCurrency
-        .symbol,
+      getResolvedChainById(candidateChainId, networksInfo)?.nativeCurrency.symbol,
     [networksInfo],
   );
   const chainName = getChainName(catalog.selectedChainId);
@@ -111,15 +126,11 @@ function TokenTransfer({
       eligibleChainIds,
     ],
   );
-  const chainEnvironmentLabel = getChainEnvironmentLabel(
-    catalog.selectedChainId,
-    chainName,
-  );
+  const chainEnvironmentLabel = getChainEnvironmentLabel(catalog.selectedChainId, chainName);
   const triggerChainLabel = chainEnvironmentLabel
     ? chainName.replace(/\s+testnet$/i, "").trim() || chainName
     : chainName;
-  const explorerUrl =
-    getResolvedChainById(catalog.selectedChainId, networksInfo)?.explorer ?? "";
+  const explorerUrl = getResolvedChainById(catalog.selectedChainId, networksInfo)?.explorer ?? "";
 
   const sponsored = useSponsoredTransfer({
     token: catalog.selectedToken,
@@ -151,8 +162,7 @@ function TokenTransfer({
       !recipientState.isResolving &&
       !recipientState.isCheckingRecipientKind &&
       recipientSafety.canProceed &&
-      (!recipientState.isRecipientContract ||
-        recipientState.acknowledgeContract);
+      (!recipientState.isRecipientContract || recipientState.acknowledgeContract);
   const canSubmit = Boolean(
     catalog.selectedToken &&
       catalog.selectedToken.chainId === catalog.selectedChainId &&
@@ -166,9 +176,7 @@ function TokenTransfer({
 
   const decodeCalldataDisabledReason = (() => {
     if (!preparation.hasNativeCalldata) {
-      return preparation.hexDataIsEmpty
-        ? "Add calldata to decode."
-        : "Fix calldata hex first.";
+      return preparation.hexDataIsEmpty ? "Add calldata to decode." : "Fix calldata hex first.";
     }
     if (!recipientState.recipient.trim()) {
       return "Enter a recipient to decode against.";
@@ -194,6 +202,37 @@ function TokenTransfer({
     catalog.selectCustomToken(token);
     resetSelectionFields();
   };
+
+  if (stealthAccount?.type === "localVault" && stealthRecipient !== null && catalog.selectedChainId !== 11155111 && !privateSepolia) {
+    return (
+      <SepoliaSwitch
+        address={fromAddress}
+        chainId={catalog.selectedChainId}
+        chainName={chainName}
+        onBack={() => setStealthRecipient(null)}
+        onSwitch={() => setPrivateSepolia(true)}
+      />
+    );
+  }
+  if (stealthAccount && stealthRecipient !== null) {
+    const token = catalog.selectedToken;
+    const carryAsset = catalog.selectedChainId === 11155111 ||
+      (token?.contractAddress === "native" && token.symbol === "ETH");
+    return (
+      <Suspense fallback={null}>
+        <PrivateSend
+          key={stealthAccount.id}
+          account={stealthAccount}
+          initialRecipient={stealthRecipient}
+          initialToken={carryAsset ? token : null}
+          initialAmount={preparation.tokenAmount}
+          initialData={carryAsset && preparation.isNativeToken ? preparation.hexData : ""}
+          onBack={() => setStealthRecipient(null)}
+          onExit={onBack}
+        />
+      </Suspense>
+    );
+  }
 
   if (isNetworkPickerOpen) {
     return (
@@ -232,108 +271,145 @@ function TokenTransfer({
   }
 
   return (
-    <AppScreen stickyActionClearance={4}>
-      <AppHeader
-        title="Send"
-        onBack={onBack}
-        trailing={
-          fromAddress ? <FromAccountDisplay chainId={catalog.selectedChainId} address={fromAddress} /> : undefined
-        }
+    <SendForm
+      title="Send"
+      onBack={onBack}
+      sender={
+        fromAddress ? (
+          <FromAccountDisplay chainId={catalog.selectedChainId} address={fromAddress} />
+        ) : undefined
+      }
+      actions={
+        <StickyActionBar
+          notice={
+            !preparation.isContractDeployment &&
+            recipientState.isValid &&
+            !recipientState.isResolving &&
+            recipientState.resolvedAddress &&
+            (recipientSafety.status !== "ready" || recipientSafety.match) ? (
+              <RecipientSafetyNotice safety={recipientSafety} address={recipientState.resolvedAddress} />
+            ) : undefined
+          }
+          secondaryAction={
+            <Button variant="secondary" onClick={onBack} isDisabled={isBusy}>
+              Cancel
+            </Button>
+          }
+          primaryAction={
+            <Button
+              variant="brand"
+              onClick={() => submission.submit(canSubmit)}
+              isLoading={isBusy}
+              isDisabled={!canSubmit}
+              leftIcon={
+                !preparation.isContractDeployment &&
+                recipientSafety.match &&
+                !recipientSafety.canProceed ? (
+                  <WarningTwoIcon aria-hidden="true" />
+                ) : undefined
+              }
+              fontSize={sponsored.isSponsoredFlow ? "sm" : undefined}
+            >
+              {sponsored.isSponsoredFlow ? "Sign gas-free transfer" : "Review send"}
+            </Button>
+          }
+        />
+      }
+    >
+      <SponsorshipEligibilityNotice accountType={accountType} sponsored={sponsored} />
+      <TokenSelectionSection
+        selectedChainId={catalog.selectedChainId}
+        chainName={chainName}
+        triggerChainLabel={triggerChainLabel}
+        chainEnvironmentLabel={chainEnvironmentLabel}
+        token={catalog.selectedToken}
+        holdings={catalog.holdings}
+        tokenList={catalog.tokenList}
+        holdingsLoading={catalog.holdingsLoading}
+        resolvedCustomToken={catalog.resolvedCustomToken}
+        customTokenLoading={catalog.customTokenLoading}
+        customTokenError={catalog.customTokenError}
+        networkOptions={networkOptions}
+        onOpenNetworkPicker={() => setIsNetworkPickerOpen(true)}
+        onSelectChain={handleChainChange}
+        onSelectToken={handleTokenSelect}
+        onResolveCustomAddress={catalog.resolveCustomAddress}
+        onSelectCustomToken={handleCustomTokenSelect}
+        onTokenSelectorOpenChange={catalog.setIsTokenSelectorOpen}
       />
-      <ScreenBody pt={4} pb={4}>
-        <VStack spacing={5} align="stretch">
-          <SponsorshipEligibilityNotice
-            accountType={accountType}
-            sponsored={sponsored}
-          />
-          <TokenSelectionSection
-            selectedChainId={catalog.selectedChainId}
-            chainName={chainName}
-            triggerChainLabel={triggerChainLabel}
-            chainEnvironmentLabel={chainEnvironmentLabel}
-            token={catalog.selectedToken}
-          holdings={catalog.holdings}
-            tokenList={catalog.tokenList}
-            holdingsLoading={catalog.holdingsLoading}
-            resolvedCustomToken={catalog.resolvedCustomToken}
-            customTokenLoading={catalog.customTokenLoading}
-            customTokenError={catalog.customTokenError}
-            networkOptions={networkOptions}
-            onOpenNetworkPicker={() => setIsNetworkPickerOpen(true)}
-            onSelectChain={handleChainChange}
-            onSelectToken={handleTokenSelect}
-            onResolveCustomAddress={catalog.resolveCustomAddress}
-            onSelectCustomToken={handleCustomTokenSelect}
-            onTokenSelectorOpenChange={catalog.setIsTokenSelectorOpen}
-          />
 
-          {preparation.isContractDeployment ? (
-            <DeploymentBanner />
-          ) : (
-            <VStack align="stretch" spacing={0}>
-              <RecipientSection
-                recipientState={recipientState}
-                explorerUrl={explorerUrl}
-                hasPoisoningWarning={Boolean(recipientSafety.match) && recipientState.isValid && !recipientState.isResolving}
-              />
-              {recipientState.networkMismatch && recipientState.expectedChainId !== null && (
-                <RecipientChainNotice expectedChainId={recipientState.expectedChainId}
-                  networksInfo={networksInfo} selectableChainIds={eligibleChainIds} isDisabled={isBusy}
-                  onSwitch={handleChainChange} />
-              )}
-              <EnsRecipientHistoryNotice recipient={recipientState.interoperableName?.isEnsName
-                ? recipientState.interoperableName.addressOrName : recipientState.recipient}
-                address={recipientState.isValid && !recipientState.isResolving ? recipientState.resolvedAddress : null}
-                chainId={catalog.selectedChainId} />
-            </VStack>
-          )}
-          <AmountSection token={catalog.selectedToken} preparation={preparation} />
-          {preparation.isNativeToken && (
-            <CalldataSection
-              preparation={preparation}
-              decodeDisabledReason={decodeCalldataDisabledReason}
-              fromAddress={fromAddress}
-              resolvedAddress={recipientState.resolvedAddress}
-              chainId={catalog.selectedChainId}
+      {preparation.isContractDeployment ? (
+        <DeploymentBanner />
+      ) : (
+        <VStack align="stretch" spacing={0}>
+          <RecipientSection
+            recipientState={recipientState}
+            onStealthInput={
+              stealthAccount ? openPrivate : undefined
+            }
+            explorerUrl={explorerUrl}
+            hasPoisoningWarning={
+              Boolean(recipientSafety.match) && recipientState.isValid && !recipientState.isResolving
+            }
+          />
+          {recipientState.networkMismatch && recipientState.expectedChainId !== null && (
+            <RecipientChainNotice
+              expectedChainId={recipientState.expectedChainId}
+              networksInfo={networksInfo}
+              selectableChainIds={eligibleChainIds}
+              isDisabled={isBusy}
+              onSwitch={handleChainChange}
             />
           )}
-          <TransferNotices
-            accountType={accountType}
-            sponsored={sponsored}
-            isBusy={isBusy}
-            canFallbackSend={canSubmit}
-            onFallbackSend={submission.sendFallback}
+          {stealthAccount && !recipientState.isChainQualified && (
+            <RegistryOffer
+              accountId={stealthAccount.id}
+              recipient={recipientState.recipient}
+              chainId={catalog.selectedChainId}
+              open={openPrivate}
+            />
+          )}
+          {stealthAccount && !recipientState.isChainQualified && (
+            <Button
+              alignSelf="flex-start"
+              mt={2}
+              size="sm"
+              variant="link"
+              onClick={() => openPrivate(recipientState.recipient)}
+            >
+              {accountType === "localVault" ? "Send stealth payment" : "Stealth payments on Sepolia"}
+            </Button>
+          )}
+          <EnsRecipientHistoryNotice
+            recipient={recipientState.interoperableName?.isEnsName
+              ? recipientState.interoperableName.addressOrName : recipientState.recipient}
+            address={
+              recipientState.isValid && !recipientState.isResolving
+                ? recipientState.resolvedAddress
+                : null
+            }
+            chainId={catalog.selectedChainId}
           />
         </VStack>
-      </ScreenBody>
-
-      <StickyActionBar
-        notice={!preparation.isContractDeployment && recipientState.isValid && !recipientState.isResolving
-          && recipientState.resolvedAddress && (recipientSafety.status !== "ready" || recipientSafety.match) ? (
-            <RecipientSafetyNotice safety={recipientSafety} address={recipientState.resolvedAddress} />
-          ) : undefined}
-        secondaryAction={(
-          <Button variant="secondary" onClick={onBack} isDisabled={isBusy}>
-            Cancel
-          </Button>
-        )}
-        primaryAction={(
-          <Button
-            variant="brand"
-            onClick={() => submission.submit(canSubmit)}
-            isLoading={isBusy}
-            isDisabled={!canSubmit}
-            leftIcon={!preparation.isContractDeployment && recipientSafety.match && !recipientSafety.canProceed
-              ? <WarningTwoIcon aria-hidden="true" /> : undefined}
-            fontSize={sponsored.isSponsoredFlow ? "sm" : undefined}
-          >
-            {sponsored.isSponsoredFlow
-              ? "Sign gas-free transfer"
-              : "Review send"}
-          </Button>
-        )}
+      )}
+      <AmountSection token={catalog.selectedToken} preparation={preparation} />
+      {preparation.isNativeToken && (
+        <CalldataSection
+          preparation={preparation}
+          decodeDisabledReason={decodeCalldataDisabledReason}
+          fromAddress={fromAddress}
+          resolvedAddress={recipientState.resolvedAddress}
+          chainId={catalog.selectedChainId}
+        />
+      )}
+      <TransferNotices
+        accountType={accountType}
+        sponsored={sponsored}
+        isBusy={isBusy}
+        canFallbackSend={canSubmit}
+        onFallbackSend={submission.sendFallback}
       />
-    </AppScreen>
+    </SendForm>
   );
 }
 

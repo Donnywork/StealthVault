@@ -22,6 +22,7 @@ export function getWalletTypeLabel(
   if (account.type === "safeBunker") return `${seedGroupMap.get(account.seedGroupId) || "Seed phrase"} · Bunker`;
   if (account.type === "trezor") return `Trezor · Account ${account.hdIndex + 1}`;
   if (account.type === "safe") return "Safe multisig";
+  if (account.type === "localVault") return "LocalVault";
   return "View only";
 }
 
@@ -42,5 +43,7 @@ export function getAccountSettingsTypeLabel(account: Account): string {
     case "safeBunker": return "Safe Bunker";
     case "safe":
       return "Safe";
+    case "localVault":
+      return "LocalVault";
   }
 }

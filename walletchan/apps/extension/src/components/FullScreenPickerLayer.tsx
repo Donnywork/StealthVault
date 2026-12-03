@@ -20,13 +20,12 @@ export function FullScreenPickerLayer({
       document.getElementById("preview-root");
     if (!appRoot) return;
 
-    // Inert covers focus, interaction and the accessibility tree. aria-hidden
-    // would hide the trigger before the picker transfers focus on the next frame.
-    const wasInert = appRoot.hasAttribute("inert");
-    appRoot.setAttribute("inert", "");
+    // Native inert also removes the covered screen from the accessibility tree.
+    const wasInert = appRoot.inert;
+    appRoot.inert = true;
 
     return () => {
-      if (!wasInert) appRoot.removeAttribute("inert");
+      if (!wasInert) appRoot.inert = false;
     };
   }, []);
 

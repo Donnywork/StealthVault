@@ -13,6 +13,7 @@ export type SwapAccountType =
   | "trezor"
   | "impersonator"
   | "safe"
+  | "localVault"
   | "safeBunker";
 
 export type PreparedSwapTxEntry = Omit<SwapTxEntry, "tx"> & {

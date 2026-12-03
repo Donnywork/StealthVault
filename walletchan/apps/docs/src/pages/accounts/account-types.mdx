@@ -18,6 +18,7 @@ requirement for using WalletChan.
 | Seed phrase | Locally from the selected derived account | Yes | The seed phrase |
 | Ledger | On the connected hardware device | Yes | Ledger device and Ledger recovery phrase |
 | Trezor | On the connected hardware device through Trezor Suite | Yes | Trezor recovery phrase and any passphrase |
+| LocalVault (`add-localvault` fork) | In the separate LocalVault CLI or terminal session | Plain Sepolia ETH transfers only | LocalVault backup and vault password |
 | View-only | Nowhere | No | No signing secret is stored |
 | Safe multisig | Through Safe proposal/owner approvals | Yes, after the Safe threshold is met | Safe owners and Safe configuration |
 | Safe Bunker | Locally derived rotating owner of a Safe account | Transactions with master authorization | Original source seed phrase and unresolved-operation records |
@@ -53,6 +54,15 @@ Best for watching a treasury, public figure, contract, or another wallet you do
 not control. It can receive prompts so you can inspect what a transaction would
 do, but it must not reach a real signing/submission path. See
 [View-only accounts](/accounts/view-only).
+
+## LocalVault
+
+In the `add-localvault` development build, unlock WalletChan with your master
+credential and choose **Add account → LocalVault**. Paste the public address
+from `localvault accounts` or the unlocked terminal menu. WalletChan stores
+that address and account metadata. The key and vault password stay in LocalVault.
+Send and injected dapps can request plain Sepolia ETH transfers. See
+[how to review and submit a transfer](/wallet/send#review-and-submit).
 
 ## Safe multisig
 

@@ -213,6 +213,8 @@ The agent password model restricts what operations are available when the wallet
 | Add Bankr account (with API key) | Yes    | **BLOCKED** | `background/accountManagementRouter.ts` + `auth/bankrCredentialUpdate.ts`      |
 | Add private key account          | Yes    | **BLOCKED** | `background/accountManagementRouter.ts` + the private-key vault boundary       |
 | Add impersonator account         | Yes    | **BLOCKED** | `background/accountManagementRouter.ts`                                        |
+| Add LocalVault account           | Yes    | **BLOCKED** | `background/localVaultRouter.ts` → `localVault/accountHandlers.ts` (public address only) |
+| Prepare or submit a LocalVault transfer | Yes | **BLOCKED** | `localVault/authority.ts` binds the operation to the live master session. Submit rechecks the account and dapp permission before sending the verified bytes. |
 | Create onboarding seed account   | Yes    | **BLOCKED** | `onboarding/seedAccount.ts` requires the live marker owner and zero accounts; seed persistence rechecks live master authorization and marks deferred backup |
 | Confirm seed backup              | Yes    | **BLOCKED** | `mnemonic/backup.ts` clears only group reminder metadata under master/operation/storage locks; no secret response |
 | Add seed phrase group            | Yes    | **BLOCKED** | `background/accountManagementRouter.ts` → `mnemonic/accountHandlers.ts`        |
@@ -339,7 +341,7 @@ material remains outside the account metadata domain.
 | ---------------- | --------------------------- | --------------------------------------------- |
 | `resetExtension` | After the exact Shield-risk acknowledgement gate, wipes wallet identity state, pending queues, WalletConnect routing, cross-dapp batches, tx history, wallet portfolio state, transient result keys, all Privacy Pools IndexedDB databases, and session auth state via the stable `walletResetStorage.ts` facade plus explicit database deletion | Agent password blocked |
 | `lockWallet`     | Clears all in-memory caches, revokes the durable restorable-session recovery half first, then independently clears the browser-session half. Either confirmed deletion is sufficient; if both fail the UI blocks on an explicit retry state instead of claiming success. Successful lock tells open UI surfaces to suppress their biometric auto-prompt in renderer memory. | None needed (user-initiated, non-destructive) |
-| `clearTxHistory` | Deletes transaction history | `wallet-ui` audience policy |
+| `clearTxHistory` / `clearTxHistoryForAddresses` | Delete eligible history and retain unresolved LocalVault submissions for nonce reservation and result delivery | `wallet-ui` audience policy |
 
 ### Extension-Only UI Reads and Actions
 
@@ -1339,13 +1341,13 @@ All `eth_signTypedData_v3` and `eth_signTypedData_v4` requests are validated bef
 4. **Account execution-signature phishing**: `PackedUserOperation` and other
    account-domain typed data cannot be signed via generic dapp requests. The
    check is independent of local delegation settings: imported keys retain
-   onchain EIP-7702 authority. It covers PK, seed, Ledger, and Bankr EOAs and V3/V4,
+   onchain EIP-7702 authority. It covers direct-signer EOAs and V3/V4,
    without requiring particular primary types, calldata fields, or RPC probes.
 
 `signatures/externalTypedData.ts` loads the current account list only in the
 background and filters to direct signing accounts, matching MetaMask's EOA-only
-policy. Safe and view-only records do not add protected addresses; the pinned
-signer is always protected. An imported Safe can remain a verifier for external
+policy. Safe, view-only and LocalVault records do not add protected addresses.
+The pinned signer is always protected. An imported Safe can remain a verifier for external
 owner `SafeTx` signatures. There is no `SafeTx` primary-type exemption for EOAs.
 General signer classification comes from the exhaustive
 `accounts/accountTypePolicy.ts:ACCOUNT_TYPE_CAPABILITIES` table, shared by
@@ -1358,7 +1360,7 @@ authorization checks. Review Safe's separate capability matrix when extending
 account support. The compiler regression in `tests/accounts/accountTypePolicy.test.ts`
 protects missing-row detection and signer-type derivation.
 Injected and WalletConnect intake enforce the policy before pending
-storage; shared confirmation enforces it for all four signer types and old
+storage. Shared confirmation enforces it for direct signer types and old
 pending records, before credential access or device/API calls. Final release
 rechecks under the wallet-secret operation lock for account-import races.
 Deprecated `eth_sign` and unversioned `eth_signTypedData` are rejected at this
@@ -1694,6 +1696,7 @@ accessible resources.
 | `sessionStartedAt`         | No               | Session timestamp (milliseconds since epoch)                     |
 | `autoLockNever`            | No               | Outer consistency marker; authenticated passkey timing remains authoritative |
 | `passwordType`             | No               | `"master" \| "agent"` - which password was used to unlock. Restored to maintain agent password access control guards after service worker restart (v1.3.0+) |
+| `localVaultRequest:{txId}` | No               | Prepared unsigned LocalVault request with public transaction fields, request ID and master session binding. Submit requires the current master session and a response matching the request and pinned account. |
 | `privacyPortfolioViewV1`   | No signing secret | Deployment-bound, strictly validated aggregate ready/pending/recoverable balances and at most 193 already-released USD chart points. It intentionally survives automatic auth expiry for read-only Private mode, but explicit lock/reset/recovery replacement and browser shutdown clear it. It contains no commitments, note linkage, depositor, proof, key, phrase, or signing authority. |
 
 ### chrome.storage.sync (synced, no secrets)
@@ -3559,3 +3562,11 @@ The shared submission owner rechecks expected-chain/token-chain equality for
 normal, sponsored and fallback sends. Existing pinned review and signer policy
 remain authoritative; no signing capability, provider route or storage shape
 is added. Tests cover every account type at the shared submission boundary.
+
+## SA1 Sepolia stealth controls
+
+Data-bearing private ETH transfers commit to the displayed calldata and the public key of the one-time address. WalletChan checks for executable code at review and before sending. LocalVault derives the destination from the supplied public key and displays the exact data at every approval. Plain ETH quotes use 21,000 gas only after a bounded simulation to a code-free recipient succeeds.
+
+The service worker rejects `stealthWallet` messages from content scripts and checks the current master session and selected account. Each network operation checks the opt-in setting and the originally selected endpoint. The extension checks the chain ID and canonical deployment hashes. Resuming a payment verifies stored transaction hashes and receipt effects; a reverted paid attempt needs an explicit retry. For outbound LocalVault stealth payments, each offline request includes the full ordered transaction bytes. The terminal checks the asset, amount and one-time address against the announcement. WalletChan verifies the signature against the current step and claims the nonce under the shared LocalVault operation lock before posting. Registration, address sends, exact-input ETH/USDC swaps and bounded router approvals use offline review and signed-byte verification. EIP-191 requests verify the recovered signing address and exact message. An injected dapp signature requires an explicitly linked child account and revalidation of the requesting tab, origin, session and account before delivery. The local `stealthV1` records associate accounts with stealth addresses, and its configured URL can contain a provider credential. Wallet reset covers these records. [Stealth domain](../apps/extension/src/chrome/stealth/README.md)
+
+First-party TypeScript in the production service-worker bundle uses local-variable compaction. Function names, class names, public properties and top-level names are retained. Third-party modules go through the existing final syntax-only compaction and the same bundle-size and forbidden-code checks.

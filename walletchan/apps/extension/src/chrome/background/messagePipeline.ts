@@ -201,6 +201,10 @@ export function createBackgroundMessagePipeline(
     if (bunkerRoute.handled) return bunkerRoute.keepChannelOpen;
     const trezorRoute = routes.routeBackgroundTrezorMessage(message, sendResponse);
     if (trezorRoute.handled) return trezorRoute.keepChannelOpen;
+    const stealthRoute = routes.routeStealthMessage(message, trustedWalletUi, sendResponse);
+    if (stealthRoute.handled) return stealthRoute.keepChannelOpen;
+    const localVaultRoute = routes.routeBackgroundLocalVaultMessage(message, sendResponse);
+    if (localVaultRoute.handled) return localVaultRoute.keepChannelOpen;
 
     const safeAccountRoute = routes.routeBackgroundSafeAccountMessage(
       message,

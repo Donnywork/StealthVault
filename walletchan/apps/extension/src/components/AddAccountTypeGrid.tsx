@@ -24,6 +24,7 @@ export type AccountType =
   | "trezor"
   | "impersonator"
   | "safe"
+  | "localVault"
   | "safeBunker";
 
 interface AddAccountTypeGridProps {
@@ -52,6 +53,13 @@ const accountTypes = [
     icon: EyeIcon,
     iconBg: "status.success.bg",
     iconColor: "status.success.fg",
+  },
+  {
+    type: "localVault" as const,
+    title: "LocalVault",
+    icon: KeyIcon,
+    iconBg: "surface.sunken",
+    iconColor: "fg.primary",
   },
   {
     type: "ledger" as const,

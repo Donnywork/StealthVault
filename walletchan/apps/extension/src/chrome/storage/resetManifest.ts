@@ -16,6 +16,7 @@ export const WALLET_LOCAL_STORAGE_KEYS = [
   "safeBunkerRevertWarningsV1",
   "privacyVault",
   "privacyRecoveryBackup",
+  "stealthV1",
   "accounts",
   "tabAccounts",
   "ledgerDevices",
