@@ -101,7 +101,11 @@ edition), Node + pnpm for the extension only.
 ## Workflow
 
 ### Branches
-- `main` is always releasable; every change lands by PR.
+- `main` is always releasable; changes land by PR or, when the maintainer
+  says so, by a local rebase/fast-forward. History stays linear except for
+  WalletChan subtree syncs.
+- Commits use `type(scope): description` with a bullet-point body; see
+  `AGENTS.md` for types and scopes.
 - One PR may span components (e.g. an envelope change with its vault and
   extension sides).
 - Path-filtered CI runs only affected components; `integration.yml` runs when
@@ -117,10 +121,10 @@ git remote add walletchan-upstream https://github.com/walletchan/walletchan.git 
 git fetch walletchan-upstream master
 git switch -c sync/walletchan-$(date +%Y-%m-%d) main
 git subtree pull --prefix=walletchan walletchan-upstream master --squash \
-  -m "Sync WalletChan to $(git rev-parse --short walletchan-upstream/master)"
+  -m "chore(wallet): sync WalletChan to $(git rev-parse --short walletchan-upstream/master)"
 # resolve conflicts: usually files listed in walletchan/CHANGES.md
 make check   # plus test:sa1 and lint once ROADMAP W1/W2 are done
-git push -u origin HEAD   # PR "Sync WalletChan to <sha>"
+git push -u origin HEAD   # PR "chore(wallet): sync WalletChan to <sha>"
 ```
 
 ```mermaid
@@ -131,7 +135,7 @@ sequenceDiagram
   U->>B: git subtree pull --prefix=walletchan --squash (3-way merge)
   B->>B: resolve conflicts, pnpm install, typecheck, tests
   B->>B: make check (vault + integration fixtures)
-  B->>M: PR "Sync WalletChan to <sha>"
+  B->>M: PR "chore(wallet): sync WalletChan to <sha>"
 ```
 
 - Monthly, or sooner for upstream security fixes.

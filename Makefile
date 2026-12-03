@@ -25,4 +25,4 @@ sync-walletchan: ## Pull upstream WalletChan into walletchan/ on a new branch
 	git fetch https://github.com/walletchan/walletchan.git master
 	git switch -c sync/walletchan-$$(date +%Y-%m-%d)
 	git subtree pull --prefix=walletchan https://github.com/walletchan/walletchan.git master --squash \
-	  -m "Sync WalletChan to $$(git rev-parse --short FETCH_HEAD)"
+	  -m "chore(wallet): sync WalletChan to $$(git rev-parse --short FETCH_HEAD)"

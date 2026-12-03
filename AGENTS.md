@@ -57,6 +57,31 @@ Read before changing anything substantial:
   `vault/docs/ENVELOPE.md` for wire changes, `walletchan/CHANGES.md` for
   upstream-file edits, and tick the task in `docs/ROADMAP.md`.
 - Agents open PRs; **only the human maintainer merges.**
+- Keep history linear: rebase or fast-forward. The only merge commits are
+  WalletChan subtree syncs.
+
+### Commit messages
+
+Every commit: subject `type(scope): description`, then a body of `- `
+bullet points only (attribution trailers go after the bullets).
+
+```
+feat(vault): echo scan pastes like signing pastes
+
+- Remove ReadScanPaste; scan requests use ReadPaste
+- Error when a non-empty scan meets a vault with no stealth profiles
+```
+
+| Part | Values |
+| --- | --- |
+| type | `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore` |
+| scope | `vault`, `wallet` (`walletchan/`), `site`, `fixtures`, `ci`, `docs`, `repo` (root files, several components) |
+| description | imperative, lower case, no final period, ≤ 72 characters with the prefix |
+
+Exceptions: git-subtree's generated `Squashed 'walletchan/' …` commits
+(their trailers locate the upstream base) and imported upstream history.
+For a WalletChan sync, pass the merge subject with `-m "chore(wallet): sync
+WalletChan to <sha>"`.
 
 ### PR description
 
