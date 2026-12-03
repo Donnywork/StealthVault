@@ -1,0 +1,8 @@
+/* Site additions, loaded after the OINK stylesheet. */
+
+/* Hero title lines stay on one row by default; let the long tagline wrap on phones. */
+@media (max-width: 575.98px) {
+  .td-landing-hero__title > span {
+    white-space: normal;
+  }
+}
