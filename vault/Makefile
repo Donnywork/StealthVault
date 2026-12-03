@@ -16,7 +16,7 @@ help: ## List available commands
 # Pass the directory to the shell as a literal path, including dollar signs.
 export OUT_DIR
 build: override OUT_DIR := $(value OUT_DIR)
-build: ## Build localvault and lvtool (optional: OUT_DIR=path)
+build: ## Build svault and lvtool (optional: OUT_DIR=path)
 	@sh scripts/build.sh
 
 check: fmt-check lint test ## Run the same checks as CI

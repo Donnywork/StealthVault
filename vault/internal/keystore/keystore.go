@@ -23,7 +23,10 @@ import (
 	"github.com/ethereum/go-ethereum/crypto"
 )
 
-const EnvFile = "LOCALVAULT_FILE"
+const EnvFile = "SVAULT_FILE"
+
+// legacyEnvFile was renamed to EnvFile; a leftover setting is an error, not ignored.
+const legacyEnvFile = "LOCALVAULT_FILE"
 const MinPasswordLength = 8
 const (
 	entryAADPrefix    = "localvault/key/v1/"
@@ -43,6 +46,9 @@ type Store struct {
 func DefaultFile() (string, error) {
 	if f := os.Getenv(EnvFile); f != "" {
 		return f, nil
+	}
+	if os.Getenv(legacyEnvFile) != "" {
+		return "", fmt.Errorf("%s was renamed to %s; rename it in your shell settings, or select a vault with -vault FILE", legacyEnvFile, EnvFile)
 	}
 	if legacy := os.Getenv("LOCALVAULT_KEYSTORE"); legacy != "" {
 		return "", legacyVaultError(filepath.Join(legacy, "vault.json"))
@@ -65,7 +71,7 @@ func DefaultFile() (string, error) {
 }
 
 func legacyVaultError(path string) error {
-	return fmt.Errorf("previous LocalVault directory format (%q). Use the previous executable for history and stealth profiles. To transfer an ordinary account, export it there with -format v3, then run localvault import -vault FILE EXPORT. To choose a new vault, use -vault FILE or LOCALVAULT_FILE", path)
+	return fmt.Errorf("previous LocalVault directory format (%q). Use the previous executable for history and stealth profiles. To transfer an ordinary account, export it there with -format v3, then run svault import -vault FILE EXPORT. To choose a new vault, use -vault FILE or SVAULT_FILE", path)
 }
 
 func (s *Store) limit() int {

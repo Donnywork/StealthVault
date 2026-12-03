@@ -1,6 +1,6 @@
 // Package tty reads approvals, passwords and pasted envelopes from the
 // controlling terminal (/dev/tty), independent of stdin and stdout. This
-// lets `pbpaste | localvault sign | pbcopy` still prompt the user, and keeps
+// lets `pbpaste | svault sign | pbcopy` still prompt the user, and keeps
 // secrets out of command-line arguments, pipes and shell history.
 //
 // Pending terminal input is discarded before every prompt and whenever the

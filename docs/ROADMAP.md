@@ -11,9 +11,9 @@ Design references are to `docs/DESIGN.md`.
 - [ ] **M1 Create repository.** Subtree imports, agent files, CI port
   (`docs/MIGRATION.md`). *Done when:* `make check` passes on
   `main` and CI is green on macOS and Linux.
-- [ ] **M2 Rename user-facing names.** Binary `stealthvault`,
-  `STEALTHVAULT_FILE`, config dir `StealthVault/`, extension name
-  "StealthVault Wallet", Go module `github.com/Donnywork/StealthVault/vault`.
+- [ ] **M2 Rename user-facing names.** Binary `svault` and `SVAULT_FILE`
+  (done 2026-12-03). Still to do: product name in vault output, config dir
+  `StealthVault/`, extension name "StealthVault Wallet", Go module `github.com/Donnywork/StealthVault/vault`.
   Stored identifiers unchanged (DESIGN §17). *Done when:* checks pass and
   `grep -ri localvault` hits only stored identifiers, history and credits.
 
@@ -47,7 +47,7 @@ Found during migration (2026-12-03); both also fail on the original
 | P9 | JSON API over core, tested with `httptest` | `vault/internal/gui` (no Wails yet) | P1 | B |
 | P10 | Wails v3.1.0 shell + TypeScript UI (unlock, queue, review/approve, history, settings) | `vault/internal/gui`, `vault/internal/gui/web` | P9 | B |
 | P11 | No-internet enforcement: source test, CSP, release network check | `vault/` | P10 | B |
-| P12 | Packaging and signing per OS; `stealthvault browser install` | `vault/`, `.github/` | P5, P10 | A |
+| P12 | Packaging and signing per OS; `svault browser install` | `vault/`, `.github/` | P5, P10 | A |
 
 Acceptance for every P task: component checks pass; behaviour matches the
 DESIGN section named in the task; new behaviour has tests; DESIGN updated if

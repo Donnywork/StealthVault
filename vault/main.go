@@ -1,4 +1,4 @@
-// Command localvault is a standalone, offline Ethereum signing vault.
+// Command svault is StealthVault: a standalone, offline Ethereum signing vault.
 //
 // It keeps keys in an encrypted local keystore, decodes signing request
 // envelopes produced by WalletChan, shows an independent review, and signs
@@ -25,6 +25,9 @@ import (
 )
 
 const version = "0.0.5-sa1"
+
+// progName is the command name shown in usage, errors and version output.
+const progName = "svault"
 
 // Exit codes.
 const (
@@ -59,7 +62,7 @@ func run(args []string) int {
 			return exitOK
 		}
 		if len(rest) != 1 {
-			fmt.Fprintln(os.Stderr, "Usage: localvault help [COMMAND]")
+			fmt.Fprintln(os.Stderr, "Usage: "+progName+" help [COMMAND]")
 			return exitUsage
 		}
 		name, rest = rest[0], []string{"--help"}
@@ -68,7 +71,7 @@ func run(args []string) int {
 	}
 	cmd, ok := findCommand(name)
 	if !ok {
-		fmt.Fprintf(os.Stderr, "localvault: unknown command %q\n\n", name)
+		fmt.Fprintf(os.Stderr, "%s: unknown command %q\n\n", progName, name)
 		printUsage(os.Stderr)
 		return exitUsage
 	}
@@ -89,13 +92,13 @@ func run(args []string) int {
 	case err == errUsage: // flag already printed the diagnostic and usage
 		return exitUsage
 	case errors.Is(err, errUsage):
-		fmt.Fprintf(os.Stderr, "localvault %s: %v\n", name, err)
+		fmt.Fprintf(os.Stderr, "%s %s: %v\n", progName, name, err)
 		return exitUsage
 	case errors.Is(err, errRejected), errors.Is(err, signer.ErrUnsupported), errors.Is(err, signer.ErrInvalid):
-		fmt.Fprintf(os.Stderr, "localvault %s: %v\nNo signature was produced.\n", name, err)
+		fmt.Fprintf(os.Stderr, "%s %s: %v\nNo signature was produced.\n", progName, name, err)
 		return exitRejected
 	default:
-		fmt.Fprintf(os.Stderr, "localvault %s: %v\n", name, err)
+		fmt.Fprintf(os.Stderr, "%s %s: %v\n", progName, name, err)
 		return exitError
 	}
 }
@@ -106,7 +109,7 @@ func usageErr(msg string) error {
 	return fmt.Errorf("%w: %s", errUsage, msg)
 }
 
-// Standalone inspect never resolves a vault or reads LOCALVAULT_FILE.
+// Standalone inspect never resolves a vault or reads SVAULT_FILE.
 func commonFlags(name string, args []string, extra func(*flag.FlagSet)) (*keystore.Store, []string, error) {
 	fs := commandFlags(name)
 	var path string
