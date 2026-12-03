@@ -32,6 +32,9 @@ var ErrRejected = errors.New("rejected")
 // that core produced for this request.
 var ErrNotApproved = errors.New("approval does not match the review shown")
 
+// ErrQuoteExpired means the swap deadline passed before signing.
+var ErrQuoteExpired = errors.New("swap quote expired; get a new quote in WalletChan")
+
 // Session owns at most one unlocked vault.
 type Session struct {
 	Store *keystore.Store
@@ -151,7 +154,7 @@ func (p *Pending) Ready() error {
 
 func checkExpiry(p *signer.Prepared) error {
 	if s := p.Review.Swap; s != nil && s.Deadline != 0 && time.Now().Unix() >= s.Deadline {
-		return errors.New("swap quote expired; get a new quote in WalletChan")
+		return ErrQuoteExpired
 	}
 	return nil
 }

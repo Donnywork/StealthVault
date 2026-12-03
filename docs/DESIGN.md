@@ -148,6 +148,7 @@ localvault/
   cmd/lvtool/          dev helper: build envelopes, verify responses (not shipped)
   internal/
     core/       UI-free session: unlock/lock, prepare, approve (review digest), sign, record
+    gui/        JSON API over core for the desktop app (no Wails yet)
     envelope/   v1 wire format: strict parse/encode
     signer/     tx decoding, policy, review, operation decoders, Sign, VerifyResponse
     stealth/    ERC-5564 scheme-1 profile, match, key derivation
@@ -670,7 +671,8 @@ Ordered by value for effort; none adds a layer.
 
 ## 17. Target architecture: desktop GUI, CLI and native messaging
 
-**Status:** agreed 2026-12-03. `internal/core` (P1) is implemented; the
+**Status:** agreed 2026-12-03. `internal/core` (P1) and the GUI JSON API
+(P9) are implemented; the
 rest is tracked in `docs/ROADMAP.md`.
 
 | Decision | Choice |
@@ -834,6 +836,26 @@ socket. Testable with `httptest`; no generated code; Wails code limited to
 window setup. Never bound to a listener: no `web` mode, no dev server in
 release builds; a test asserts `internal/gui` never calls `net.Listen`,
 `http.ListenAndServe` or `http.Server`.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/status` | Vault path, locked or unlocked, account and pending counts |
+| `POST /api/unlock`, `POST /api/lock` | Unlock (`confirm` needed to create a vault); lock drops pending requests |
+| `GET`/`POST /api/accounts` | List accounts; create one |
+| `GET`/`POST /api/requests` | List or submit requests. The queue holds up to 32. A full queue returns 429 before preparation. |
+| `POST /api/approve` | `{id, digest}`; only the first pending request; transactions are recorded before the response is returned |
+| `POST /api/reject` | Drop a pending request |
+| `GET /api/history?before=N` | One page of Transaction history |
+| `GET`/`POST /api/settings` | Show limits or change one. Saving a different limit discards queued transactions for resubmission and preserves personal messages in order. |
+
+A submission refused during the readiness check returns 200 with its review
+and a `refused` reason and leaves the queue unchanged. A storage error that
+requires locking the vault returns 500, locks the session and clears the queue.
+
+Error bodies are `{"error": "…"}` with 400 (bad input, wrong password), 409
+(locked, not pending, not first), 415 (POST without JSON), 422 (rejected,
+unsupported, digest mismatch or a swap that expired while queued), 429
+(queue full) or 500.
 
 **No-internet enforcement.** Any Wails build links `net/http`, so the
 link-based test holds only for `nogui`:

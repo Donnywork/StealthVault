@@ -45,7 +45,7 @@ Found during migration (2026-12-03); both also fail on the original
 | P6 ✓ | M3 envelope spec + fixtures (`ping`, `getAccounts`, error responses) | `vault/docs/ENVELOPE.md`, `fixtures/envelope/` | M1 | D |
 | P7 | `internal/ipc` (AF_UNIX) + `internal/nmhost` relay + listening switch, TUI as first consumer | `vault/internal/{ipc,nmhost}`, TUI | P1, P6 | A |
 | P8 | Extension side: `connectNative`, request queue, error handling | `walletchan/` (new files + hooks) | P6 | D |
-| P9 | JSON API over core, tested with `httptest` | `vault/internal/gui` (no Wails yet) | P1 | B |
+| P9 ✓ | JSON API over core, tested with `httptest` | `vault/internal/gui` (no Wails yet) | P1 | B |
 | P10 | Wails v3.1.0 shell + TypeScript UI (unlock, queue, review/approve, history, settings) | `vault/internal/gui`, `vault/internal/gui/web` | P9 | B |
 | P11 | No-internet enforcement: source test, CSP, release network check | `vault/` | P10 | B |
 | P12 | Packaging and signing per OS; `svault browser install` | `vault/`, `.github/` | P5, P10 | A |
