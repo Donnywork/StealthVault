@@ -43,25 +43,22 @@ git commit   # "StealthVault Wallet: LocalVault integration on WalletChan"
 - No code changed. The Go module path is still
   `github.com/Donnywork/localvault`; renaming is ROADMAP M2.
 
-## Not migrated
+## Uncommitted work from the source checkouts
 
-Work in progress that was not committed in the source checkouts is saved
-outside the repository as patches:
+Work in progress that was never committed in the source checkouts was saved
+as patches in `../pending-wip/`, tested, and merged on 2026-12-03:
 
-| Patch | Source | Content |
+| Patch | Source | Merged as |
 | --- | --- | --- |
-| `../pending-wip/walletchan-uncommitted.patch` | WalletChan worktree, branch `codex/stealth-registration-progress` | 22 files (18 modified, 4 new): stealth registration progress |
-| `../pending-wip/localvault-uncommitted.patch` | `localvault/` | 4 files: scan paste echo, error for vaults without stealth profiles |
+| `localvault-uncommitted.patch` | `localvault/`, 4 files | `feat(vault): echo scan pastes and explain unmatched scans` |
+| `walletchan-uncommitted.patch` | WalletChan worktree, branch `codex/stealth-registration-progress`, 22 files (18 modified, 4 new) | `feat(wallet): track stealth registration until Sepolia finality` |
 
-Apply each on its own branch:
-
-```sh
-git switch -c wip/stealth-registration
-git apply --directory=walletchan ../pending-wip/walletchan-uncommitted.patch
-
-git switch -c wip/scan-paste main
-git apply --directory=vault ../pending-wip/localvault-uncommitted.patch
-```
+Test results before merging:
+- Vault: `make vault` passed (12 Go packages, 13 PTY tests).
+- Wallet: typecheck passed; `test:sa1` 155/156, the one failure being the
+  pre-existing `TokenTransfer.tsx` size budget (ROADMAP W1); ESLint on the
+  16 changed TS files found only the pre-existing `useStealthWallet.ts`
+  warning (ROADMAP W2).
 
 ## Old repositories
 
