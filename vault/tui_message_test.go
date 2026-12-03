@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Donnywork/localvault/internal/core"
 	"github.com/Donnywork/localvault/internal/envelope"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
@@ -52,7 +53,7 @@ func TestApprovePersonalMessageAgreesWithWalletChan(t *testing.T) {
 		t.Fatalf("signature differs from viem: %s", out)
 	}
 	m.Text = []byte("first\n\x1b[31m")
-	if strings.Contains(messageReview(m), "\x1b") || !strings.Contains(messageReview(m), `\x1b`) {
+	if strings.Contains(core.MessageReview(m), "\x1b") || !strings.Contains(core.MessageReview(m), `\x1b`) {
 		t.Fatal("terminal control was not escaped")
 	}
 }

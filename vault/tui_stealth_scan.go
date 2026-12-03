@@ -52,7 +52,7 @@ type scanTerminal interface {
 }
 
 func (s *vaultSession) scanStealth() error {
-	return scanToClipboard(s.t, s.vault)
+	return scanToClipboard(s.t, s.Vault)
 }
 
 func scanToClipboard(terminal scanTerminal, profiles scanProfiles) error {

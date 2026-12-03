@@ -7,8 +7,9 @@ to run the same checks as CI from this directory.
 
 - `help.go` lists CLI commands and their entry points in `main.go`, `history_clear.go`, `tui.go` and `limits.go`. `internal/envelope` parses wire data,
   `internal/signer` checks policy and signs, and `internal/tty` handles review
-  and approval. `approval.go` shares the review/sign sequence between `sign`
-  and the `tui*.go` menu. `limits.go` explains and changes the gas and fee limits. `internal/keystore`, `internal/snapshot` and `internal/vaultlock` own vault storage. `internal/config` validates both stored limits.
+  and approval. `internal/core` owns the unlock, prepare, approve, sign and record
+  sequence for every front end; `approval.go` adds the terminal review and
+  typed-code prompt for `sign` and the `tui*.go` menu. `limits.go` explains and changes the gas and fee limits. `internal/keystore`, `internal/snapshot` and `internal/vaultlock` own vault storage. `internal/config` validates both stored limits.
 - Derive the review from the bytes being signed. Keep each approval in the
   vault and RPC access in WalletChan. The dependency test checks this boundary.
 - When changing the wire format, check WalletChan's `chrome/localVault`

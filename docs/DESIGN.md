@@ -111,11 +111,12 @@ sequenceDiagram
   L->>L: envelope.ParseSigningInput (strict syntax)
   U->>L: password on /dev/tty
   L->>V: unlock (flock, scrypt, unwrap, decrypt, re-verify history)
-  L->>L: signer.Prepare (decode + policy + review)
-  Note over L: reviewForSigning: CheckProfile, sender must be a vault account,<br/>print review (stop on REFUSED), swap deadline, vault writable
+  L->>L: core.Prepare: signer.Prepare (decode + policy + review),<br/>CheckProfile, sender must be a vault account
+  Note over L: print review; Pending.Ready: stop on REFUSED,<br/>swap deadline, vault writable
   U->>L: ConfirmCode (fresh 4-character code)
-  L->>L: signApproved: derive key, signer.Sign, self-verify
-  L->>V: recordSigned: Vault.Append, durable save
+  L->>L: Pending.Approve(id, digest of the printed review)
+  L->>L: Pending.Sign: derive key, signer.Sign, self-verify
+  L->>V: Pending.Record: Vault.Append, durable save
   L-->>U: print, copy (pasteboard or OSC 52) or write file
   U->>W: paste signed response
   W->>W: VerifyResponse, re-check chain and nonce, broadcast
@@ -134,7 +135,7 @@ files: `main.go` (583), `envelope.go` (502), `vaultlock/lock.go` (444),
 localvault/
   main.go              CLI dispatch, exit codes, signals, sign/inspect/new/accounts/export/import/verify
   help.go              command table, flag helpers, version
-  approval.go          shared review → approve → sign → record (CLI + TUI)
+  approval.go          terminal review and typed-code approval over internal/core (CLI + TUI)
   limits.go            config command: explain/show/change limits
   history_clear.go     history clear (CLI + TUI), age parsing, confirmation
   stealth_commands.go  stealth init/show (CLI + TUI)
@@ -142,10 +143,11 @@ localvault/
   tui.go               session: menu, unlock/lock, sign, show/copy/save
   tui_accounts.go      account selection, verify, import, export
   tui_history.go       paged history browser and detail view
-  tui_message.go       personal_sign review and signing
+  tui_message.go       TUI delivery of a signed personal message
   tui_stealth_scan.go  stealthScan matching and result delivery
   cmd/lvtool/          dev helper: build envelopes, verify responses (not shipped)
   internal/
+    core/       UI-free session: unlock/lock, prepare, approve (review digest), sign, record
     envelope/   v1 wire format: strict parse/encode
     signer/     tx decoding, policy, review, operation decoders, Sign, VerifyResponse
     stealth/    ERC-5564 scheme-1 profile, match, key derivation
@@ -167,7 +169,8 @@ Imports:
 
 ```mermaid
 flowchart TD
-  main --> envelope & signer & keystore & history & config & tty & vaultlock
+  main --> core & envelope & signer & keystore & history & config & tty & vaultlock
+  core --> envelope & signer & keystore & history & vaultlock
   keystore --> snapshot & vaultlock & history & config & signer & stealth & envelope
   history --> signer & envelope & config
   config --> signer
@@ -179,7 +182,11 @@ flowchart TD
 
 Dashed nodes import only the standard library, `x/sys` or geth crypto.
 `signer` does no I/O and holds no keys; `envelope` checks syntax only;
-`keystore` is the only package that sees the master key.
+`keystore` is the only package that sees the master key. `core` holds the
+signing session every front end shares: `Prepare` builds the review text,
+`Approve(id, digest)` accepts only the SHA-256 of that exact text, and `Sign`
+refuses a request that was not approved this way; `Record` appends to
+history before any front end may release the response.
 
 ---
 
@@ -333,7 +340,7 @@ Refuses on refusals or an unverified profile; checks `key → address == From`;
 signs with `LondonSigner`; **self-verifies** with `verifySigned`, the routine
 WalletChan's checks follow.
 
-### 8.6 Personal messages (`tui_message.go`)
+### 8.6 Personal messages (`internal/core`)
 Stealth addresses only. Shown line by line via `strconv.QuoteToASCII`.
 Digest `keccak("\x19Ethereum Signed Message:\n" ‖ len ‖ msg)`; signature
 self-recovered before release; cached for the session, not stored in history.
@@ -660,8 +667,8 @@ Ordered by value for effort; none adds a layer.
 
 ## 17. Target architecture: desktop GUI, CLI and native messaging
 
-**Status:** agreed 2026-12-03, not implemented. Work is tracked in
-`docs/ROADMAP.md`.
+**Status:** agreed 2026-12-03. `internal/core` (P1) is implemented; the
+rest is tracked in `docs/ROADMAP.md`.
 
 | Decision | Choice |
 | --- | --- |
@@ -899,7 +906,7 @@ sign …` run in the terminal; Chrome runs `svault native-host`.
 main.go                 version var + cli.Main(version)
 internal/cli/           dispatch, gui_on.go / gui_off.go, console_windows.go
 internal/core/          UI-free session: unlock, prepare, approve(review), sign, record
-                        (from approval.go + session logic in tui.go)
+                        (done: P1; approval.go keeps only the terminal prompts)
 internal/tui/           today's tui*.go, on core
 internal/gui/           Wails shell + JSON API over core (!nogui)
 internal/gui/web/       TypeScript sources, api.ts, committed esbuild bundle (go:embed)

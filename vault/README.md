@@ -269,7 +269,8 @@ nonet ./svault sign -o resp.json req.json   # unlock, review and type the code
 
 ```text
 main.go, help.go        CLI commands, argument parsing and help
-approval.go             shared terminal review, approval and signing
+approval.go             terminal review and typed-code approval
+internal/core/          signing session shared by CLI, TUI and later GUI
 history_clear.go        shared Transaction history cleanup and confirmation
 tui*.go                 persistent session menu and account actions
 limits.go               config command: explain, show and change gas and fee limits

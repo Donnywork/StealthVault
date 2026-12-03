@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Donnywork/localvault/internal/core"
 	"github.com/Donnywork/localvault/internal/envelope"
 	"github.com/Donnywork/localvault/internal/keystore"
 	"github.com/Donnywork/localvault/internal/tty"
@@ -112,7 +113,7 @@ func TestInvalidVaultLeavesSelectedFileAndBackupAlone(t *testing.T) {
 func TestSessionChecksBeforeFirstPrompt(t *testing.T) {
 	dir := t.TempDir()
 	st := &keystore.Store{File: filepath.Join(dir, "selected file")}
-	s := vaultSession{store: st}
+	s := vaultSession{Session: core.Session{Store: st}}
 	// No terminal is attached: these actions must return before printing a prompt.
 	if err := os.Mkdir(st.File, 0700); err != nil {
 		t.Fatal(err)
@@ -132,7 +133,7 @@ func TestSessionChecksBeforeFirstPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.vault = v
+	s.Vault = v
 	defer s.lock()
 	for _, command := range []string{"config", "sign"} {
 		if err := s.action(command); err == nil || !strings.Contains(err.Error(), "import") {
