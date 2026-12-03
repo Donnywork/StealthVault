@@ -119,8 +119,7 @@ git switch -c sync/walletchan-$(date +%Y-%m-%d) main
 git subtree pull --prefix=walletchan walletchan-upstream master --squash \
   -m "Sync WalletChan to $(git rev-parse --short walletchan-upstream/master)"
 # resolve conflicts: usually files listed in walletchan/CHANGES.md
-(cd walletchan && pnpm install --frozen-lockfile && pnpm typecheck:extension && pnpm lint && pnpm test:ui)
-make check
+make check   # plus test:sa1 and lint once ROADMAP W1/W2 are done
 git push -u origin HEAD   # PR "Sync WalletChan to <sha>"
 ```
 
