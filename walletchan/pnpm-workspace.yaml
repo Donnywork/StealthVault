@@ -1,0 +1,8 @@
+packages:
+  - "apps/extension"
+  - "apps/website"
+  - "apps/docs"
+  - "apps/domain-reputation"
+  - "packages/shared"
+  - "packages/wchan-swap"
+  - "packages/contract-addresses"

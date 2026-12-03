@@ -1,0 +1,78 @@
+{
+  "name": "WalletChan - Web3 Wallet",
+  "version": "4.4.0",
+  "manifest_version": 3,
+  "description": "Self-custodial Ethereum and EVM wallet for Web3 dapps. Create or import accounts, swap and bridge, and review signing requests.",
+  "homepage_url": "https://walletchan.eth.sh",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "extension@walletchan",
+      "strict_min_version": "121.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  },
+  "action": {
+    "default_title": "WalletChan",
+    "default_icon": {
+      "16": "icons/white-icon16.png",
+      "48": "icons/white-icon48.png",
+      "128": "icons/white-icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/white-icon16.png",
+    "48": "icons/white-icon48.png",
+    "128": "icons/white-icon128.png"
+  },
+  "background": {
+    "scripts": [
+      "static/js/background.js"
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "file://*/*",
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "static/js/inject.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ],
+  "permissions": [
+    "activeTab",
+    "alarms",
+    "storage",
+    "notifications",
+    "tabs",
+    "unlimitedStorage"
+  ],
+  "host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "static/js/inpage.js",
+        "explorer.html",
+        "walletchan-animated.gif",
+        "walletchan-icon.png",
+        "walletchan-icon-white-bg.png"
+      ],
+      "matches": [
+        "file://*/*",
+        "http://*/*",
+        "https://*/*"
+      ]
+    }
+  ]
+}

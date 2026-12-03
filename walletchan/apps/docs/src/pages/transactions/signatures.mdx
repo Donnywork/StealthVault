@@ -1,0 +1,100 @@
+---
+title: Messages, typed data, and Sign-In with Ethereum
+description: Review personal messages, EIP-712 v3/v4 typed data, and validated SIWE requests in WalletChan, with guidance on signer identity and signature warnings.
+searchPriority: 7
+outline: 3
+---
+
+# Messages, typed data, and SIWE
+
+WalletChan supports:
+
+- `personal_sign`
+- `eth_signTypedData_v3`
+- `eth_signTypedData_v4`
+
+Deprecated `eth_sign` and typed-data v1 requests are rejected.
+
+## Personal messages
+
+The review shows readable text when the payload is valid text and retains the
+raw payload under Advanced. Check the exact origin and signer. A signature can
+prove control or authorize offchain behavior even though it pays no gas.
+
+## EIP-712 typed data
+
+WalletChan validates schema size, graph/depth, types, signer, and payload before
+rendering structured fields. It shows domain and typed values, including
+recursive data and labeled addresses, with hashes/raw data under Advanced.
+
+Raw ERC-7710 delegation typed data from a dapp is blocked. WalletChan only
+creates supported delegation requests through its own authority flow.
+
+### Protected account domains
+
+External typed-data requests are rejected when their verifying contract is the
+signer or another direct-signing account stored in WalletChan. This applies to
+private-key, seed-phrase, Ledger, Trezor, and Bankr accounts, including delegated EOAs.
+A dapp cannot bypass it by naming the request `SafeTx` or presenting it as a login.
+
+Imported Safes are contract accounts, so supported owner-signed Safe transactions
+remain possible. Signing a message as the Safe itself is a separate unsupported flow.
+
+### Safe transaction warnings
+
+Recognized Safe transactions show critical delegatecall and gas-reimbursement
+warnings in the bottom decision area. Open the warning and check **I understand**
+to enable Sign. The warning triangle beside Sign disappears after acknowledgement.
+Warnings apply independently of clear-signing descriptions or simulation results.
+See [Safe transaction warnings](/accounts/safe#transaction-warnings) for the
+payment details, MultiSend checks, and limits.
+
+## Sign-In with Ethereum
+
+SIWE/EIP-4361 is parsed into domain, address, statement, URI, chain, nonce,
+issued/expiry/not-before times, and resources. WalletChan checks the site
+domain, account, URI, chain, nonce quality, and time window.
+
+Unsafe or inconsistent SIWE data requires explicit acknowledgement or is
+rejected. “Sign in” is still a cryptographic signature; read the statement and
+resources.
+
+## Account compatibility
+
+| Account | Personal / EIP-712 |
+| --- | --- |
+| Private key / seed | Local signing |
+| Ledger | Hardware signing |
+| Trezor | Hardware signing through Suite |
+| View-only | Reject-only |
+| Safe | Not supported as EOA message signing |
+| Safe Bunker | No plain-message or typed-data signing |
+| Bankr | Remote signing |
+
+Master and agent-password sessions can authorize ordinary eligible signatures.
+Ledger and Trezor always require device approval.
+
+## CoW Protocol orders on Base
+
+Recognized CoW orders show sell/buy amounts or limits, the receiver, expiry,
+any signed fee and partial-fill policy. Partial fills do not guarantee the full
+displayed amounts. The zero-address receiver resolves to the selected signer.
+
+The readable summary requires the exact supported Base settlement, domain and
+order structure. Modified or unsupported requests retain raw review. This is
+request review, not order submission or a guarantee of execution, and it does
+not add hardware-device clear-signing support.
+
+## Namespaced types and saved messages
+
+Supported EIP-712 struct names can include namespaces such as
+`HyperliquidTransaction:ApproveAgent`. Normal signer, chain and schema checks
+still apply. Find recorded messages under [Activity → Signatures](/wallet/activity)
+and [export activity](/settings/data-and-history) while unlocked.
+
+## Related guides
+
+- [Read the transaction review model](/transactions/review)
+- [Understand simulation and clear signing](/transactions/simulation)
+- [Manage dapp permissions](/dapps/permissions)
+- [Browse supported signature standards](/reference/standards)
