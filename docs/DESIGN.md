@@ -958,7 +958,9 @@ type-ahead before displaying its text. Windows key events feed the shared
 line editor with echo disabled for passwords. Paste and path input use the
 same 500 ms quiet drain as Unix. Closing the terminal signals a Windows
 event to wake a blocked read, drains input and restores both console modes.
-P5 adds the Windows console launcher and CI runner.
+The Vault workflow runs `go test -count=1 -v ./internal/vaultlock` on a
+native Windows runner. P5 extends Windows CI to the desktop app and adds
+the console launcher.
 
 P4 ports vault storage to Windows. Each owner takes a non-blocking exclusive
 `LockFileEx` lock on one byte beyond the largest valid snapshot. Readers can
