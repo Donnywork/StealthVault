@@ -1,0 +1,19 @@
+# LocalVault
+
+LocalVault is the offline Go signer for Sepolia ETH transfers and SA1 stealth profiles. See the [SA1 acceptance guide](docs/ACCEPTANCE_SA1.md) for measurement-dependent signing policies. Build both
+tools with `make build` or `make build OUT_DIR=path`. Run `make fmt` to format and `make check`
+to run the same checks as CI from this directory.
+`go run ./cmd/lvtool` provides the request and verification helper's usage.
+
+- `help.go` lists CLI commands and their entry points in `main.go`, `history_clear.go`, `tui.go` and `limits.go`. `internal/envelope` parses wire data,
+  `internal/signer` checks policy and signs, and `internal/tty` handles review
+  and approval. `approval.go` shares the review/sign sequence between `sign`
+  and the `tui*.go` menu. `limits.go` explains and changes the gas and fee limits. `internal/keystore`, `internal/snapshot` and `internal/vaultlock` own vault storage. `internal/config` validates both stored limits.
+- Derive the review from the bytes being signed. Keep each approval in the
+  vault and RPC access in WalletChan. The dependency test checks this boundary.
+- When changing the wire format, check WalletChan's `chrome/localVault`
+  implementation against the [envelope specification](docs/ENVELOPE.md).
+- `make test` includes the Python PTY suite for terminal input and signing-session behavior.
+- Keep CLI, TUI and later transports on the same signing core. The
+  [README](README.md) describes the current interface and file formats. Use the
+  [M2 checklist](docs/ACCEPTANCE_M2.md) for personal acceptance and evidence.

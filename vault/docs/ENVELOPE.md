@@ -1,0 +1,182 @@
+# LocalVault envelope, version 1
+
+The envelope is the only contract between WalletChan (the `localVault`
+account) and the LocalVault vault. The same JSON is moved by copy-paste
+(M0–M2) and later carried unchanged as the Native Messaging message body
+(M3). Reference implementation: [`internal/envelope`](../internal/envelope)
+(syntax) and [`internal/signer`](../internal/signer) (transaction semantics
+and response verification).
+
+The Go CLI and WalletChan use v1 for copy-paste `signTransaction`. The unlocked TUI also accepts `stealthScan` in its Stealth menu. The Go parser rejects `ping` and `getAccounts`, which
+are reserved for M3. The envelope version is independent of the
+[native vault format](../README.md#key-storage).
+
+## Encoding
+
+- UTF-8 JSON object, compact, on a single line, so it copies cleanly.
+  Leading/trailing whitespace (such as the newline a paste adds) is ignored.
+- At most **32 768 bytes** (`MaxSize`). See the reader-specific size checks below.
+- Byte strings are `0x`-prefixed hex with an even number of digits.
+  Producers emit lowercase; readers accept either case. `0X` is rejected.
+- Integers are JSON numbers without sign, fraction or exponent.
+- The Go reference decoder rejects envelopes with any of the following properties.
+  - a `v` other than the number `1`
+  - an unknown `method`;
+  - an unknown key at any level. Keys are case-sensitive (`"ID"` is unknown,
+    not an alias of `"id"`);
+  - a duplicate key at any level;
+  - a missing required member, or `null` in place of a value;
+  - trailing data after the object, or invalid UTF-8.
+
+## Common members
+
+| Member | Type | Rule |
+| --- | --- | --- |
+| `v` | number | Must be `1`. |
+| `id` | string | 1–64 characters of `[A-Za-z0-9_-]`. WalletChan uses a 32-character hex request ID. Injected dapp message IDs also bind the wallet session and pending site request. The response echoes the ID. |
+
+## `signTransaction` request
+
+```json
+{"v":1,"id":"b131c05447ebbd5ae51f1f33b90f4281","method":"signTransaction","params":{"chainId":11155111,"from":"0xeD8d1d9b6995297bCEB0D42Ac782d4bF15E4103c","tx":"0x02f283aa36a7808459682f008506fc23ac00825208941111111111111111111111111111111111111111872386f26fc1000080c0"}}
+```
+
+| Member | Type | Rule |
+| --- | --- | --- |
+| `params.chainId` | number | Expected chain. Must equal the chain ID inside `tx`. The only supported chain is Sepolia (`11155111`). |
+| `params.from` | string | Expected sender, `0x` + 40 hex digits. Accepts all-lowercase, all-uppercase or a valid EIP-55 checksum. `inspect` can review an unknown address. `sign` checks the sender against the account key or the derived stealth key. |
+| `params.tx` | hex | The **unsigned** EIP-2718 typed transaction, exactly the bytes whose Keccak-256 hash is signed: `0x02 ‖ rlp([chainId, nonce, maxPriorityFeePerGas, maxFeePerGas, gasLimit, to, value, data, accessList])`. At most 8 KiB. |
+| `params.stealth` | optional object | For a transaction signed by a stealth address, both members are required. `account` is the owning vault account. `ephemeralPubKey` is the 33-byte compressed secp256k1 point from the announcement, in 0x-prefixed hex. |
+| `params.recipientPublicKey` | Required for an ETH payment carrying transaction data. The vault derives the funded address from this compressed secp256k1 public key and displays the exact bytes on both approvals. |
+| `params.payment` | Optional array of unsigned EIP-1559 transactions in 0x-prefixed hex. An ETH payment contains the transfer and notice. A token payment contains ETH for gas, the ERC-20 transfer and the notice. The vault signs only the array member that exactly matches `params.tx`. |
+
+`chainId` and `from` are expectations to cross-check, never trusted input.
+The vault decodes the recipient, amount, chain, nonce and fees from `tx`.
+An unsigned transaction carries no sender. The review shows `params.from`,
+and the vault verifies the recovered signer before returning the response.
+
+### Vault acceptance policy
+
+The vault decodes `tx` strictly (canonical RLP, no trailing bytes, exactly
+nine fields) and checks that the signing hash of the decoded fields equals
+`keccak256(tx)`, so what it displays is exactly what it signs. It then
+signs only if all of these hold, and otherwise fails closed:
+
+- type `0x02` (EIP-1559). Legacy, `0x01`, `0x03` (blob) and `0x04` (7702) are
+  rejected;
+- chain ID allowed and equal to `params.chainId`;
+- `to` present, `accessList` empty, and `data` empty for ordinary ETH transfers. The SA1 operations below have their own calldata checks.
+- `21000 ≤ gasLimit ≤ maxGas`. The fee cap must be positive and at most
+  `maxFeePerGasGwei × 10⁹` wei per gas.
+  These are the user's limits from the selected encrypted vault file (creation defaults
+  100 000 gas and 50 gwei; see README "Gas and fee limits"). Nothing in
+  the envelope can change them;
+- `maxPriorityFeePerGas ≤ maxFeePerGas`;
+- `nonce < 2^64 − 1` (EIP-2681), all integers ≤ 256 bits.
+
+WalletChan supplies the reviewed gas limit and fees. For example, a 21 000
+estimate with a 20 % buffer gives 25 200 gas. With the defaults, WalletChan's
+200 000-gas fallback (used when estimation fails) is refused.
+
+A zero value, the zero address or a self-transfer are allowed but shown as
+warnings for ordinary ETH transfers.
+
+### Sepolia stealth operations
+
+For an outbound payment, the vault decodes every step, checks each transaction against the user's limits, and verifies increasing nonces. The announcement must call the pinned Sepolia announcer with scheme 1, zero ETH value, a compressed public key, and canonical metadata matching the funded address, asset and amount. The terminal displays the one-time destination, the current step, and maximum fees across the plan. WalletChan derives the destination from the recipient's meta-address. The vault verifies agreement between the transfer and the announcement. Each step requires its own approval.
+
+The unlocked vault independently derives the signing address from the owner and ephemeral key. Registration and transfers use the measured operation limits in `internal/signer/gas_policy.go`. Every transaction also has to pass the configured gas and fee limits.
+
+- **Registration.** An account can call the Sepolia ERC-6538 registry at
+  `0x6538E6bf4B0eBd30A8Ea093027Ac2422ce5d6538` with zero ETH. The vault
+  derives the 66-byte meta-address from this account's profile, encodes
+  `registerKeys(1, metaAddress)` and compares the entire calldata including
+  offsets and padding. The review displays the public meta-address.
+- **Send.** When `params.stealth` is present the vault derives the key
+  from the indicated account's profile and ephemeral point, and checks its
+  address against `from`. It accepts a plain ETH transfer or a zero-value
+  `transfer(address,uint256)` with exactly 68 bytes and canonical ABI padding.
+  For Sepolia USDC at `0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238` it
+  displays the recipient and the amount in six decimals. For another contract
+  it displays UNKNOWN TOKEN, the raw contract address and raw units and names
+  the unknown contract in the approval prompt. The review warns about a transfer
+  to any account in this vault. [Circle testnet contracts](https://developers.circle.com/stablecoins/usdc-contract-addresses.md)
+
+- **Swap or token approval.** The Sepolia Uniswap V2 Router02 at `0xeE567Fe1712Faf6149d80dA1E6934E354124CfE3` accepts exact-input ETH/USDC or USDC/ETH swaps. The vault checks the canonical two-token ABI, ETH value, positive minimum output, expiry and beneficiary. The output goes to the signing address. A separate USDC approval names this router and an exact amount. The review displays the decoded terms and maximum network fee. [Uniswap V2 deployments](https://developers.uniswap.org/docs/protocols/v2/deployments)
+
+### `personal_sign` request and response
+
+The unlocked terminal's `sign` action and the `localvault sign` command accept a v1 envelope with method `personal_sign`. Its params contain `chainId` 11155111, the signing address in `from`, the same `stealth` object as a transaction and `message` containing 1–4,096 UTF-8 bytes encoded as 0x-prefixed hex. LocalVault verifies ownership, shows the message with terminal controls escaped, and requires interactive confirmation. The signature uses the EIP-191 personal-message prefix and byte length. Its cryptographic scope is independent of chain ID.
+
+The reply carries the original `v` and `id` and `result.signature` with 65 bytes and recovery ID 27 or 28. WalletChan recovers the expected signing address from the exact message bytes before returning the signature. Transaction history remains reserved for transactions. The unlocked terminal offers `copy`, `show` and `save` for the last message response.
+
+### `stealthScan` request and response
+
+In the unlocked TUI choose **stealth**, then **scan**. Paste one envelope.
+The vault checks each announcement against every profile using the view tag
+and derived address. It returns only public account and stealth address pairs.
+A scan leaves Transaction history and vault storage untouched.
+
+```json
+{"v":1,"id":"scan1","method":"stealthScan","params":{"chainId":11155111,"announcements":[{"stealthAddress":"0x1111111111111111111111111111111111111111","ephemeralPubKey":"0x0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798","viewTag":0}]}}
+```
+
+`announcements` contains 0–150 entries and the envelope as a whole fits the
+32,768-byte limit. The compressed point must be a valid 33-byte secp256k1
+point, the address a 20-byte hex address, and the view tag a JSON integer
+from 0 to 255. Empty results use an empty array.
+
+```json
+{"v":1,"id":"scan1","result":{"matches":[]}}
+```
+
+Each match has exactly two string fields, `account` and `stealthAddress`.
+Use a matching request ID and bind every result to an address in the requested
+batch before advancing the scan checkpoint.
+
+## Signing success response
+
+```json
+{"v":1,"id":"b131c05447ebbd5ae51f1f33b90f4281","result":{"signedTx":"0x02f875…","hash":"0x28c2dfba…"}}
+```
+
+| Member | Type | Rule |
+| --- | --- | --- |
+| `result.signedTx` | hex | The signed EIP-2718 transaction, ready for `eth_sendRawTransaction`. |
+| `result.hash` | hex (32 bytes) | `keccak256(signedTx)`, the transaction hash. |
+
+## Error response
+
+```json
+{"v":1,"id":"7f3c9a01","error":{"code":"rejected","message":"User rejected the request"}}
+```
+
+Exactly one of `result` and `error` is present. `code` and `message` are
+strings. The CLI emits no response when the user rejects a request.
+WalletChan treats an error response as a failed request. Returning errors
+over Native Messaging is planned for M3.
+
+## Verifying a response (WalletChan side)
+
+WalletChan must accept a response only if **all** of the following hold
+(reference: `signer.VerifyResponse`, CLI: `lvtool verify`):
+
+1. The pasted response has the v1 success shape and its `id` equals the stored request's `id`.
+2. `signedTx` decodes as a canonical type-`0x02` transaction (re-encoding
+   gives the same bytes).
+3. The unsigned part of `signedTx` is **byte-identical** to the requested
+   `tx`.
+4. The sender recovered from the signature (low-S enforced) equals `from`.
+5. `hash` equals `keccak256(signedTx)`.
+
+Before broadcasting, WalletChan re-checks the RPC chain ID, the account's
+pending nonce, local nonce reservations and authorization for the pending
+request. The response must belong to a request prepared in the same master
+session. See the [M2 history-clearing regression](ACCEPTANCE_M2.md#1-build-the-versions-you-will-test).
+
+The two JSON readers differ. Go caps raw input and rejects duplicate keys
+and non-integer number spellings. WalletChan receives text from the paste
+field, trims it, caps its UTF-8 size at 32 KiB and uses `JSON.parse`. It
+checks the resulting fields and values. It cannot detect duplicate keys or
+distinguish `1.0` from `1` after parsing. Every successful response still
+has to pass the transaction and signature checks above.

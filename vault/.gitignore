@@ -1,0 +1,18 @@
+.DS_Store
+/.tools/
+.ruff_cache/
+/localvault
+/lvtool
+*.test
+# never commit key material or envelopes produced while testing
+UTC--*
+vault.json
+vault.json.tmp
+.vault-*.tmp
+.localvault-archive-*
+vault.lock
+history.sqlite*
+*.lvbackup
+*.key
+req*.json
+resp*.json
