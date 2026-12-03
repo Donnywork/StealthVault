@@ -11,9 +11,10 @@ Design references are to `docs/DESIGN.md`.
 - [ ] **M1 Create repository.** Subtree imports, agent files, CI port
   (`docs/MIGRATION.md`). *Done when:* `make check` passes on
   `main` and CI is green on macOS and Linux.
-- [ ] **M2 Rename user-facing names.** Binary `svault` and `SVAULT_FILE`
-  (done 2026-12-03). Still to do: product name in vault output, config dir
-  `StealthVault/`, extension name "StealthVault Wallet", Go module `github.com/Donnywork/StealthVault/vault`.
+- [ ] **M2 Rename user-facing names.** Done 2026-12-03: binary `svault`,
+  `SVAULT_FILE`, extension name "StealthVault Wallet" and its LocalVault
+  wording. Still to do: product name in vault output, config dir
+  `StealthVault/`, extension icons, Go module `github.com/Donnywork/StealthVault/vault`.
   Stored identifiers unchanged (DESIGN §17). *Done when:* checks pass and
   `grep -ri localvault` hits only stored identifiers, history and credits.
 
