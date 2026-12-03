@@ -46,8 +46,10 @@ Read before changing anything substantial:
 
 ## How to work
 
-- One roadmap task per branch and PR: `task/<ID>-<short-name>` (e.g.
-  `task/P1-core`).
+- One roadmap task per worktree, branch and PR:
+  `git worktree add ../sv-<ID> -b task/<ID>-<short-name> main`
+  (e.g. `task/P1-core`). Run tasks in parallel only if their roadmap lanes
+  differ.
 - Stay inside the task's listed directories. If you need to change something
   outside them, stop and say so in the PR.
 - Run the check command for every component you touched, plus
@@ -56,7 +58,8 @@ Read before changing anything substantial:
 - Update docs in the same PR: `docs/DESIGN.md` for behaviour or architecture,
   `vault/docs/ENVELOPE.md` for wire changes, `walletchan/CHANGES.md` for
   upstream-file edits, and tick the task in `docs/ROADMAP.md`.
-- Agents open PRs; **only the human maintainer merges.**
+- Agents open PRs; **only the human maintainer merges.** An unfinished task
+  ends as a draft PR whose "Not done" line says where to resume.
 - Keep history linear: rebase or fast-forward. The only merge commits are
   WalletChan subtree syncs.
 

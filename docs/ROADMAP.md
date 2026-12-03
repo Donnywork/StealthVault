@@ -1,8 +1,8 @@
 # Roadmap
 
-The agent work queue. Each task is one branch and one PR. Pick the first
-unchecked task whose dependencies are done, or a task the maintainer assigns.
-Tasks in the same **lane** may run in parallel; they touch different files.
+The agent work queue. Pick the first unchecked task whose dependencies are
+done, or a task the maintainer assigns. Tasks in one **lane** run in order;
+tasks in different lanes may run in parallel.
 
 Design references are to `docs/DESIGN.md`.
 

@@ -180,20 +180,9 @@ Release steps that touch the site:
 
 ## Working with agents
 
-The repository, not any one agent's memory, holds the context:
-`AGENTS.md` (rules, read by Claude Code via `CLAUDE.md`, and by Codex and
-OpenCode directly), `docs/DESIGN.md` and `docs/ROADMAP.md`.
-
-- **Start a task:** open an agent in the repo and name a roadmap ID
-  ("Do ROADMAP task P1"). One task = one `task/<ID>-…` branch = one PR.
-- **Parallel work:** one git worktree per task
-  (`git worktree add ../sv-P3 -b task/P3-tty-windows`), one agent per
-  worktree, only tasks in different roadmap lanes.
-- **Review and land:** agents open PRs with the template in `AGENTS.md`;
-  CI runs per component; the maintainer reviews and merges. Agents never
-  merge.
-- **Hand-back:** an unfinished task ends with a draft PR whose "Not done"
-  section says exactly where to resume.
+Agent rules are in `AGENTS.md` (Claude Code reads it through `CLAUDE.md`);
+the task queue is `docs/ROADMAP.md`. Start a task by naming its ID ("Do
+ROADMAP task P1"). Agents open PRs; the maintainer reviews and merges.
 
 ## Website (`site/`)
 
