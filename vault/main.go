@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"syscall"
 
+	"github.com/Donnywork/localvault/internal/core"
 	"github.com/Donnywork/localvault/internal/envelope"
 	"github.com/Donnywork/localvault/internal/keystore"
 	"github.com/Donnywork/localvault/internal/signer"
@@ -43,7 +44,7 @@ const sessionInterruptedMsg = "\nInterrupted. Vault session closed."
 const transactionRecovery = " Reopen Transaction history before signing again."
 
 // errRejected marks outcomes that produced no signature on purpose.
-var errRejected = errors.New("rejected")
+var errRejected = core.ErrRejected
 
 func main() {
 	os.Exit(run(os.Args[1:]))
@@ -340,7 +341,7 @@ func cmdInspect(args []string) error {
 			fmt.Printf("Limits stored in %q.\n", v.Path())
 		}
 		if msg != nil {
-			fmt.Print(messageReview(msg))
+			fmt.Print(core.MessageReview(msg))
 			fmt.Println("Inspection only. Nothing was signed.")
 			return nil
 		}
@@ -349,7 +350,7 @@ func cmdInspect(args []string) error {
 			return err
 		}
 		if v != nil && p.RequiresProfile() && p.Refused() == nil {
-			if err := p.CheckProfile(vaultProfileVerifier{v}); err != nil {
+			if err := p.CheckProfile(core.VaultProfiles{Vault: v}); err != nil {
 				return err
 			}
 		}
@@ -431,22 +432,19 @@ func cmdSign(args []string) error {
 		}
 		return err
 	}
-	p, err := signer.Prepare(req, v.Limits())
+	p, err := reviewForSigning(t, v, req)
 	if err != nil {
 		return err
 	}
-	if err := reviewForSigning(t, v, p); err != nil {
-		return err
-	}
 	transaction.Store(true)
-	resp, err := signApproved(v, p)
+	resp, err := p.Sign()
 	if err != nil {
 		return err
 	}
 	if decided.Load() {
 		return tty.ErrInterrupted
 	}
-	out, _, err := recordSigned(v, req, p.Review, resp)
+	out, _, err := p.Record(resp)
 	if err != nil {
 		return err
 	}

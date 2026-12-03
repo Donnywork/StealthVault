@@ -15,6 +15,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/Donnywork/localvault/internal/core"
 	"github.com/Donnywork/localvault/internal/envelope"
 	"github.com/Donnywork/localvault/internal/history"
 	"github.com/Donnywork/localvault/internal/keystore"
@@ -93,23 +94,20 @@ func approveStep(t *testing.T, v *keystore.Vault, req *envelope.Request) signedS
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := signer.Prepare(validated, v.Limits())
-	if err != nil {
-		t.Fatal(err)
-	}
 	term := &messageApprovalFixture{approved: true}
-	if err := reviewForSigning(term, v, p); err != nil {
-		t.Fatal(err)
-	}
-	resp, err := signApproved(v, p)
+	p, err := reviewForSigning(term, v, validated)
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, id, err := recordSigned(v, validated, p.Review, resp)
+	resp, err := p.Sign()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return signedStep{in, out, p.Review.Format(), id}
+	out, id, err := p.Record(resp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return signedStep{in, out, p.Prepared.Review.Format(), id}
 }
 func (step signedStep) check(t *testing.T, v *keystore.Vault) {
 	t.Helper()
@@ -203,11 +201,7 @@ func TestCopiedPaymentSteps(t *testing.T) {
 				req.Params.Tx = tx
 				if i == 1 && name == "ETH" {
 					before := readBytes(t, v.Path())
-					p, err := signer.Prepare(req, v.Limits())
-					if err != nil {
-						t.Fatal(err)
-					}
-					if err := reviewForSigning(&messageApprovalFixture{}, v, p); !errors.Is(err, errRejected) {
+					if _, err := reviewForSigning(&messageApprovalFixture{}, v, req); !errors.Is(err, errRejected) {
 						t.Fatal(err)
 					}
 					if !bytes.Equal(before, readBytes(t, v.Path())) {
@@ -285,11 +279,7 @@ func TestStealthSigningFromRenamedCopy(t *testing.T) {
 		req := fixtureRequest(t, sender, sell.To, sell.Data, ctx)
 		swap := approveStep(t, renamed, req)
 		time.Sleep(2 * time.Minute)
-		p, err := signer.Prepare(req, renamed.Limits())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := reviewForSigning(&messageApprovalFixture{approved: true}, renamed, p); err == nil || !strings.Contains(err.Error(), "expired") {
+		if _, err := reviewForSigning(&messageApprovalFixture{approved: true}, renamed, req); err == nil || !strings.Contains(err.Error(), "expired") {
 			t.Fatal(err)
 		}
 		if err := renamed.Import(laterKey); err != nil {
@@ -340,11 +330,14 @@ func TestCutoffAcrossAccountsAndPages(t *testing.T) {
 	cutoff := now.UTC().Add(-24 * time.Hour)
 	for i := 0; i < history.PageSize+3; i++ {
 		req := fixtureRequest(t, []common.Address{a, b}[i%2], a, nil, nil)
-		p, err := signer.Prepare(req, v.Limits())
+		p, err := core.Prepare(v, req)
 		if err != nil {
 			t.Fatal(err)
 		}
-		resp, err := signApproved(v, p)
+		if err := p.Approve(p.ID(), p.Digest()); err != nil {
+			t.Fatal(err)
+		}
+		resp, err := p.Sign()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -372,7 +365,7 @@ func TestCutoffAcrossAccountsAndPages(t *testing.T) {
 	}
 	f.approved = true
 	f.onConfirm = func() { now = now.Add(time.Hour) }
-	session := vaultSession{vault: v, responseID: 3, response: []byte("surviving transaction")}
+	session := vaultSession{Session: core.Session{Vault: v}, responseID: 3, response: []byte("surviving transaction")}
 	err = session.confirmCleanup(f, 24*time.Hour, now)
 	if err != nil || v.HistoryCount() != early.HistoryCount()-2 || string(session.response) != "surviving transaction" {
 		t.Fatal(err)
@@ -406,7 +399,7 @@ func TestCleanupCacheOnPublicationErrors(t *testing.T) {
 	v := vectorVault(t)
 	owner := v.Accounts()[0]
 	step := approveStep(t, v, fixtureRequest(t, owner, owner, nil, nil))
-	s := vaultSession{vault: v, t: &tty.TTY{}, responseID: step.id, response: bytes.Clone(step.out)}
+	s := vaultSession{Session: core.Session{Vault: v}, t: &tty.TTY{}, responseID: step.id, response: bytes.Clone(step.out)}
 	path := v.Path()
 	prior := readBytes(t, path)
 	f := &clearFixture{messageApprovalFixture: messageApprovalFixture{approved: true}}
@@ -430,7 +423,7 @@ func TestCleanupCacheOnPublicationErrors(t *testing.T) {
 	// the session's handling of that outcome even if printing the error fails.
 	cached := s.response
 	err = s.reportActionError(fmt.Errorf("clearing history: %w", vaultlock.ErrUncertain))
-	if !errors.Is(err, vaultlock.ErrUncertain) || s.vault != nil || s.response != nil || s.responseID != 0 || !bytes.Equal(cached, make([]byte, len(cached))) {
+	if !errors.Is(err, vaultlock.ErrUncertain) || s.Vault != nil || s.response != nil || s.responseID != 0 || !bytes.Equal(cached, make([]byte, len(cached))) {
 		t.Fatalf("uncertain publication left the session usable: %v", err)
 	}
 	store := keystore.Store{File: path}
@@ -480,7 +473,7 @@ func TestHistoricalOperationCeilingsAcrossBuilds(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := p.CheckProfile(vaultProfileVerifier{copy}); err != nil {
+		if err := p.CheckProfile(core.VaultProfiles{Vault: copy}); err != nil {
 			t.Fatal(err)
 		}
 		if p.Review.SpecialGasCeiling == old || e.Review.SpecialGasCeiling != old {
@@ -523,14 +516,11 @@ func TestFailedAppendWithholdsResponse(t *testing.T) {
 	v := vectorVault(t)
 	addr := v.Accounts()[0]
 	req := fixtureRequest(t, addr, addr, nil, nil)
-	p, err := signer.Prepare(req, v.Limits())
+	p, err := reviewForSigning(&messageApprovalFixture{approved: true}, v, req)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := reviewForSigning(&messageApprovalFixture{approved: true}, v, p); err != nil {
-		t.Fatal(err)
-	}
-	resp, err := signApproved(v, p)
+	resp, err := p.Sign()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -539,8 +529,8 @@ func TestFailedAppendWithholdsResponse(t *testing.T) {
 	if err := os.Rename(path, path+".old"); err != nil {
 		t.Fatal(err)
 	}
-	s := vaultSession{vault: v}
-	s.response, s.responseID, err = recordSigned(v, req, p.Review, resp)
+	s := vaultSession{Session: core.Session{Vault: v}}
+	s.response, s.responseID, err = p.Record(resp)
 	if err == nil || s.response != nil || s.responseID != 0 || v.HistoryCount() != 0 {
 		t.Fatalf("failed append released a response: %v", err)
 	}
@@ -550,7 +540,7 @@ func TestFailedAppendWithholdsResponse(t *testing.T) {
 	if err := os.Rename(path+".old", path); err != nil {
 		t.Fatal(err)
 	}
-	out, id, err := recordSigned(v, req, p.Review, resp)
+	out, id, err := p.Record(resp)
 	if err != nil || id != 1 {
 		t.Fatal(id, err)
 	}

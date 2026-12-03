@@ -15,7 +15,7 @@ import (
 // selectAccount lists the unlocked vault's accounts and returns the chosen
 // one, or nil if there is none or the user goes back.
 func (s *vaultSession) selectAccount(prompt string) (*common.Address, error) {
-	addrs := s.vault.Accounts()
+	addrs := s.Vault.Accounts()
 	for i, addr := range addrs {
 		if err := s.t.Printf("%d  %s\n", i+1, addr.Hex()); err != nil {
 			return nil, err
@@ -53,12 +53,12 @@ func (s *vaultSession) verifyVault() error {
 	if err != nil {
 		return err
 	}
-	if s.vault != nil && s.vault.Matches(path) {
+	if s.Vault != nil && s.Vault.Matches(path) {
 		pw, err := s.t.ReadPassword("Vault password: ")
 		if err != nil {
 			return err
 		}
-		if err := s.vault.VerifySaved(pw); err != nil {
+		if err := s.Vault.VerifySaved(pw); err != nil {
 			return err
 		}
 		return s.t.Printf("Verified %q.\n", path)
@@ -101,10 +101,10 @@ func (s *vaultSession) importKey() error {
 		return err
 	}
 	defer keystore.Wipe(key)
-	if err := s.vault.Import(key); err != nil {
+	if err := s.Vault.Import(key); err != nil {
 		return err
 	}
-	return s.t.Printf("Imported %s. Copy the full vault file %q to back up this account.\n", crypto.PubkeyToAddress(key.PublicKey).Hex(), s.vault.Path())
+	return s.t.Printf("Imported %s. Copy the full vault file %q to back up this account.\n", crypto.PubkeyToAddress(key.PublicKey).Hex(), s.Vault.Path())
 }
 
 func (s *vaultSession) export() error {
@@ -141,14 +141,14 @@ func (s *vaultSession) export() error {
 	if err != nil {
 		return err
 	}
-	if err := s.vault.CheckPassword(pw); err != nil {
+	if err := s.Vault.CheckPassword(pw); err != nil {
 		return err
 	}
 	exportPW, err := newPassword(s.t, "export password")
 	if err != nil {
 		return err
 	}
-	data, err := s.vault.Export(*addr, format, exportPW)
+	data, err := s.Vault.Export(*addr, format, exportPW)
 	if err != nil {
 		return err
 	}

@@ -13,7 +13,7 @@ func (s *vaultSession) history() error {
 	var before int64
 pages:
 	for {
-		entries, err := s.vault.Page(before)
+		entries, err := s.Vault.Page(before)
 		if err != nil {
 			return err
 		}
@@ -42,11 +42,11 @@ pages:
 			return err
 		}
 		if choice == "clear" {
-			count := s.vault.HistoryCount()
+			count := s.Vault.HistoryCount()
 			if err := s.clearHistory(); err != nil {
 				return err
 			}
-			if s.vault.HistoryCount() != count {
+			if s.Vault.HistoryCount() != count {
 				before = 0
 			}
 			continue

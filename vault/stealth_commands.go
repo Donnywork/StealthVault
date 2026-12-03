@@ -69,7 +69,7 @@ func (s *vaultSession) stealthMenu() error {
 	if err != nil || addr == nil {
 		return err
 	}
-	meta, err := profileAction(s.vault, action, *addr)
+	meta, err := profileAction(s.Vault, action, *addr)
 	if err != nil {
 		return err
 	}

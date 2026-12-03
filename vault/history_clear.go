@@ -124,7 +124,7 @@ func (s *vaultSession) clearHistory() error {
 }
 
 func (s *vaultSession) confirmCleanup(t approvalTerminal, age time.Duration, now time.Time) error {
-	removed, err := confirmClear(t, s.vault, age, now)
+	removed, err := confirmClear(t, s.Vault, age, now)
 	if removed[s.responseID] {
 		s.dismiss()
 	}
