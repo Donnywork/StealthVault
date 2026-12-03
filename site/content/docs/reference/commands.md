@@ -4,7 +4,7 @@ description: Every vault command, the vault file lookup, exit codes and signals.
 weight: 10
 ---
 
-`localvault help COMMAND` prints the arguments and flags of each command.
+`svault help COMMAND` prints the arguments and flags of each command.
 Place `-vault FILE` before positional arguments.
 
 | Command | What it does |
@@ -27,7 +27,7 @@ Place `-vault FILE` before positional arguments.
 ## Vault file {#vault-file}
 
 1. `-vault FILE`, if given;
-1. otherwise `$LOCALVAULT_FILE`;
+1. otherwise `$SVAULT_FILE`;
 1. otherwise `LocalVault/personal.lvault` under the user config directory:
    `~/Library/Application Support` on macOS, `$XDG_CONFIG_HOME` or
    `~/.config` on Linux.

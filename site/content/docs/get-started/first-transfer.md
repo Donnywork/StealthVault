@@ -14,7 +14,7 @@ Start the terminal session in the build directory:
 
 ```bash
 cd "$HOME/stealthvault"
-./localvault tui -vault "$PWD/personal.lvault"
+./svault tui -vault "$PWD/personal.lvault"
 ```
 
 The menu shows `Creating new vault` because the file does not exist yet.

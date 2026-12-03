@@ -50,7 +50,7 @@ capabilities:
       value: A compromised browser can ask, but it cannot make the vault sign something you were not shown.
       visual:
         type: code
-        title: localvault tui · sign
+        title: svault tui · sign
         lines:
           - { class: c, prefix: '# ', text: Decoded by the vault from the request bytes }
           - { prefix: '  ', text: 'Network:         Sepolia, chain ID 11155111' }
@@ -69,7 +69,7 @@ capabilities:
       value: Senders can pay you without learning your other addresses, and the browser never holds the keys that find or spend those payments.
       visual:
         type: code
-        title: localvault tui · stealth scan
+        title: svault tui · stealth scan
         lines:
           - { prefix: '  ', text: 'Scan complete' }
           - { prefix: '  ', text: 'Announcements checked  150' }
@@ -89,7 +89,7 @@ capabilities:
         title: shell
         lines:
           - { class: p, prefix: '$ ', text: "cp personal.lvault 'backup.lvault'" }
-          - { class: p, prefix: '$ ', text: "localvault verify 'backup.lvault'" }
+          - { class: p, prefix: '$ ', text: "svault verify 'backup.lvault'" }
           - { class: ok, prefix: '✓ ', text: 'every key, profile and history record checks out' }
 
 cards:

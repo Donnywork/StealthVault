@@ -10,8 +10,7 @@ weight: 20
 
 ## Works today {#today}
 
-- **The vault** runs on macOS and Linux as a terminal session (`localvault
-  tui`) and as single commands (`localvault sign`, `inspect`, `verify`, …).
+- **The vault** runs on macOS and Linux as a terminal session (`svault tui`) and as single commands (`svault sign`, `inspect`, `verify`, …).
 - **The extension** adds a *LocalVault* account type to WalletChan: it builds
   requests, takes the signed response, verifies it and broadcasts. It also
   sends, discovers and spends Sepolia stealth payments.
@@ -28,8 +27,8 @@ The agreed target design ([DESIGN §17](https://github.com/Donnywork/StealthVaul
 | Desktop app (Wails, HTML/TypeScript) | Unlock, a request queue, review and one-click approval, history and settings in a window. The terminal session and commands stay. |
 | Native messaging link | The extension sends requests straight to the running app through a keyless relay and a local Unix socket. No copy and paste, still no network. A switch in the app turns listening on and off. |
 | Windows support | Windows ports of the terminal and file-locking code; a Windows CI runner. |
-| Packaging | Signed installers per OS with published checksums; `stealthvault browser install` registers the link with Chrome. |
-| Rename | Binary `stealthvault`, variable `STEALTHVAULT_FILE`, extension name *StealthVault Wallet*. Existing vault files keep working. |
+| Packaging | Signed installers per OS with published checksums; `svault browser install` registers the link with Chrome. |
+| Rename | Extension name *StealthVault Wallet* and the remaining *LocalVault* wording; the command is already `svault`. Existing vault files keep working. |
 
 ```mermaid
 flowchart LR

@@ -9,9 +9,9 @@ file, a pipe or an interactive paste; passwords and approval codes always come
 from the terminal (`/dev/tty`).
 
 ```bash
-localvault sign                          # paste interactively
-localvault sign -o response.json request.json
-pbpaste | localvault sign -o response.json && pbcopy < response.json
+svault sign                          # paste interactively
+svault sign -o response.json request.json
+pbpaste | svault sign -o response.json && pbcopy < response.json
 ```
 
 For the clipboard pipeline on macOS, type the command first, then copy the
@@ -20,8 +20,8 @@ request from the extension, then press Enter.
 ## Review without signing {#inspect}
 
 ```bash
-localvault inspect request.json                        # built-in default limits
-localvault inspect -vault personal.lvault request.json # this vault's limits
+svault inspect request.json                        # built-in default limits
+svault inspect -vault personal.lvault request.json # this vault's limits
 ```
 
 `inspect` prints the same review and any `REFUSED:` reasons, and never signs.
@@ -43,7 +43,7 @@ and the correct hash. Any independent tool such as Foundry's
 ## Choosing the vault file {#vault-file}
 
 Put `-vault FILE` before positional arguments. Without it the vault uses
-`$LOCALVAULT_FILE`, or else `LocalVault/personal.lvault` under your user
+`$SVAULT_FILE`, or else `LocalVault/personal.lvault` under your user
 config directory (`~/Library/Application Support` on macOS, `$XDG_CONFIG_HOME`
 or `~/.config` on Linux).
 

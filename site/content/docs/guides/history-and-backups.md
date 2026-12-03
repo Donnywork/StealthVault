@@ -22,8 +22,8 @@ re-verifies every record.
 ## Clearing history {#clear}
 
 ```bash
-localvault history clear -vault personal.lvault -older-than 30d
-localvault history clear -vault personal.lvault -all
+svault history clear -vault personal.lvault -older-than 30d
+svault history clear -vault personal.lvault -all
 ```
 
 The preview shows the file path, the cutoff in local time and the counts
@@ -37,7 +37,7 @@ copy:
 
 ```bash
 cp personal.lvault 'backup 2026-12-03.lvault'
-localvault verify 'backup 2026-12-03.lvault'
+svault verify 'backup 2026-12-03.lvault'
 ```
 
 `verify` unlocks the copy read-only and checks every key, profile, setting and
@@ -50,12 +50,12 @@ that session refuses its next save and asks you to reopen the file.
 ## Moving one account {#export}
 
 ```bash
-localvault export -vault personal.lvault -format v3 0xYourAddress account.json
-localvault import -vault other.lvault account.json
+svault export -vault personal.lvault -format v3 0xYourAddress account.json
+svault import -vault other.lvault account.json
 ```
 
 `export` writes one ordinary account under its own password, which it asks
 for in the terminal. Use `-format v3` for the standard Web3 Secret
-Storage format that geth and Foundry read. `localvault import FILE` adds an
+Storage format that geth and Foundry read. `svault import FILE` adds an
 account from either format. An export never includes stealth profiles or
 history; copy the whole vault for those.

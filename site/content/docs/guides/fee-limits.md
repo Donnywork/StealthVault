@@ -30,8 +30,8 @@ flags a high limit and refuses one above your setting.
 ## Changing a limit {#change}
 
 ```bash
-localvault config -vault personal.lvault                    # show and explain
-localvault config -vault personal.lvault set maxGas 150000  # change one
+svault config -vault personal.lvault                    # show and explain
+svault config -vault personal.lvault set maxGas 150000  # change one
 ```
 
 Or choose `config` in the unlocked session. The vault shows the old and new

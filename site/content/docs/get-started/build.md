@@ -11,12 +11,12 @@ weight: 20
    cd StealthVault
    ```
 
-1. Build the vault. `OUT_DIR` is where the `localvault` binary and the
+1. Build the vault. `OUT_DIR` is where the `svault` binary and the
    `lvtool` helper go; the directory is created if needed.
 
    ```bash
    make -C vault build OUT_DIR="$HOME/stealthvault"
-   "$HOME/stealthvault/localvault" version
+   "$HOME/stealthvault/svault" version
    ```
 
    Without `OUT_DIR`, the build asks for a directory in the terminal.

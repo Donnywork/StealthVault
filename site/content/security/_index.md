@@ -69,11 +69,11 @@ go test -run TestNoNetworkingPackages -v .
 
 ```bash {tab="macOS: deny all network"}
 nonet() { sandbox-exec -p '(version 1)(allow default)(deny network*)' "$@"; }
-nonet ./localvault tui     # works exactly as without the sandbox
+nonet ./svault tui     # works exactly as without the sandbox
 ```
 
 ```bash {tab="Linux: no network namespace"}
-unshare -rn ./localvault tui   # a new user and network namespace with no interfaces
+unshare -rn ./svault tui   # a new user and network namespace with no interfaces
 ```
 
 The planned desktop window adds a web view, so the release process adds a

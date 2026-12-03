@@ -25,7 +25,7 @@ The keys are gone. There is no seed phrase and no recovery service. Keep
 copies of the file and remember the password.
 
 **Can I import a key from MetaMask or geth?**
-Yes, from a Web3 v3 (or v1) key file: `localvault import FILE`. Only use keys
+Yes, from a Web3 v3 (or v1) key file: `svault import FILE`. Only use keys
 that have never held real funds.
 
 **Why does the vault refuse my first transfer to a new address?**

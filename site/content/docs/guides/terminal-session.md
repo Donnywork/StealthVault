@@ -4,12 +4,12 @@ description: Unlock once, then sign, browse history and manage accounts from one
 weight: 10
 ---
 
-`localvault tui` opens a menu-driven session. You unlock the vault once; each
+`svault tui` opens a menu-driven session. You unlock the vault once; each
 signature still needs its own review and approval code.
 
 ```bash
-localvault tui                         # default vault file
-localvault tui -vault ./personal.lvault
+svault tui                         # default vault file
+svault tui -vault ./personal.lvault
 ```
 
 Type a command at the `>` prompt and press Enter. Empty Enter shows a fresh

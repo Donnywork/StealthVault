@@ -26,8 +26,8 @@ only after you approve.
 {.cards}
 
 > [!NOTE] Names in this release
-> The desktop vault was called **LocalVault** and the extension is based on
-> **WalletChan**. The rename to StealthVault is in progress, so today the
-> binary is `localvault`, the variable is `LOCALVAULT_FILE`, and the
-> extension's screens still say *WalletChan* and *LocalVault*. These docs use
-> the names you will actually see.
+> The vault's command is `svault` (formerly `localvault`) and its vault-file
+> variable is `SVAULT_FILE`. The desktop vault was called **LocalVault** and
+> the extension is based on **WalletChan**; until their rename is finished,
+> the extension's screens and some vault messages still say *WalletChan* and
+> *LocalVault*. These docs use the names you will actually see.
