@@ -48,7 +48,7 @@ StealthVault/
     vault.yml             paths: vault/**, fixtures/**         Go: make check (macOS, Linux; Windows later)
     extension.yml         paths: walletchan/**, fixtures/**    pnpm install, typecheck, test:sa1 (+ lint after ROADMAP W2)
     integration.yml       envelope round-trip both ways (added in ROADMAP P6)
-    site.yml              hugo build, deploy to GitHub Pages (added in ROADMAP S1)
+    site.yml              paths: site/**                       make site; deploys to GitHub Pages from main
   vault/                  Go module (path renamed in ROADMAP M2)
   walletchan/             squashed subtree of upstream + our changes; own pnpm workspace, lockfile, patches/
     CHANGES.md            our modifications, dated

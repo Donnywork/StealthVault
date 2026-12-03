@@ -1,0 +1,22 @@
+sections: [hero, cta]
+
+hero:
+  align: center
+  eyebrow: Open source · Sepolia testnet
+  title_lines:
+    - words: [{ text: The browser handles the internet. }]
+    - words: [{ text: The vault handles the keys. }]
+  lead: >-
+    StealthVault is a private Ethereum wallet split in two: a browser
+    extension that talks to the network, and an offline desktop vault that
+    holds the keys and signs.
+  actions:
+    - { label: Read the docs, url: docs/, icon: fa-solid fa-book, style: primary }
+    - { label: GitHub, url: 'https://github.com/Donnywork/StealthVault', external: true, icon: fa-brands fa-github, style: ghost }
+
+cta:
+  title: Testnet only, for now.
+  text: StealthVault signs Ethereum Sepolia transactions. Use fresh test keys; never move real funds into it.
+  label: Read the docs
+  url: docs/
+  style: primary

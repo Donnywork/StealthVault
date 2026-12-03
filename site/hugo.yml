@@ -1,0 +1,63 @@
+# StealthVault website (Hugo + OINK v1.8.0, pinned in go.mod).
+# English only. The theme's network features (analytics, comments, remote
+# fonts) stay off: nothing is fetched by the browser from third parties.
+
+title: StealthVault
+baseURL: https://donnywork.github.io/StealthVault/
+defaultContentLanguage: en
+enableGitInfo: true
+enableRobotsTXT: true
+timeZone: UTC
+
+languages:
+  en:
+    label: English
+    locale: en-US
+    weight: 1
+    title: StealthVault
+    params:
+      description: >-
+        A private Ethereum wallet split in two: a browser extension that talks
+        to the internet, and an offline desktop vault that holds the keys.
+
+# OINK's Markdown components depend on these Goldmark settings.
+markup:
+  goldmark:
+    renderer:
+      unsafe: true
+    parser:
+      attribute:
+        block: true
+      wrapStandAloneImageWithinParagraph: false
+  highlight:
+    noClasses: false
+
+outputs:
+  home: [HTML, RSS, markdown, LLMS]
+  page: [HTML, markdown]
+  section: [HTML, RSS, print, markdown]
+
+params:
+  offline_search: true
+  copyright:
+    authors: StealthVault contributors · content CC BY 4.0
+    from_year: 2026
+  footer_center_info: ''
+
+  github_repo: https://github.com/Donnywork/StealthVault
+  github_branch: main
+  github_subdir: site
+
+  ui:
+    preset: paper
+    preset_menu: [paper, slate, ink, terminal]
+    dark_mode: true
+    theme_color: '#14406a'
+    section_index: cards
+    sidebar_menu_foldable: true
+    sidebar_icon_policy: groups
+    backlinks: true
+
+module:
+  imports:
+    - path: github.com/pgsty/oink
