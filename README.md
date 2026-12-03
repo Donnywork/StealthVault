@@ -101,9 +101,10 @@ edition), Node + pnpm for the extension only.
 ## Workflow
 
 ### Branches
-- `main` is always releasable; changes land by PR or, when the maintainer
-  says so, by a local rebase/fast-forward. History stays linear except for
-  WalletChan subtree syncs.
+- `main` is always releasable; every change lands by PR, merged with a merge
+  commit (no squash or rebase-merge), so commit IDs never change and each PR
+  stays one revertable unit. Rules for updating and stacking branches are in
+  `AGENTS.md`.
 - Commits use `type(scope): description` with a bullet-point body; see
   `AGENTS.md` for types and scopes.
 - One PR may span components (e.g. an envelope change with its vault and
