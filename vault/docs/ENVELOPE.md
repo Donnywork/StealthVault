@@ -7,8 +7,11 @@ account) and the LocalVault vault. The same JSON is moved by copy-paste
 (syntax) and [`internal/signer`](../internal/signer) (transaction semantics
 and response verification).
 
-The Go CLI and WalletChan use v1 for copy-paste `signTransaction`. The unlocked TUI also accepts `stealthScan` in its Stealth menu. The Go parser rejects `ping` and `getAccounts`, which
-are reserved for M3. The envelope version is independent of the
+The Go CLI and WalletChan use v1 for copy-paste `signTransaction`. The unlocked TUI also accepts `stealthScan` in its Stealth menu. `ping`, `getAccounts` and
+error responses over native messaging are specified in
+[Native messaging (M3)](#native-messaging-m3); the Go parser still rejects
+`ping` and `getAccounts` until ROADMAP P7. Test vectors are in
+[`fixtures/envelope/`](../../fixtures/envelope). The envelope version is independent of the
 [native vault format](../README.md#key-storage).
 
 ## Encoding
@@ -155,8 +158,73 @@ batch before advancing the scan checkpoint.
 
 Exactly one of `result` and `error` is present. `code` and `message` are
 strings. The CLI emits no response when the user rejects a request.
-WalletChan treats an error response as a failed request. Returning errors
-over Native Messaging is planned for M3.
+WalletChan treats an error response as a failed request. Over native
+messaging the vault returns errors with the codes in
+[Error codes](#error-codes).
+
+## Native messaging (M3)
+
+Chrome starts `svault native-host`, a keyless relay that forwards each
+message to the running app over a local socket (DESIGN §17.2). The envelopes
+are the same v1 JSON as copy-paste.
+
+- **Framing.** Chrome prefixes each message with its length as a 4-byte
+  unsigned integer in native byte order. The body is one envelope; the
+  32 768-byte limit applies in both directions.
+- **Matching.** Every request gets exactly one response with the same `id`.
+  Responses may arrive in any order. The extension keeps `id`s unique among
+  its outstanding requests.
+- **Unreadable request.** If the `id` cannot be read, the receiver sends
+  nothing and closes the connection; the extension fails every outstanding
+  request.
+- **Availability.** `ping` and `getAccounts` are answered only while the app
+  is unlocked and listening. When the app is not running or listening is off,
+  the relay answers every request with `unavailable` and never starts the app.
+
+### `ping`
+
+```json
+{"v":1,"id":"0d3a4f6c2b1e49a8b7c6d5e4f3a2b1c0","method":"ping"}
+```
+
+```json
+{"v":1,"id":"0d3a4f6c2b1e49a8b7c6d5e4f3a2b1c0","result":{"ready":true}}
+```
+
+No `params`. Success means the app is unlocked and listening; otherwise the
+response is `unavailable` or `locked`.
+
+### `getAccounts`
+
+```json
+{"v":1,"id":"5c8e2a7f9b0d4e6a8c1f3b5d7e9a2c4f","method":"getAccounts"}
+```
+
+```json
+{"v":1,"id":"5c8e2a7f9b0d4e6a8c1f3b5d7e9a2c4f","result":{"accounts":["0xeD8d1d9b6995297bCEB0D42Ac782d4bF15E4103c","0x7f7d3Bae345AE700dCdA65D1b1f98F43835a17c4"]}}
+```
+
+No `params`. The app asks the user once per unlocked session before
+revealing addresses; a refusal is `rejected`. `accounts` lists the vault's
+ordinary accounts in vault order as EIP-55 addresses, and may be empty.
+Stealth addresses are never listed.
+
+### Error codes
+
+| `code` | Sent by | Meaning |
+| --- | --- | --- |
+| `unavailable` | relay | App not running, or listening is off |
+| `locked` | app | Vault is locked |
+| `rejected` | app | User rejected the request |
+| `refused` | app | Policy or limits refuse the request, or a swap quote expired |
+| `invalid` | app | Request is malformed or uses an unsupported method |
+| `busy` | app | Too many pending requests |
+| `internal` | app | Anything else, such as history that cannot be saved |
+
+`code` is one of the values above; readers treat an unknown code as a failed
+request. `message` is plain English text of at most 500 characters for the
+user. It may echo request values, so the extension renders it as text, never
+as HTML.
 
 ## Verifying a response (WalletChan side)
 
