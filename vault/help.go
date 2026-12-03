@@ -5,6 +5,8 @@ import (
 	"flag"
 	"fmt"
 	"io"
+
+	"github.com/Donnywork/localvault/internal/keystore"
 )
 
 // Keep each command's help and entry point together.
@@ -85,11 +87,10 @@ func printUsage(w io.Writer) {
 	for _, cmd := range commands() {
 		fmt.Fprintf(w, "  %-52s %s\n", cmd.synopsis(), cmd.description)
 	}
-	fmt.Fprint(w, `
-Run svault help COMMAND for its arguments and flags.
-For vault commands, place -vault FILE before positional arguments.
-The default is $SVAULT_FILE or LocalVault/personal.lvault under your OS user config directory.
+	fmt.Fprintf(w, "\nRun %s help COMMAND for its arguments and flags.\n", progName)
+	fmt.Fprintf(w, `For vault commands, place -vault FILE before positional arguments.
+The default is $%s or LocalVault/personal.lvault under your OS user config directory.
 Signing requests can come from a file, piped stdin or an interactive paste.
 Passwords and approvals are read from the terminal. To browse Transaction history, unlock the TUI and type history.
-`)
+`, keystore.EnvFile)
 }

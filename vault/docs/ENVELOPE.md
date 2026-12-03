@@ -106,7 +106,7 @@ The unlocked vault independently derives the signing address from the owner and 
 
 ### `personal_sign` request and response
 
-The unlocked terminal's `sign` action and the `localvault sign` command accept a v1 envelope with method `personal_sign`. Its params contain `chainId` 11155111, the signing address in `from`, the same `stealth` object as a transaction and `message` containing 1–4,096 UTF-8 bytes encoded as 0x-prefixed hex. LocalVault verifies ownership, shows the message with terminal controls escaped, and requires interactive confirmation. The signature uses the EIP-191 personal-message prefix and byte length. Its cryptographic scope is independent of chain ID.
+The unlocked terminal's `sign` action and the `svault sign` command accept a v1 envelope with method `personal_sign`. Its params contain `chainId` 11155111, the signing address in `from`, the same `stealth` object as a transaction and `message` containing 1–4,096 UTF-8 bytes encoded as 0x-prefixed hex. LocalVault verifies ownership, shows the message with terminal controls escaped, and requires interactive confirmation. The signature uses the EIP-191 personal-message prefix and byte length. Its cryptographic scope is independent of chain ID.
 
 The reply carries the original `v` and `id` and `result.signature` with 65 bytes and recovery ID 27 or 28. WalletChan recovers the expected signing address from the exact message bytes before returning the signature. Transaction history remains reserved for transactions. The unlocked terminal offers `copy`, `show` and `save` for the last message response.
 

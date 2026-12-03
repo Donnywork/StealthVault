@@ -500,7 +500,7 @@ then `fsync`s the directory.
 
 ## 12. Terminal I/O safety (`internal/tty`)
 
-- All interaction uses `/dev/tty`, so `pbpaste | localvault sign | pbcopy`
+- All interaction uses `/dev/tty`, so `pbpaste | svault sign | pbcopy`
   still prompts.
 - **Flush before every prompt** (`TIOCFLUSH`/`TCFLSH`): typed-ahead or pasted
   text cannot answer a later prompt.
