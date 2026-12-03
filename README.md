@@ -227,16 +227,6 @@ Audience: people who want to **understand** StealthVault and **download** it.
   native-messaging manifest pins the extension ID, so releases use the Web
   Store ID and development uses a fixed `key` in the dev manifest.
 
-## Why this layout
-
-| Option | Upstream sync | Cross-component change | Size | Upstream PRs | Verdict |
-| --- | --- | --- | --- | --- | --- |
-| **Subtree, `--squash`, added from upstream** | `git subtree pull --squash`; correct 3-way merge | One PR | Small; 2 commits per sync | `format-patch --relative` onto the fork | **Chosen** |
-| Subtree, full history | Same | One PR | +107 MB, ~1,170 upstream commits in `git log` | `subtree split` (slow) | Rejected: noise and size |
-| Submodule → fork | Sync in fork, bump pointer | Two PRs | Small | Easy | Rejected: no atomic changes, `--recursive` clones |
-| Repo is the WalletChan fork | `git merge upstream/master` | One PR | Largest | Easy | Rejected: upstream root files collide with ours |
-| Separate repos | Normal fork | Three repos | — | Easy | Rejected: not one repository |
-
 ## Decided
 
 - Names: **StealthVault** (desktop app, binary `svault`, repo
