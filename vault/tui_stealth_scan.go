@@ -16,6 +16,9 @@ type scanProfiles interface {
 
 func matchScanRequest(v scanProfiles, req *envelope.ScanRequest) ([]envelope.Match, error) {
 	owners := v.StealthAccounts()
+	if len(req.Announcements) > 0 && len(owners) == 0 {
+		return nil, errors.New("this vault has no stealth profiles. Open the vault containing the recipient's stealth profile and scan this request again")
+	}
 	var matches []envelope.Match
 	seen := make(map[common.Address]common.Address)
 	for _, ann := range req.Announcements {
@@ -42,7 +45,7 @@ func matchScanRequest(v scanProfiles, req *envelope.ScanRequest) ([]envelope.Mat
 }
 
 type scanTerminal interface {
-	ReadScanPaste(string, int) ([]byte, error)
+	ReadPaste(string, int, bool) ([]byte, error)
 	Printf(string, ...any) error
 	Copy([]byte) (bool, error)
 	ReadLine(string) (string, error)
@@ -53,7 +56,7 @@ func (s *vaultSession) scanStealth() error {
 }
 
 func scanToClipboard(terminal scanTerminal, profiles scanProfiles) error {
-	data, err := terminal.ReadScanPaste("Paste the WalletChan scan request and press Enter (blank Enter to go back):", envelope.MaxSize)
+	data, err := terminal.ReadPaste("Paste the WalletChan scan request and press Enter (blank Enter to go back):", envelope.MaxSize, true)
 	if err != nil || len(data) == 0 {
 		return err
 	}
@@ -74,6 +77,11 @@ func scanToClipboard(terminal scanTerminal, profiles scanProfiles) error {
 	}
 	if err := terminal.Printf("Request                %s\n", req.ID); err != nil {
 		return err
+	}
+	if len(req.Announcements) > 0 && len(matches) == 0 {
+		if err := terminal.Printf("\nNo stealth profile in this vault matched this batch. Compare the pasted stealthAddress with the one-time address on your payment.\n"); err != nil {
+			return err
+		}
 	}
 	for _, match := range matches {
 		if err := terminal.Printf("\n  Address  %s\n  Account  %s\n", match.StealthAddress, match.Account); err != nil {

@@ -115,6 +115,8 @@ The reply carries the original `v` and `id` and `result.signature` with 65 bytes
 In the unlocked TUI choose **stealth**, then **scan**. Paste one envelope.
 The vault checks each announcement against every profile using the view tag
 and derived address. It returns only public account and stealth address pairs.
+A vault with no stealth profiles refuses a non-empty batch and produces no
+response; an empty batch still returns `{"matches":[]}`.
 A scan leaves Transaction history and vault storage untouched.
 
 ```json

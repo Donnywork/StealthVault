@@ -15,7 +15,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"strings"
 	"sync"
@@ -222,21 +221,16 @@ func (t *TTY) ReadPaste(prompt string, max int, blankCancels bool) ([]byte, erro
 	if blankCancels {
 		mode = sessionRequest
 	}
-	return t.readRawLine(prompt+"\r\n", max, mode, t.f)
+	return t.readRawLine(prompt+"\r\n", max, mode)
 }
 
 // ReadPath accepts even a fully escaped spelling of a platform-length path.
 func (t *TTY) ReadPath(prompt string) (string, error) {
-	b, err := t.readRawLine(prompt, 4*unix.PathMax+2, pathInput, t.f)
+	b, err := t.readRawLine(prompt, 4*unix.PathMax+2, pathInput)
 	return string(b), err
 }
 
-// ReadScanPaste accepts the same bounded envelope without echoing it beside the result.
-func (t *TTY) ReadScanPaste(prompt string, max int) ([]byte, error) {
-	return t.readRawLine(prompt+"\r\n", max, sessionRequest, io.Discard)
-}
-
-func (t *TTY) readRawLine(prompt string, max int, mode lineMode, echo io.Writer) ([]byte, error) {
+func (t *TTY) readRawLine(prompt string, max int, mode lineMode) ([]byte, error) {
 	t.inputMu.Lock()
 	defer t.inputMu.Unlock()
 	if t.closed {
@@ -254,7 +248,7 @@ func (t *TTY) readRawLine(prompt string, max int, mode lineMode, echo io.Writer)
 	if err := t.prompt(prompt); err != nil {
 		return nil, err
 	}
-	return readInput(t.source(), echo, max, mode)
+	return readInput(t.source(), t.f, max, mode)
 }
 
 func (t *TTY) source() *terminalSource {

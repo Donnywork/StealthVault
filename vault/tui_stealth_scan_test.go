@@ -50,7 +50,9 @@ type scanTerminalFixture struct {
 	confirmed  bool
 }
 
-func (s *scanTerminalFixture) ReadScanPaste(string, int) ([]byte, error) { return []byte(s.input), nil }
+func (s *scanTerminalFixture) ReadPaste(string, int, bool) ([]byte, error) {
+	return []byte(s.input), nil
+}
 func (s *scanTerminalFixture) Printf(format string, args ...any) error {
 	_, err := fmt.Fprintf(&s.transcript, format, args...)
 	return err
@@ -82,8 +84,8 @@ func TestScanResultMenu(t *testing.T) {
 				t.Fatalf("missing %q", label)
 			}
 		}
-		if len(terminal.copies) != 2 || terminal.copies[0] != terminal.copies[1] || strings.Contains(screen, input) {
-			t.Fatal("request echoed or clipboard response changed")
+		if len(terminal.copies) != 2 || terminal.copies[0] != terminal.copies[1] {
+			t.Fatal("clipboard response changed")
 		}
 		if strings.Count(screen, "WalletChan scan response (JSON)\n"+terminal.copies[0]+"\n") != 1 {
 			t.Fatal("the scan must display the same JSON it copies once, before any menu command")
@@ -93,10 +95,17 @@ func TestScanResultMenu(t *testing.T) {
 		}
 	}
 	terminal := &scanTerminalFixture{input: input, confirmed: true, commands: []string{"show", "back"}}
-	if err := scanToClipboard(terminal, &scanFixture{}); err != nil {
+	if err := scanToClipboard(terminal, &scanFixture{owners: []common.Address{owner}}); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Count(terminal.transcript.String(), terminal.copies[0]) != 2 || !strings.Contains(terminal.copies[0], `"matches":[]`) {
 		t.Fatal("show did not reveal the empty result")
+	}
+	if !strings.Contains(terminal.transcript.String(), "No stealth profile in this vault matched this batch") {
+		t.Fatal("missing explanation for an unmatched batch")
+	}
+	terminal = &scanTerminalFixture{input: input}
+	if err := scanToClipboard(terminal, &scanFixture{}); err == nil || !strings.Contains(err.Error(), "no stealth profiles") || len(terminal.copies) != 0 {
+		t.Fatal("a vault without profiles should report the missing profile before returning a result", err)
 	}
 }

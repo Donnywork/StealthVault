@@ -622,9 +622,10 @@ class TestTUI(unittest.TestCase):
                 t.expect(rb"blank Enter to go back\):\r+\n")
                 request = b'{"v":1,"id":"scan1","method":"stealthScan","params":{"chainId":11155111,"announcements":[]}}'
                 response = b'{"v":1,"id":"scan1","result":{"matches":[]}}'
-                t.line(request)
-                transcript = t.expect(rb"(?s)(.*?)Scan complete")[1]
-                self.assertNotIn(request, transcript)
+                os.write(t.fd, request)
+                t.expect(re.escape(request))
+                t.line(b"")
+                t.expect(b"Scan complete")
                 t.expect(rb"Announcements checked  0\r+\nMatching addresses     0")
                 t.expect(re.escape(response))
                 t.expect(re.escape(b"\x1b]52;c;" + base64.b64encode(response) + b"\x07"))

@@ -12,9 +12,9 @@
 > | `706b199` | TUI saves an **empty vault** once a new password is confirmed; Setup state removed |
 > | `82c5fbc` | Tests for empty-vault save retries and snapshot validation |
 >
-> **Not yet merged (WIP patch, 2026-12-03):** `tty.ReadScanPaste` removed (scan pastes now
-> echo); a non-empty scan against a vault without stealth profiles is an
-> error; an unmatched batch gets an explanation.
+> **Changed since import (2026-12-03):** `tty.ReadScanPaste` removed (scan
+> pastes now echo); a non-empty scan against a vault without stealth profiles
+> is an error; an unmatched batch gets an explanation.
 >
 > `vault/docs/VAULT_FORMAT.md` and `vault/docs/ENVELOPE.md` are normative and win over
 > byte layouts repeated here. §16 lists suggestions; §17 is the agreed target
@@ -353,6 +353,10 @@ self-recovered before release; cached for the session, not stored in history.
   vectors from the public SDK (`internal/stealth/testdata/sdk_vectors.json`).
 - Scanning checks every announcement against every profile; an address
   matching two owners is an error. Nothing is written to the vault.
+- A non-empty batch in a vault with no stealth profiles is refused with a
+  hint to open the vault holding the recipient's profile. A batch with no
+  matches explains how to compare the pasted `stealthAddress` with the
+  payment's one-time address.
 
 ---
 
@@ -506,8 +510,8 @@ then `fsync`s the directory.
   printable ASCII, Backspace, Ctrl-C/Ctrl-D abort. After Enter it **drains
   until 500 ms of quiet**; any non-whitespace tail (`envelope⏎yes⏎…`) rejects
   the paste.
-- `ReadScanPaste` (at `7859bb2`): same without echo; removed by the
-  uncommitted change.
+- Scan requests use `ReadPaste` too and are echoed like signing requests
+  (the non-echoing `ReadScanPaste` was removed on 2026-12-03).
 - `ReadPath`: printable Unicode, Ctrl-U/Ctrl-W; `parsePath` handles shell
   escapes, single quotes, Go-quoted receipts and `~/`.
 - `ConfirmCode`: 4 characters from `ACDEFHJKMNPRTUVWXY3479`,
