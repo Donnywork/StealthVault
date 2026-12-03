@@ -7,7 +7,7 @@ RUFF := $(TOOL_DIR)/bin/ruff
 # Include platform-specific Go files on either OS.
 GO_FILES = find . -type d \( -name .git -o -name .tools -o -name vendor \) -prune -o -type f -name '*.go'
 
-.PHONY: help check build fmt fmt-check lint test test-go test-pty
+.PHONY: help check build release release-gui release-nogui fmt fmt-check lint test test-go test-pty
 
 help: ## List available commands
 	@printf 'Usage: make <command>\n\n'
@@ -18,6 +18,19 @@ export OUT_DIR
 build: override OUT_DIR := $(value OUT_DIR)
 build: ## Build svault and lvtool (optional: OUT_DIR=path)
 	@sh scripts/build.sh
+
+release: release-gui release-nogui ## Build both release binaries for the host platform
+
+release-gui release-nogui: override OUT_DIR := $(value OUT_DIR)
+release-gui release-nogui: export VERSION ?= $(shell git describe --tags --match 'vault-v*' --always --dirty)
+release_flags = -trimpath -buildvcs=true -ldflags "-s -w -X main.version=$${VERSION:?missing release version}"
+release_dir = $${OUT_DIR:-dist}/$$(go env GOOS)-$$(go env GOARCH)
+
+release-gui: ## Build the native desktop binary
+	CGO_ENABLED=1 go build -tags production $(release_flags) -o "$(release_dir)/svault" .
+
+release-nogui: ## Build the terminal binary (supports GOOS and GOARCH)
+	CGO_ENABLED=0 go build -tags nogui $(release_flags) -o "$(release_dir)/svault-nogui" .
 
 check: fmt-check lint test ## Run the same checks as CI
 

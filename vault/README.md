@@ -33,8 +33,22 @@ and prints its full path when both tools are ready. To choose the directory
 in the command itself, run `make build OUT_DIR="$HOME/lv-m2"`. Without an
 interactive terminal, the default output directory is the repository root.
 
-The vault has no network code. `go test` includes a check that it does not
-link HTTP, TLS, RPC, p2p or process-spawning packages.
+From `vault/`, run `make release` to build both variants under
+`dist/<os>-<arch>/`. Use `make release-gui` for the native `svault` or
+`make release-nogui` for the cgo-free `svault-nogui`. To cross-compile for Linux on AMD64, run
+
+```sh
+make release-nogui GOOS=linux GOARCH=amd64
+```
+
+Both targets accept `OUT_DIR` and `VERSION`. By default, `svault version`
+in a release reports the Git description based on `vault-v*` tags, or the
+commit ID, with a `-dirty` suffix for tracked changes. The desktop build
+points to `svault tui` until the Wails window is available. With no
+arguments the terminal build prints command help and exits with status 2.
+
+The vault has no network code. `go test` checks both build variants for
+dependencies on HTTP, TLS, RPC, p2p and process-spawning packages.
 
 ### Development checks
 
@@ -268,13 +282,10 @@ nonet ./svault sign -o resp.json req.json   # unlock, review and type the code
 ## Layout
 
 ```text
-main.go, help.go        CLI commands, argument parsing and help
-approval.go             terminal review and typed-code approval
+main.go                 version and executable entry point
+internal/cli/           command dispatch and help, terminal menus and approval prompts
 internal/core/          signing session shared by CLI, TUI and later GUI
 internal/gui/           desktop app JSON API over internal/core
-history_clear.go        shared Transaction history cleanup and confirmation
-tui*.go                 persistent session menu and account actions
-limits.go               config command: explain, show and change gas and fee limits
 internal/envelope/      v1 request/response format, strict parsing
 internal/signer/        tx decoding, M0 policy, review, signing, response verification
 internal/keystore/      encrypted vault (scrypt + AES-256-GCM), export/import

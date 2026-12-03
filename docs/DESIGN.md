@@ -815,6 +815,14 @@ Not adopted: `magpie web` (serves the handler on TCP), its dependency set
 (lipgloss, gRPC, sigstore, …), silent self-update (updates stay manual and
 checksum-verified).
 
+P2 routes an argument-free launch through the build-tagged files in
+`internal/cli`. Until P10 supplies the window, the desktop build directs the
+user to `svault tui` and exits with status 1. The `nogui` build prints CLI
+usage and exits with status 2. Explicit commands share the same dispatcher.
+From `vault/`, `make release` builds the native desktop and cgo-free terminal
+binaries. `make release-nogui GOOS=linux GOARCH=amd64`, for example,
+cross-compiles the latter. Both use the version stamp and flags in §16.1.
+
 ### 17.4 GUI
 
 **Shell:** Wails on the system webview — WebView2 on Windows (no cgo,

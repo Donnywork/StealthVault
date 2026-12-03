@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"errors"
@@ -78,7 +78,7 @@ func cmdVersion(args []string) error {
 	if fs.NArg() != 0 {
 		return usageErr("version takes no arguments")
 	}
-	fmt.Println(progName, version)
+	fmt.Println(progName, buildVersion)
 	return nil
 }
 
