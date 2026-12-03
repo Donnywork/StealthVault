@@ -34,4 +34,5 @@ jobs:
         with:
           go-version-file: vault/go.mod
           cache-dependency-path: vault/go.sum
-      - run: make -j2 check
+      # Password derivation in the Go race suite can starve the timed PTY tests.
+      - run: make check
