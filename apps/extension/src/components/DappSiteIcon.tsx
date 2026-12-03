@@ -1,0 +1,61 @@
+import { Box, Image, Text } from "@chakra-ui/react";
+import { isDarkThemeId, useTheme } from "@/theme";
+import { useSafeImageSources } from "@/hooks/useSafeImageSources";
+
+interface DappSiteIconProps {
+  src?: string | null;
+  fallbackSrc?: string | null;
+  label: string;
+  size?: string;
+  imageSize?: string;
+  hideWhenMissing?: boolean;
+}
+
+/**
+ * Shared dapp favicon treatment. Midnight supplies a light canvas behind
+ * image-backed icons so transparent dark artwork remains visible.
+ */
+export default function DappSiteIcon({
+  src,
+  fallbackSrc,
+  label,
+  size = "38px",
+  imageSize = "24px",
+  hideWhenMissing = false,
+}: DappSiteIconProps) {
+  const { src: resolvedSrc, onError } = useSafeImageSources(src, fallbackSrc);
+  const { themeId } = useTheme();
+  const isDarkTheme = isDarkThemeId(themeId);
+  const showImage = !!resolvedSrc;
+
+  if (hideWhenMissing && !showImage) return null;
+
+  return (
+    <Box
+      boxSize={size}
+      display="flex"
+      alignItems="center"
+      justifyContent="center"
+      bg={showImage && isDarkTheme ? "whiteAlpha.900" : "surface.sunken"}
+      border="1px solid"
+      borderColor="border.subtle"
+      borderRadius="md"
+      overflow="hidden"
+      flexShrink={0}
+    >
+      {showImage ? (
+        <Image
+          src={resolvedSrc || undefined}
+          alt=""
+          boxSize={imageSize}
+          objectFit="contain"
+          onError={onError}
+        />
+      ) : (
+        <Text color="fg.primary" fontSize="sm" fontWeight="700">
+          {label.slice(0, 1).toUpperCase() || "@"}
+        </Text>
+      )}
+    </Box>
+  );
+}

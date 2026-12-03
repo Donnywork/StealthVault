@@ -1,0 +1,64 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+TODO.md
+!_docs/TODO.md
+walletchan.pem
+temp.crx
+_temp/
+
+# dependencies
+node_modules
+/.pnp
+.pnp.js
+
+# cache
+.eslintcache
+.cache
+.turbo
+.ponder
+
+# testing
+/coverage
+apps/extension/preview-qa/
+apps/extension/extension-*-qa/
+
+# production builds
+build
+preview-build
+build-firefox
+dist
+zip
+cws-zip
+.next
+out
+
+# typescript
+*.tsbuildinfo
+
+# misc
+.DS_Store
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Firefox build artifacts
+web-ext-artifacts
+source.zip
+
+# Vercel
+.vercel
+
+# Claude Code local settings (may contain API keys/tokens)
+.claude/settings.local.json
+
+# ERADICATE2 generated init code
+
+# Semgrep static analysis scan output
+static_analysis_semgrep*/

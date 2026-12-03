@@ -1,0 +1,65 @@
+# Third-Party Notices
+
+## MetaMask eth-phishing-detect
+
+WalletChan downloads the domain configuration maintained at
+https://github.com/MetaMask/eth-phishing-detect at runtime.
+
+Copyright (c) MetaMask and contributors.
+
+The configuration repository is made available under the Don't Be a Dick
+Public License, version 1.2 (DBAD). Its license text follows.
+
+WalletChan uses the configuration for phishing warnings, preserves this
+attribution, and does not present the data as its own. The public phishing
+snapshot endpoint redistributes the validated configuration with source
+attribution to support local checks in wallet clients.
+
+### DON'T BE A DICK PUBLIC LICENSE
+
+[Source](https://github.com/philsturgeon/dbad)
+
+> Version 1.2, February 2021
+>
+> Copyright (C) 2018 kumavis
+
+Everyone is permitted to copy and distribute verbatim or modified copies of
+this license document.
+
+> DON'T BE A DICK PUBLIC LICENSE
+> TERMS AND CONDITIONS FOR COPYING, DISTRIBUTION AND MODIFICATION
+
+1. Do whatever you like with the original work, just don't be a dick.
+
+   Being a dick includes - but is not limited to - the following instances:
+
+   1a. Outright copyright infringement - Don't just copy the original
+   work/works and change the name.
+   1b. Selling the unmodified original with no work done what-so-ever, that's
+   REALLY being a dick.
+   1c. Modifying the original work to contain hidden harmful content. That
+   would make you a PROPER dick.
+
+2. If you become rich through modifications, related works/services, or
+   supporting the original work, share the love. Only a dick would make loads
+   off this work and not buy the original work's creator(s) a pint.
+
+3. Code is provided with no warranty. Using somebody else's code and bitching
+   when it goes wrong makes you a DONKEY dick. Fix the problem yourself. A
+   non-dick would submit the fix back or submit a
+   [bug report](https://www.chiark.greenend.org.uk/~sgtatham/bugs.html).
+
+4. If you use code, calling it your own would make you a ROYAL dick.
+   [How to cite a repo](https://academia.stackexchange.com/questions/14010/how-do-you-cite-a-github-repository).
+   Alternatively, even just a comment giving attribution to where you found
+   the code would be OK.
+
+## DeFiLlama
+
+The directory snapshot is derived from DeFiLlama's public protocol metadata
+at https://api.llama.fi/protocols and its curated domain list at
+https://github.com/DefiLlama/url-directory (the `master/domains.json` file).
+Copyright belongs to the respective data contributors. Responses retain source
+URLs; WalletChan does not present upstream listings as its own verification or
+as a guarantee of site safety. DeFiLlama's extension documents its use of these
+sources at https://github.com/DefiLlama/defillama-extension/tree/prod.

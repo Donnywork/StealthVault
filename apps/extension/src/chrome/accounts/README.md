@@ -1,0 +1,43 @@
+# Account audit domain
+
+`../accountStorage.ts` remains the only stable public facade for account
+metadata. This directory also owns the small compatibility, tab-scope, and
+local-signing boundaries whose decisions are pinned to an account identity.
+
+`accountTypePolicy.ts` owns pure general signer classification in an exhaustive
+`ACCOUNT_TYPE_CAPABILITIES` table. Every new `AccountType` needs an explicit row.
+Pending requests and WalletConnect alias its guard; external EIP-712 protection
+and signature confirmation use the same guard/derived types. Reuse these instead
+of adding signer-name lists. Safe and view-only records are not direct signers.
+Feature capabilities, signing dispatch, and runtime authorization remain separate;
+see the account-type extension checklist in `_docs/IMPLEMENTATION.md` and the
+Safe-specific exhaustive matrix in `../safe/accountTypePolicy.ts`.
+
+Review in dependency order:
+
+1. `authorization.ts` — optional master-epoch assertion at commit boundaries.
+2. `repository.ts` — the `accounts` record, address normalization, queries,
+   ordering, and display names.
+3. `selectionStorage.ts` — synced global selection, device-local tab selection and stale-ID repair.
+   `tabSelectionRepository.ts` owns the locked local map and idempotent legacy-sync migration.
+4. `bankrStorage.ts` — atomic Bankr account + prepared encrypted credential
+   metadata commits.
+5. `localStorage.ts` — private-key/view-only metadata add/remove/reset.
+6. `seedStorage.ts`, `seedGroupStorage.ts` — derived-account/group metadata.
+   `seedRemoval.ts` counts regular and Bunker references together, clears removed
+   Bunker records and deletes the phrase/group on final-account removal.
+7. `legacyMigration.ts` — serialized pre-multi-account compatibility commit.
+8. `tabResolver.ts` — connected/pending-dapp-only per-tab selection policy.
+9. `localEffectBoundary.ts` — final ID/type/address revalidation immediately
+   before an irreversible local signer effect.
+10. `localKeyResolver.ts` — requested-account-only key cache lookup, native
+    Never-session recovery, and legacy/current vault decryption orchestration.
+
+The repository layer must not import mutation modules. Only
+`localKeyResolver.ts` may request decrypted signing material, and it returns one
+account-bound key rather than a bulk vault. Storage keys and record shapes are
+defined in `_docs/STORAGE.md` and are unchanged by this folder organization.
+
+The same exhaustive table declares force-inclusion transport and batch support.
+`forceInclusion/rawSigner.ts` separately requires a dispatch factory for every
+raw-capable type; a capability flag alone cannot implement signing.

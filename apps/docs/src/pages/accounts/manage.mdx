@@ -1,0 +1,76 @@
+---
+title: Manage WalletChan accounts
+description: Switch, rename, reorder, inspect, export, derive, and remove WalletChan accounts, with guidance on seed groups, linked owners, and account access.
+---
+
+# Manage accounts
+
+Open the account identity at the top of the wallet or go to **Settings →
+Accounts**.
+
+## Switch accounts
+
+The account picker changes the active WalletChan account. A connected dapp may
+have its own approved account set and per-tab selection, so switching the
+wallet does not silently expose an unapproved address to the page.
+
+Pending requests are pinned to the account that received them. Switching
+accounts does not transfer a request to another signer.
+
+## Rename and reorder
+
+Use account settings to change a local label. Drag the accessible reorder
+handle to change account order. Seed-group and Safe metadata remain attached to
+the account.
+
+## Inspect and copy
+
+Account identity controls provide the full address, copy action, QR code, and
+links to configured chain explorers or supported portfolio dashboards. Public
+names and avatars are best-effort labels; always verify the address for a
+high-value action. Cached names and avatars stay visible while WalletChan
+refreshes them in the background. Use **Refresh ENS Data** in account settings
+to request a fresh lookup.
+
+Public identity lookups resolve each address separately. Account pickers
+request fresh names and avatars for visible rows, so scrolling can reveal
+labels gradually. RPC providers and image hosts can still observe individual
+requests. See [public identity privacy](/security/overview#public-identity-and-site-checks).
+
+## Add or derive
+
+Choose **Add account** to import a private key or seed phrase, derive another
+seed address, connect Ledger or Trezor, add view-only, import a discovered Safe,
+create or restore a [Safe Bunker](/accounts/safe-bunker), or connect
+an optional Bankr account.
+
+## Reveal local secrets
+
+Private-key and seed-phrase reveal actions require a live master-password
+authorization. Passkey sessions may still ask for recovery proof for some
+factor changes. Agent-password sessions cannot reveal secrets.
+
+## Remove an account
+
+WalletChan checks active dapp permissions, pending requests, account-type
+dependencies, and protected local data before removal. Removal never moves
+funds or deletes an onchain account. Back up local secrets first.
+
+## Saved seed groups
+
+**Add account** lists saved seed groups above the new-account choices. Use the
+group's **+ Add** action to derive another address. **Seed phrase** opens the
+generate/import choice directly. Master authorization still protects access.
+
+Per-tab account selections stay on this device. Upgrading preserves existing
+selections without using browser sync quota for new tab mappings.
+
+Safe Bunker removal uses its own security controls and can be blocked by pending
+requests or unresolved signed operations. Back up the shared source phrase
+before removing the last account that uses it.
+
+## Related guides
+
+- [Compare WalletChan account types](/accounts/account-types)
+- [Back up keys, phrases, and account access](/security/backups)
+- [Check feature behavior by account type](/reference/account-behavior)

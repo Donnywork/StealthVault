@@ -1,0 +1,100 @@
+---
+title: Safe multisig accounts
+description: Import an existing Safe multisig into WalletChan, link an eligible owner, and review proposals, approvals, execution, and multisig signing limits.
+---
+
+# Safe multisig accounts
+
+WalletChan can discover and import Safe accounts controlled by one of your
+signing accounts on supported networks.
+
+## Discover and import
+
+Open **Add account → Safe** and choose an eligible owner account. WalletChan
+checks configured Safe services and onchain ownership, prioritizes active Safes,
+and presents verified candidates. Select the Safe and networks you want to
+track.
+
+## Home and security state
+
+A Safe account shows its Safe identity, owner/threshold information, supported
+chain status, and pending proposal count. If ownership or deployment state
+cannot be verified, WalletChan limits actions and shows what needs attention.
+
+## Propose, approve, and execute
+
+Safe transaction reviews show the proposed calls, estimated financial impact,
+nonce, existing confirmations, threshold, and execution readiness.
+
+- **Propose** creates a Safe transaction through an eligible owner.
+- **Approve** adds the selected owner's confirmation.
+- **Execute** submits after the threshold and current Safe state allow it.
+
+When only your signature is missing and the proposal's nonce is executable, an
+eligible private-key, seed-phrase, Ledger, or Trezor owner can choose **Sign & Execute**.
+This pays native execution gas from that owner. The action menu retains
+**Sign offchain**; Bankr owners can approve but cannot use combined execution.
+
+Requests groups pending proposals by network and nonce, including competing
+proposals. Future-nonce requests can collect approvals but wait for earlier
+nonces before execution. Submitted transactions move to Activity, where
+completed entries show read-only transaction details. Refresh to reconcile
+onchain and service state when another owner acts outside WalletChan.
+
+If you use a custom Ethereum RPC, receipt checks stay on that endpoint even if
+it is unavailable. Restore it or choose another trusted endpoint, then refresh;
+see [custom Ethereum RPC behavior](/settings/networks-and-rpcs#custom-ethereum-rpc-during-outages).
+
+## Transaction warnings
+
+External owner signatures and imported proposals can authorize more than the
+visible transfer. WalletChan shows a red warning in the bottom decision area for
+risky delegatecalls and enabled gas reimbursement. Open the warning and check
+**I understand** before **Sign**, **Sign offchain**, or **Execute** becomes available.
+Changing the reviewed request, payment fields, chain, owner, or action requires
+fresh acknowledgement.
+
+- **Delegatecall** lets another contract's code run with the Safe's authority.
+  An official MultiSend address alone is insufficient: its complete batch must
+  contain only ordinary CALL operations on a recognized deployment for that chain.
+  Nested delegatecalls and unverifiable batches retain the warning.
+- **Gas reimbursement** authorizes an additional execution-cost payment from the
+  Safe when its signed `gasPrice` is nonzero. **Payment details** identifies the
+  asset and recipient; a zero recipient means the eventual transaction submitter.
+  This payment is separate from the executor's network fee and can also appear
+  on a rejection proposal.
+
+Imported proposals keep their original signed fields and transaction hash.
+The warning does not estimate the payment or determine whether it is excessive.
+Simulation may omit the payment, so an apparently clean simulation does not
+remove the warning. Ordinary calls can still contain harmful approvals or Safe
+configuration changes; no warning is a guarantee of safety.
+
+## Dapp connections and owner signatures
+
+An imported Safe can connect to an injected-provider dapp even when it is
+observe-only. Connecting exposes its address; proposal approval and execution
+still require eligible owners and verified Safe state. WalletConnect has its
+own account/network eligibility checks.
+
+Signing a personal message or typed data **as the Safe itself** is not supported.
+An eligible owner can sign a dapp's Safe transaction using their own account;
+that owner signature does not by itself satisfy the Safe's threshold.
+
+## Swaps and other actions
+
+Supported WalletChan actions can create Safe proposals instead of directly
+executing an EOA transaction. The Safe's network, module/capability state,
+threshold, and service availability determine what is offered.
+
+## Remove
+
+Removing a Safe from WalletChan removes the local tracked account only. It does
+not change Safe owners, threshold, modules, or onchain funds.
+
+## Related guides
+
+- [Review atomic and sequential batch transactions](/transactions/batches)
+- [Understand gas and fee payment](/transactions/gas-and-fees)
+- [Track Safe proposals in Activity](/wallet/activity)
+- [Compare Safe and owner-account behavior](/reference/account-behavior)

@@ -1,0 +1,117 @@
+# Swap and bridge UI audit map
+
+`SwapView.tsx` is the stable public composition root. It chooses between the
+form, nested chain/token picker, and confirmation screen, and composes the
+feature-local hooks below. Keep it free of RPC/storage implementations.
+
+## Form and presentation
+
+- `SwapFormScreen.tsx` lays out the form and sticky review action.
+  Price-impact warnings use the shared `WarningAcknowledgementPopover` directly
+  above that action; both the button and preparation handler require its checkbox.
+- `SellTokenCard.tsx` owns sell amount, USD mode, balance, and the same compact
+  amber rounded-square slider used by Send.
+- `BuyTokenCard.tsx` owns the read-only quoted output presentation.
+- `SwapQuoteSection.tsx` renders quote details, bridge recovery, ETA, warnings,
+  and slippage settings.
+- `SwapTokenControls.tsx` contains the shared token trigger, address actions,
+  and direction icon.
+- `SwapConfirmation.tsx` reviews staged same-chain and bridge actions.
+- `SwapDecisionSummary.tsx` keeps the pinned signer, shared fee-token selector,
+  and native multi-call gas editor in the non-scrolling confirmation footer.
+- Picker modules (`BridgeChainToken*`, `TokenPicker*`, and `TokenSelector`) own
+  token/chain discovery and selection presentation. The bridge picker uses one
+  token/address search, balance-prioritized network chips, compact popular-token
+  shortcuts, then wallet holdings and the remaining catalog.
+
+Send and Swap/Bridge token discovery share the compact `on <network> v`
+network button. It opens the shared searchable network selector as a nested
+screen; selection updates the owning Send, sell, or receive chain and returns
+to the refreshed token list without committing a token choice.
+For Safe accounts, both sell and receive browsers keep undeployed networks
+visible but disabled, rank verified deployments first, and constrain the
+generic cached-token default to that verified set.
+
+The compact wallet form gives each amount field a full row, keeps its fiat
+conversion inside that field, and separates network and token into compact
+header pills above the amount. Network pills open a searchable vertical browser
+with funded networks ordered by portfolio value, followed by Ethereum and then
+the remaining unfunded networks alphabetically; token pills open holdings and
+catalog discovery for the selected network. The network browser is the shared
+wallet selector also used by Send and homepage portfolio filtering. A
+generic Swap entry starts from the highest-value funded token in the cached
+portfolio, while asset-row entry continues to honor its explicit token. The
+asset-row token is seeded synchronously from the navigation payload so its
+symbol, logo, balance, and price render on the first Swap frame; catalog and
+onchain hydration refresh that same selected asset afterward. The
+form infers same-chain swap versus bridge from the selected pair, keeps route
+and fee detail behind the minimum-received disclosure, and leaves custom
+slippage available in its bottom sheet. Amber is reserved for active routing
+controls and the sticky review commitment.
+
+Presentation modules receive state and callbacks. They must not add runtime
+message, RPC, or storage effects except the existing explorer/copy actions in
+`SwapTokenControls.tsx`.
+
+## State and effects
+
+- `useSellTokenData.ts` loads the cross-chain catalog and hydrates missing sell
+  balances/prices. It retains a 200-asset interaction projection and pins
+  native/custom/recent/selected assets before live balance verification.
+- `useBuyTokenData.ts` resolves selected buy-token metadata and price.
+- `useSwapAmount.ts` owns amount-mode and balance-slider transformations.
+- `useSwapSlippage.ts` owns the `swapSlippageBps` sync-storage preference.
+- `useSwapQuotes.ts` owns debounced 0x/Bungee indicative quotes and destination
+  native-token recovery metadata.
+- `useSwapPriceImpactDecision.ts` binds the footer checkbox/disclosure to the
+  exact quote, account, token pair, amounts, prices, chains, slippage, loading,
+  and picker state. Changes reset acknowledgement synchronously, including
+  changing away and back. The existing >3% warning and >10% critical thresholds
+  remain; missing price data still yields no price-impact decision.
+- `useImpersonatedSwapPolicy.ts` mirrors the exact selected-RPC developer flag
+  for confirmation presentation; the background remains authoritative.
+- `usePreparedSwap.ts` stages confirmation state and coordinates preparation
+  and final execution. Its independent firm-quote impact decision uses the
+  prepared sell/buy amounts and prices. A new request resets acknowledgement;
+  refresh/cancel invalidates stale callbacks. Both the confirm button and the
+  submission handler require acknowledgement before execution or Safe proposal
+  creation. `SwapPriceImpactNotice.tsx` shares the warning across both screens.
+
+## Transaction boundaries
+
+- `prepareSameChainSwap.ts` obtains a firm quote and stages allowance, Permit2,
+  and swap calls.
+- `prepareBridgeSwap.ts` refreshes the expiring Bungee route and stages approval
+  and bridge calls.
+- `swapBatchPlan.ts` preserves the Bankr atomic, private-key/seed EIP-7702, and
+  sequential fallback decision.
+- `executePreparedSwap.ts` is the irreversible runtime-message boundary for
+  Bankr batch, local EIP-7702, sequential signed execution, quote-bound
+  token-paid execution, and developer-RPC impersonated execution.
+- `swapViewTypes.ts` and `swapViewUtils.ts` contain shared contracts and pure
+  adapters (apart from the documented delegate-status runtime message).
+
+Dependencies point from `SwapView` → hooks/coordinators → preparation/execution
+boundaries. Presentation must not import preparation or execution modules.
+Preserve account pinning and all private-key, seed-phrase, view-only, and Bankr
+branches when changing this domain.
+
+UI architecture tests live under `tests/ui/`; transaction behavior remains
+covered by the existing swap, batch, local-signing, and security suites.
+
+- BunkerSwapConfirmation combines the embedded SwapConfirmation body with the
+  existing BunkerAccountScreen controller. SwapConfirmationActions owns the
+  ordinary EOA/multisig footer; it never owns Bunker signing. Preparation stages
+  one unsigned Bunker intent, preserving the actual account type and firm-quote
+  impact guard. Shared Bunker controls handle gas, rotation and completion.
+  Inline creation retains pending metadata without triggering generic navigation.
+
+Estimated changes for Bunker swaps live inside the shared Transactions collapse.
+The collapse keeps children mounted while closed so simulation still drives the
+Bunker confirmation guard. No separate Request details section is rendered.
+
+`useBunkerSwapPresentation.tsx` reconstructs a reopened Bunker swap using the
+existing SwapConfirmation/price-impact components. It also owns the one-shot
+resume trigger after normal form readiness. Durable context contains inputs,
+never acknowledgement state. Inline and restored Refresh use the same pinned
+account navigation and ordinary firm-quote preparation after unsigned rejection.
