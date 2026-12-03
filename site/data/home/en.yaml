@@ -1,22 +1,146 @@
-sections: [hero, cta]
+sections: [hero, steps, capabilities, cards, faq, cta]
 
 hero:
-  align: center
-  eyebrow: Open source · Sepolia testnet
+  eyebrow: Open source · Ethereum Sepolia testnet
   title_lines:
     - words: [{ text: The browser handles the internet. }]
     - words: [{ text: The vault handles the keys. }]
   lead: >-
-    StealthVault is a private Ethereum wallet split in two: a browser
-    extension that talks to the network, and an offline desktop vault that
-    holds the keys and signs.
+    StealthVault is a private Ethereum wallet split in two. A browser extension
+    talks to the network. An offline desktop vault holds the keys, shows you
+    exactly what it will sign, and signs only after you approve.
+  note: The vault has no network code, and a test fails the build if it links any.
+  note_icon: fa-solid fa-plug-circle-xmark
   actions:
-    - { label: Read the docs, url: docs/, icon: fa-solid fa-book, style: primary }
+    - { label: Get started, url: docs/get-started/, icon: fa-solid fa-rocket, style: primary }
+    - { label: How it works, url: docs/overview/how-it-works/, icon: fa-solid fa-diagram-project, style: ghost }
     - { label: GitHub, url: 'https://github.com/Donnywork/StealthVault', external: true, icon: fa-brands fa-github, style: ghost }
+
+steps:
+  eyebrow: How it works
+  title: Three steps for every transaction
+  desc: The extension and the vault share no keys and no network. They exchange one small JSON message each way.
+  items:
+    - title: The extension prepares
+      desc: >-
+        StealthVault Wallet builds an unsigned transaction from live chain
+        data (nonce, fees, balance) and gives it to you as a request.
+    - title: The vault reviews, you approve
+      desc: >-
+        The vault decodes the transaction bytes itself, checks them against
+        its policy and your fee limits, and shows the real recipient, amount
+        and maximum cost. You type a fresh code to approve.
+    - title: The extension broadcasts
+      desc: >-
+        You paste the signed response back. The extension checks the signature
+        and sender, re-checks the nonce, then broadcasts.
+
+capabilities:
+  eyebrow: Why StealthVault
+  title: Built so a bad request cannot slip through
+  items:
+    - ref: 01 / Review
+      title: What is shown is what is signed
+      url: docs/overview/how-it-works/
+      motto: The review comes from the transaction bytes, never from the request's claims
+      bullets:
+        - The vault re-derives the signing hash from the fields it decoded
+        - Network, sender and stealth-address owner are re-checked, not trusted
+        - 'Calldata it cannot decode is [refused](security/#refuses), not signed blindly'
+      value: A compromised browser can ask, but it cannot make the vault sign something you were not shown.
+      visual:
+        type: code
+        title: localvault tui · sign
+        lines:
+          - { class: c, prefix: '# ', text: Decoded by the vault from the request bytes }
+          - { prefix: '  ', text: 'Network:         Sepolia, chain ID 11155111' }
+          - { prefix: '  ', text: 'Type:            EIP-1559 ETH transfer' }
+          - { prefix: '  ', text: 'Amount:          0.001 ETH' }
+          - { prefix: '  ', text: 'Max total cost:  0.00226 ETH' }
+          - { class: p, prefix: '> ', text: 'To sign, type the code K7QM and press Enter' }
+    - ref: 02 / Privacy
+      title: Stealth payments, found offline
+      url: docs/guides/stealth-payments/
+      motto: ERC-5564 one-time addresses and the ERC-6538 registry
+      bullets:
+        - Publish one meta-address; every payment lands at a fresh address
+        - The vault matches payment notices with its viewing key and writes nothing while scanning
+        - Spend, swap ETH↔USDC or sign messages from a stealth address
+      value: Senders can pay you without learning your other addresses, and the browser never holds the keys that find or spend those payments.
+      visual:
+        type: code
+        title: localvault tui · stealth scan
+        lines:
+          - { prefix: '  ', text: 'Scan complete' }
+          - { prefix: '  ', text: 'Announcements checked  150' }
+          - { prefix: '  ', text: 'Matching addresses     1' }
+          - { class: ok, prefix: '✓ ', text: 'Scan response copied' }
+    - ref: 03 / Recovery
+      title: One file, recorded before release
+      url: docs/guides/history-and-backups/
+      motto: Accounts, stealth profiles, limits and full history in one encrypted file
+      bullets:
+        - Every signature is saved durably before it is shown or copied
+        - A plain file copy is a complete, consistent backup
+        - 'scrypt and AES-256-GCM, in a [documented format](docs/reference/vault-file/)'
+      value: If a paste or a write fails after you approved, the signed response is still in history.
+      visual:
+        type: code
+        title: shell
+        lines:
+          - { class: p, prefix: '$ ', text: "cp personal.lvault 'backup.lvault'" }
+          - { class: p, prefix: '$ ', text: "localvault verify 'backup.lvault'" }
+          - { class: ok, prefix: '✓ ', text: 'every key, profile and history record checks out' }
+
+cards:
+  eyebrow: Read more
+  title: Find your way around
+  columns: 4
+  items:
+    - title: Get started
+      desc: Build both apps from source and send your first Sepolia transfer.
+      icon: fa-solid fa-rocket
+      url: docs/get-started/
+    - title: How it works
+      desc: The split design, the signing flow and stealth payments in plain language.
+      icon: fa-solid fa-diagram-project
+      url: docs/overview/how-it-works/
+    - title: Security
+      desc: What StealthVault protects, what it cannot, and how to check the no-internet claim.
+      icon: fa-solid fa-shield-halved
+      url: security/
+    - title: Reference
+      desc: Commands, exit codes, the request format and the vault file.
+      icon: fa-solid fa-book
+      url: docs/reference/
+
+faq:
+  title: Questions
+  items:
+    - question: Can I use it with real money?
+      answer: >-
+        No. StealthVault signs only for the Ethereum Sepolia testnet (chain ID
+        11155111) and refuses every other chain. Use fresh test keys.
+    - question: Why not keep the keys in the browser like other wallets?
+      answer: >-
+        The browser runs untrusted pages and talks to the internet all day.
+        With the keys in a separate offline program, a compromised extension or
+        page can only *ask* for a signature. The vault shows you what it decoded
+        and you decide.
+    - question: Is there a desktop window?
+      answer: >-
+        Not yet. Today the vault runs in the terminal, as a menu-driven session
+        or as single commands. A desktop app with one-click approval and a
+        direct link to the extension is the agreed next step; see
+        [Project status](docs/overview/status/).
+    - question: Which platforms?
+      answer: >-
+        The vault runs on macOS and Linux; Windows is planned. The extension
+        runs in Chrome.
 
 cta:
   title: Testnet only, for now.
-  text: StealthVault signs Ethereum Sepolia transactions. Use fresh test keys; never move real funds into it.
-  label: Read the docs
-  url: docs/
+  text: StealthVault signs Ethereum Sepolia transactions. Use fresh test keys and never move real funds into it.
+  label: Get started on Sepolia
+  url: docs/get-started/
   style: primary
