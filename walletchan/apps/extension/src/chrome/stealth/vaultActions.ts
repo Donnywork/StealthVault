@@ -1,6 +1,7 @@
 import { getAddress, isAddress, type Hex } from "viem";
 import { quoteSwap } from "./swap";
 import { scanAction } from "./scanActions";
+import { parseMetaAddress } from "./sdk";
 import { getAccounts } from "../accountStorage";
 import { WALLET_SECRET_OPERATION_LOCK_KEY, withStorageLock } from "../storage/lock";
 import { assertNonceAvailable } from "../localVault/nonceReservation";
@@ -18,17 +19,29 @@ async function saveReceipt(
   hash: Hex,
   observed: Awaited<ReturnType<typeof stealthVaultReceipt>>,
 ) {
+  if (observed.status === "pending") {
+    // Finality can take several minutes. Publish only a change in the durable outcome.
+    const state = await s.current();
+    const row = state.submissions.find((r) => r.account === s.address && r.hash === hash);
+    if (!row) throw new Error("Unknown stealth transaction hash");
+    return row.status === "pending" ? { hash, ...observed } : { hash, status: row.status };
+  }
   const { receipt, refreshAddress } = await s.update((state) => {
     const row = state.submissions.find((r) => r.account === s.address && r.hash === hash);
     if (!row) throw new Error("Unknown stealth transaction hash");
-    // Concurrent checks may finish out of order. A stale pending read cannot undo a mined receipt.
+    // Concurrent terminal reads preserve the first finalized outcome.
     if (row.status === "pending") row.status = observed.status;
-    if (row.status !== "pending")
-      state.vaultDrafts = state.vaultDrafts.filter((d) => d.uncertainHash !== hash);
-    const receipt = row.status === "pending" ? { hash, ...observed } : { hash, status: row.status };
+    if (row.kind === "register" && !row.metaAddress) {
+      const draft = state.vaultDrafts.find((d) => d.uncertainHash === hash);
+      if (draft?.request.intent.kind === "register") {
+        row.metaAddress = `st:eth:${parseMetaAddress(draft.request.intent.metaAddress)}`;
+      }
+    }
+    state.vaultDrafts = state.vaultDrafts.filter((d) => d.uncertainHash !== hash);
+    const receipt = { hash, status: row.status };
     return {
       receipt,
-      refreshAddress: row.kind !== "register" && observed.status !== "pending" ? row.from : null,
+      refreshAddress: row.kind !== "register" ? row.from : null,
     };
   });
   if (refreshAddress) {

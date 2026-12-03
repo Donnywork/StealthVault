@@ -17,6 +17,7 @@ import { decodeStealthState, type StealthState } from "../../src/chrome/stealth/
 import type { StealthClient } from "../../src/chrome/stealth/rpc";
 import type { StealthSession } from "../../src/chrome/stealth/session";
 import { vaultAction } from "../../src/chrome/stealth/vaultActions";
+import { registerStealthRegistrationTracking, settleStealthRegistrations } from "../../src/chrome/stealth/registrationTracking";
 import { addTxToHistory, getTxHistory } from "../../src/chrome/txHistoryStorage";
 import { clearHistoryDatabase } from "../../src/chrome/history/database";
 import { WALLET_SECRET_OPERATION_LOCK_KEY, withStorageLock } from "../../src/chrome/storage/lock";
@@ -124,6 +125,7 @@ async function journal() {
     options,
     posts,
     hash,
+    newSession,
     restart: () => {
       sessionNumber++;
     },
@@ -242,4 +244,60 @@ test("a saved registration reports its successful receipt before finality and se
   assert.deepEqual(await f.check(), { hash: f.hash, status: "confirmed" });
   assert.equal(f.state().vaultDrafts.length, 0);
   assert.deepEqual(f.posts, [f.hash]);
+});
+
+test("the worker settles reopened registrations only after canonical finality, without another broadcast", async () => {
+  for (const execution of ["success", "reverted"]) {
+    const f = await journal();
+    f.options.accepted = true;
+    await f.submit();
+    f.restart();
+    const settle = () => settleStealthRegistrations(f.state(), f.newSession);
+    f.options.receipt = "offline";
+    await settle();
+    f.options.receipt = execution;
+    f.options.finalized = 3n;
+    await settle();
+    assert.equal(f.state().submissions[0].status, "pending");
+    f.options.finalized = 6n;
+    let sessionOpens = 0;
+    await settleStealthRegistrations({ ...f.state(), enabled: false }, async () => {
+      sessionOpens++;
+      return f.newSession();
+    });
+    assert.equal(sessionOpens, 0);
+    await settleStealthRegistrations(f.state(), async () => { throw Error("wallet locked"); });
+    assert.equal(f.state().vaultDrafts[0].uncertainHash, f.hash);
+    await settle();
+    assert.equal(f.state().submissions[0].status, execution === "success" ? "confirmed" : "reverted");
+    assert.equal(f.state().submissions[0].metaAddress, metaAddress.toLowerCase());
+    assert.equal(f.state().vaultDrafts.length, 0);
+    assert.deepEqual(f.posts, [f.hash]);
+  }
+});
+
+test("worker startup restores one registration alarm and clears it when the journal settles", async () => {
+  const f = await journal();
+  f.options.accepted = true;
+  await f.submit();
+  let alarmName: string | undefined;
+  let changes!: (changes: Record<string, unknown>, area: string) => void;
+  const creates: string[] = [];
+  Object.assign(chrome, { alarms: {
+    onAlarm: { addListener() {} },
+    get: async () => alarmName && { name: alarmName },
+    create: async (name: string) => { alarmName = name; creates.push(name); },
+    clear: async () => { alarmName = undefined; },
+  } });
+  Object.assign(chrome.storage, { onChanged: { addListener(fn: typeof changes) { changes = fn; } } });
+  registerStealthRegistrationTracking();
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.ok(alarmName);
+  changes({ stealthV1: {} }, "local");
+  f.options.receipt = "success";
+  await f.check();
+  changes({ stealthV1: {} }, "local");
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(creates.length, 1);
+  assert.equal(alarmName, undefined);
 });

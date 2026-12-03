@@ -386,6 +386,7 @@ apps/extension/src/
 │   ├── ledger/              # Ledger public metadata, offscreen bridge, and guarded signing
 │   ├── localVault/          # Copy-paste envelopes, Sepolia transfer policy, prepare/submit handlers
 │   ├── stealth/             # Wallet UI, Sepolia-only RPC, ordered sends, scan matches and vault withdrawals
+│   │   ├── registrationTracking.ts # Background finality checks for submitted registrations
 │   │   └── transferData.ts  # Private ETH calldata and one-time recipient checks
 │   │   ├── authority.ts    # Master session, account and site authorization for LocalVault
 │   │   ├── broadcast.ts    # Bounded configured RPC and verified hash handling
@@ -639,6 +640,7 @@ apps/extension/src/
 │   └── screens/               # Small App-owned route screens
 ├── lib/decoder/attachedData.ts # Local interpretation of data on private ETH transfers
 ├── components/                # Feature domains and compatibility facades (see README.md)
+│   ├── Stealth/               # RegistrationCard and useRegistrationReceipt show the saved meta-address and follow finality
 │   ├── Activity/              # Transaction-history UI domain
 │   ├── BatchConfirmation/     # ERC-5792 review/decision UI domain
 │   ├── ClearSigning/          # Clear-signing descriptor/rendering UI domain

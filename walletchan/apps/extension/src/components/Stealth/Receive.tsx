@@ -65,8 +65,11 @@ export function Receive({
 }) {
   const [submitted, setSubmitted] = useState<CheckedReceipt | null>(null);
   const [checkingHash, setCheckingHash] = useState<string | null>(null);
+  const [submittingRegistration, setSubmittingRegistration] = useState(false);
 
   const current = onlyRegistration && state.pendingVault?.kind !== "register" ? null : state.pendingVault;
+  const registration = state.withdrawals.find((row) => row.kind === "register");
+  const processing = showSetup && (submittingRegistration || registration?.status === "pending");
   const checked = submitted && submitted.hash === current?.uncertainHash ? submitted : undefined;
   const checkReceipt = (hash: string) =>
     void wallet.run(async () => {
@@ -88,11 +91,24 @@ export function Receive({
           : "In LocalVault, choose sign. Compare the decoded action, recipient, amount and fee before approving."
       }
       submitLabel={current.uncertainHash ? "Retry same signed transaction" : "Verify and broadcast"}
-      submit={(response) =>
-        void wallet.run(async () => {
-          setSubmitted(await wallet.call<CheckedReceipt>("submitVault", { id: current.id, response }));
-        })
-      }
+      submit={async (response) => {
+        const registering = showSetup && current.kind === "register";
+        try {
+          await wallet.run(async () => {
+            if (registering) setSubmittingRegistration(true);
+            try {
+              setSubmitted(await wallet.call<CheckedReceipt>("submitVault", { id: current.id, response }));
+            } catch (error) {
+              if (!registering || current.uncertainHash) throw error;
+              // The initial broadcast may have reached Sepolia even if its response was lost.
+              const saved = await wallet.call<WalletState>("state").catch(() => null);
+              if (saved?.pendingVault?.id !== current.id || !saved.pendingVault.uncertainHash) throw error;
+            }
+          });
+        } finally {
+          if (registering) setSubmittingRegistration(false);
+        }
+      }}
     />
   );
   return (
@@ -106,15 +122,20 @@ export function Receive({
             owner,
             state.enabled,
             state.rpcUrl,
-            state.withdrawals.find((row) => row.kind === "register" && row.status === "confirmed")?.hash,
+            current?.id,
+            registration?.hash,
+            registration?.status,
           ])}
           wallet={wallet}
           state={state}
+          submitting={submittingRegistration}
+          submission={registration}
+          recovery={current?.uncertainHash && exchange}
           onPrepared={() => setSubmitted(null)}
         />
       )}
-      {current && (
-        <>
+      {current && !(processing && current.uncertainHash) && (
+        <VStack align="stretch" spacing={4} display={processing ? "none" : undefined}>
           {current.intent && (
             <VStack align="stretch" spacing={1} bg="surface.raised" borderRadius="lg" p={3}>
               <Text fontWeight="600">
@@ -185,9 +206,9 @@ export function Receive({
               Discard vault request
             </Button>
           )}
-        </>
+        </VStack>
       )}
-      {submitted && submitted.hash !== current?.uncertainHash && (
+      {submitted && !(showSetup && registration?.hash === submitted.hash) && submitted.hash !== current?.uncertainHash && (
         <ReceiptStatus
           hash={submitted.hash}
           result={submitted}

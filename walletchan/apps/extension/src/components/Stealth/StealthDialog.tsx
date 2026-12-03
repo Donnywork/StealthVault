@@ -254,7 +254,7 @@ export function StealthDialog({
                     page === "Send" ||
                     page === "Swap" ||
                     (page === "Address" && pending.from?.toLowerCase() === child?.toLowerCase())) && (
-                    <Button variant="outline" onClick={nextRequest}>
+                    <Button variant="outline" onClick={pending.kind === "register" ? () => setPage("Receive") : nextRequest}>
                       Open pending {pending.kind === "register" ? "registration" : "LocalVault request"}
                     </Button>
                   )}

@@ -11,14 +11,14 @@ export async function lookupRecipient(client: StealthClient, input: string) {
   return registered;
 }
 
-export async function lookupRegistration(client: StealthClient, input: string) {
+export async function lookupRegistration(client: StealthClient, input: string, blockTag: "latest" | "finalized" = "latest") {
   await assertStealthDeployments(client);
   const owner: Address | null = isAddress(input)
     ? getAddress(input)
     : await client.getEnsAddress({ name: normalize(input) });
   if (!owner) throw new Error("No Sepolia address for this name");
   const keys = await client.readContract({
-    address: REGISTRY, abi: registryAbi, functionName: "stealthMetaAddressOf", args: [owner, 1n],
+    address: REGISTRY, abi: registryAbi, functionName: "stealthMetaAddressOf", args: [owner, 1n], blockTag,
   });
   if (keys === "0x") return null;
   return `st:eth:${parseMetaAddress(`st:eth:${keys}`)}`;

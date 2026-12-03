@@ -6,7 +6,7 @@ notice of modification required by GPL-3.0 §5(a) and the map of where our
 changes touch upstream code.
 
 - **Upstream base:** `walletchan/walletchan` master `77787744` (2026-11-30).
-- **Modified:** 2026-11-26 to 2026-12-01 by Dongping Guo; imported into
+- **Modified:** 2026-11-26 to 2026-12-03 by Dongping Guo; imported into
   `Donnywork/StealthVault` on 2026-12-03.
 
 ## What changed
@@ -17,22 +17,24 @@ changes touch upstream code.
 | 2026-11-27 | Documentation of the copy-paste flow |
 | 2026-11-30 | Dapp transfers validated before LocalVault review; pending nonces reserved across clears and restarts; approval and nonce-recovery docs |
 | 2026-12-01 | Sepolia stealth payments (ERC-5564/6538): send, discover and scan with LocalVault; private-send balance slider and fee-aware MAX; private calldata decoding; finalized block range for scans |
+| 2026-12-03 | Stealth registration tracked until Sepolia finality: Receive keeps the meta-address visible, background alarm checks receipts, Registered/failed outcomes with retry |
 
 ## Where upstream files are touched
 
-124 upstream files are modified and 124 files are added. Modified files are
-where upstream syncs can conflict; keep edits in them small.
+125 upstream files are modified and 129 files are added (counts as of
+2026-12-03). Modified files are where upstream syncs can conflict; keep edits
+in them small.
 
 | Area | Modified upstream files |
 | --- | --- |
 | `apps/extension/src/components/` (Transfer, TransactionConfirmation, AddAccount, Portfolio, …) | 47 |
-| `apps/extension/src/chrome/` (accounts, provider, requests, history, background routing) | 34 |
+| `apps/extension/src/chrome/` (accounts, provider, requests, history, background routing and lifecycle) | 35 |
 | `apps/docs/`, `_docs/`, `README.md`, `AGENTS.md` | 15 |
 | `apps/extension/tests/` | 14 |
 | Other: `App.tsx`, `lib/` (chains, clear signing), `preview/types.ts`, `app/safeAccountType.ts`, Vite configs, `package.json`, `pnpm-lock.yaml`, `THIRD_PARTY_NOTICES.md`, `run-security-tests.mjs`, `domain-reputation/Dockerfile` | 14 |
 
-New code lives mainly in `apps/extension/src/components/Stealth/` (38
-files), `apps/extension/src/chrome/stealth/` (28),
+New code lives mainly in `apps/extension/src/components/Stealth/` (40
+files), `apps/extension/src/chrome/stealth/` (29),
 `apps/extension/src/chrome/localVault/` (11) and
 `apps/extension/tests/{localVault,stealth}/`.
 

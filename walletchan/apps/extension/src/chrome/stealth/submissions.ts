@@ -6,6 +6,7 @@ export interface Submission {
   from: Address;
   hash: Hex;
   nonce: number;
+  metaAddress?: string;
   transfer?: { asset: "eth" | Address; amount: string; recipient: Address };
   status: "pending" | "confirmed" | "reverted";
 }
@@ -23,6 +24,9 @@ export function assertStealthSubmissions(rows: unknown): asserts rows is Submiss
         typeof row.hash !== "string" ||
         !/^0x[0-9a-f]{64}$/i.test(row.hash) ||
         !["register", "withdraw", "swap", "approve"].includes(row.kind) ||
+        (row.metaAddress !== undefined &&
+          (row.kind !== "register" || typeof row.metaAddress !== "string" ||
+            !/^st:eth:0x(?:(?:02|03)[0-9a-f]{64}){2}$/.test(row.metaAddress))) ||
         (row.transfer !== undefined &&
           (!row.transfer ||
             row.kind !== "withdraw" ||

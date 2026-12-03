@@ -1,5 +1,6 @@
 import { registerIdentityPorts } from "../lifecycle/identityPorts";
 import { startBunkerReconciliation } from "../../safeBunker/reconciliation";
+import { registerStealthRegistrationTracking } from "../../stealth/registrationTracking";
 import { migrateTabAccountStorage } from "../../accounts/tabSelectionRepository";
 /** Chrome listener registration and immediate startup composition. */
 
@@ -94,6 +95,7 @@ export function registerBackgroundLifecycle(
   );
   startSafeSync();
   startBunkerReconciliation();
+  registerStealthRegistrationTracking();
   registerStorageAuthLockLifecycle({
     storageOnChanged: chrome.storage.onChanged as any,
     autoLockStorageKey: AUTO_LOCK_STORAGE_KEY,

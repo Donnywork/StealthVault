@@ -74,6 +74,7 @@ test("wallet-only route, RPC opt-in, deployment checks, explicit lookup and disa
   let chain = "0xaa36a7";
   let registry = runtimes.registry;
   let registeredKeys = meta;
+  const registryBlockTags: string[] = [];
   t.mock.method(globalThis, "fetch", async (url: URL | string, init: RequestInit) => {
     assert.equal(String(url), endpoint);
     assert.equal(init.redirect, "error");
@@ -92,6 +93,7 @@ test("wallet-only route, RPC opt-in, deployment checks, explicit lookup and disa
             : runtimes.announcer;
         break;
       case "eth_call":
+        registryBlockTags.push(request.params[1]);
         assert.equal(request.params[0].to.toLowerCase(), REGISTRY.toLowerCase());
         assert.deepEqual(decodeFunctionData({ abi: registryAbi, data: request.params[0].data }).args, [account.address, 1n]);
         result = encodeAbiParameters([{ type: "bytes" }], [registeredKeys]);
@@ -129,6 +131,7 @@ test("wallet-only route, RPC opt-in, deployment checks, explicit lookup and disa
   assert.equal(found.data.metaAddress, `st:eth:${meta}`);
   const registered = await route("registration", { recipient: REGISTRY });
   assert.equal(registered.data, `st:eth:${meta}`);
+  assert.deepEqual(registryBlockTags, ["latest", "finalized"]);
   registeredKeys = "0x";
   assert.deepEqual(await route("registration"), { success: true, data: null });
   assert.equal((await route("lookup", { recipient: account.address })).success, false);

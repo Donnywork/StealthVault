@@ -240,7 +240,8 @@ test("review preserves cumulative spend and previous reverted hashes", () => {
   for (const label of ["0.0015 ETH", "0.009 ETH", "0.006 ETH", "0.003 ETH", previous, latest])
     assert(html.includes(label));
 });
-test("reopening a submitted registration offers a receipt check before displaying recovery", () => {
+test("reopening Receive keeps the prepared meta-address visible through approval and processing", () => {
+  const metaAddress = "st:eth:0x" + "02" + "11".repeat(32) + "03" + "22".repeat(32);
   const state: WalletState = {
     enabled: true,
     rpcUrl: "",
@@ -248,24 +249,30 @@ test("reopening a submitted registration offers a receipt check before displayin
     checkpoint: null,
     matches: [],
     pendingSends: [],
-    pendingVault: { id: "request", envelope: "original request", uncertainHash: latest },
+    pendingVault: { kind: "register", id: "request", envelope: "original request", uncertainHash: latest,
+      intent: { kind: "register", account, metaAddress } },
     withdrawals: [{ kind: "register", account, from: account, hash: latest, status: "pending" }],
   };
   const html = render(
     createElement(Receive, {
       state,
+      onlyRegistration: true,
       owner: account,
       ownAddresses: [account],
       wallet: { busy: false } as Wallet,
     }),
   );
-  assert(html.includes(latest));
-  assert(html.includes("Check receipt"));
-  assert.match(
-    html,
-    /<details><summary>Recover a dropped transaction<\/summary>.*Retry same signed transaction/s,
-  );
+  assert(html.includes(latest) && html.includes(metaAddress) && html.includes("Copy meta-address"));
+  assert(html.includes("Processing") && html.includes("chakra-spinner"));
+  assert.doesNotMatch(html, /Unregistered|Prepare registration|Check receipt|Verify and broadcast/);
+  assert(html.includes("Details") && html.includes("View transaction"));
+  assert(!html.includes("Retry same signed transaction"));
   assert(!html.includes("Discard vault request"));
+  state.withdrawals = [];
+  delete state.pendingVault!.uncertainHash;
+  const prepared = render(createElement(Receive, { state, owner: account, wallet: { busy: false } as Wallet }));
+  assert(prepared.includes("Ready to sign") && prepared.includes(metaAddress));
+  assert(!prepared.includes("Prepare registration"));
 });
 
 test("a mined receipt shows execution and both block heights while the user waits for finality", () => {
