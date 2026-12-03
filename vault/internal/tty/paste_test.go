@@ -52,7 +52,7 @@ func paste(t *testing.T, chunks ...string) (string, string, error) {
 		}
 	}
 	var echo bytes.Buffer
-	line, err := readInput(ft, &echo, 64, cliRequest)
+	line, err := readInput(ft, &echo, 64, cliRequest, nil)
 	if len(ft.chunks) != 0 {
 		t.Fatalf("input left unread for the shell: %q", ft.chunks)
 	}
@@ -143,7 +143,7 @@ func TestBlankPasteCancelsOnlyAfterDraining(t *testing.T) {
 	}{{"\r", nil}, {"\ryes\n", ErrTrailingInput}} {
 		ft := &fakeTerm{t: t, chunks: [][]byte{[]byte(tc.input), nil}}
 		var echo bytes.Buffer
-		data, err := readInput(ft, &echo, 64, sessionRequest)
+		data, err := readInput(ft, &echo, 64, sessionRequest, nil)
 		if !errors.Is(err, tc.err) || len(data) != 0 || len(ft.chunks) != 0 {
 			t.Fatalf("blank paste %q: data=%q err=%v left=%d", tc.input, data, err, len(ft.chunks))
 		}
@@ -155,12 +155,12 @@ func TestPathInputPreservesLongUnicodePaths(t *testing.T) {
 	chunks := [][]byte{[]byte(path + "é"), {0x7f, '\r'}, nil}
 	term := &fakeTerm{t: t, chunks: chunks}
 	var echo bytes.Buffer
-	line, err := readInput(term, &echo, 4096, pathInput)
+	line, err := readInput(term, &echo, 4096, pathInput, nil)
 	if err != nil || string(line) != path || len(term.chunks) != 0 {
 		t.Fatalf("path has %d bytes after reading %d, err=%v", len(line), len(path), err)
 	}
 	term.chunks = [][]byte{[]byte("archive\nmore input\n"), nil}
-	if _, err := readInput(term, &echo, 4096, pathInput); !errors.Is(err, ErrTrailingInput) {
+	if _, err := readInput(term, &echo, 4096, pathInput, nil); !errors.Is(err, ErrTrailingInput) {
 		t.Fatalf("accepted trailing input after a path: %v", err)
 	}
 }

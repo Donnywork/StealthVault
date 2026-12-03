@@ -39,7 +39,7 @@ Found during migration (2026-12-03); both also fail on the original
 | --- | --- | --- | --- | --- |
 | P1 ✓ | Extract `internal/core` (unlock, prepare, approve, sign, record) from `approval.go`/`tui.go` | `vault/` (root, `internal/core`) | M1 | A |
 | P2 ✓ | `cli.Main`, `version` var via `-ldflags -X`, `gui_on`/`gui_off` build tags, release Makefile targets | `vault/` (root, `internal/cli`) | P1 | A |
-| P3 | Windows port of `internal/tty` (CONIN$/CONOUT$, console modes) | `vault/internal/tty` | M1 | B |
+| P3 ✓ | Windows port of `internal/tty` (CONIN$/CONOUT$, console modes) | `vault/internal/tty` | M1 | B |
 | P4 | Windows port of `internal/vaultlock` (LockFileEx, FILE_SHARE_DELETE, MoveFileEx); revisit `/tmp` reservation | `vault/internal/vaultlock` | M1 | C |
 | P5 | Windows CI runner; `.com` launcher | `.github/`, `vault/` | P2, P3, P4 | A |
 | P6 ✓ | M3 envelope spec + fixtures (`ping`, `getAccounts`, error responses) | `vault/docs/ENVELOPE.md`, `fixtures/envelope/` | M1 | D |
