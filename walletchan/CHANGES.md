@@ -18,10 +18,11 @@ changes touch upstream code.
 | 2026-11-30 | Dapp transfers validated before LocalVault review; pending nonces reserved across clears and restarts; approval and nonce-recovery docs |
 | 2026-12-01 | Sepolia stealth payments (ERC-5564/6538): send, discover and scan with LocalVault; private-send balance slider and fee-aware MAX; private calldata decoding; finalized block range for scans |
 | 2026-12-03 | Stealth registration tracked until Sepolia finality: Receive keeps the meta-address visible, background alarm checks receipts, Registered/failed outcomes with retry |
+| 2026-12-03 | Renamed to StealthVault Wallet in the manifest; our screens and messages say StealthVault instead of LocalVault and "the wallet" instead of WalletChan. Upstream screens and stored identifiers (`type: "localVault"`) are unchanged |
 
 ## Where upstream files are touched
 
-125 upstream files are modified and 131 files are added (counts as of
+126 upstream files are modified and 131 files are added (counts as of
 2026-12-03). Modified files are where upstream syncs can conflict; keep edits
 in them small.
 
@@ -31,7 +32,7 @@ in them small.
 | `apps/extension/src/chrome/` (accounts, provider, requests, history, background routing and lifecycle) | 35 |
 | `apps/docs/`, `_docs/`, `README.md`, `AGENTS.md` | 15 |
 | `apps/extension/tests/` | 14 |
-| Other: `App.tsx`, `lib/` (chains, clear signing), `preview/types.ts`, `app/safeAccountType.ts`, Vite configs, `package.json`, `pnpm-lock.yaml`, `THIRD_PARTY_NOTICES.md`, `run-security-tests.mjs`, `domain-reputation/Dockerfile` | 14 |
+| Other: `App.tsx`, `lib/` (chains, clear signing), `preview/types.ts`, `app/safeAccountType.ts`, Vite configs, `package.json`, `public/manifest.json` (name, title, description, homepage), `pnpm-lock.yaml`, `THIRD_PARTY_NOTICES.md`, `run-security-tests.mjs`, `domain-reputation/Dockerfile` | 15 |
 
 New code lives mainly in `apps/extension/src/components/Stealth/` (42
 files), `apps/extension/src/chrome/stealth/` (29),

@@ -1,9 +1,9 @@
-# LocalVault audit domain
+# StealthVault audit domain
 
 A `localVault` account is the public address of a key held by the separate
-LocalVault program. WalletChan never holds the key. The account is not a
+StealthVault program. WalletChan never holds the key. The account is not a
 direct signer, so every shared signing path rejects it; this domain is its
-only effect path. Envelope spec: LocalVault `docs/ENVELOPE.md`.
+only effect path. Envelope spec: StealthVault `docs/ENVELOPE.md`.
 
 - `policy.ts` limits signing to plain ETH transfers on Sepolia. It rejects
   calldata, replacements and unsupported metadata. The renderer checks it
@@ -11,7 +11,7 @@ only effect path. Envelope spec: LocalVault `docs/ENVELOPE.md`.
 - `envelope.ts` builds the v1 `signTransaction` request, checks the pasted
   JSON fields after `JSON.parse`, and verifies a signed transaction (canonical
   type-0x02 bytes, unsigned part equal to the request, low-S, recovered
-  sender, hash). Same rules as LocalVault's `signer.VerifyResponse`.
+  sender, hash). Same rules as StealthVault's `signer.VerifyResponse`.
 - `accountHandlers.ts` owns master-gated `addLocalVaultAccount` (public
   address only, under the wallet-secret lock, like Ledger account import).
 - `transactionExecution.ts` prepares the envelope using the pending nonce and

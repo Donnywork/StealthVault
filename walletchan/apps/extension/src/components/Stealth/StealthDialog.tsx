@@ -180,7 +180,7 @@ export function StealthDialog({
                 : page === "Message"
                   ? "Sign message"
                   : page === "Request"
-                    ? "LocalVault approval"
+                    ? "StealthVault approval"
                     : atChild
                       ? page
                       : "Stealth payments"
@@ -194,7 +194,7 @@ export function StealthDialog({
               key={address}
               address={address}
               child={atChild && child?.toLowerCase() === address.toLowerCase()}
-              label={atChild ? "Ethereum Sepolia" : account.displayName || "LocalVault account"}
+              label={atChild ? "Ethereum Sepolia" : account.displayName || "StealthVault account"}
             />
             {wallet.error && (
               <Alert role="alert" status="error">
@@ -255,7 +255,7 @@ export function StealthDialog({
                     page === "Swap" ||
                     (page === "Address" && pending.from?.toLowerCase() === child?.toLowerCase())) && (
                     <Button variant="outline" onClick={pending.kind === "register" ? () => setPage("Receive") : nextRequest}>
-                      Open pending {pending.kind === "register" ? "registration" : "LocalVault request"}
+                      Open pending {pending.kind === "register" ? "registration" : "StealthVault request"}
                     </Button>
                   )}
                 {page === "Address" && match && (

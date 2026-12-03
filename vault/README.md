@@ -7,17 +7,20 @@ recipient, amount, network and fees, and requires a fresh approval code for each
 signature. You can unlock once for a terminal session. WalletChan verifies and
 broadcasts the result.
 
-> **M0, M1 and M2 are accepted.** The
-> WalletChan `add-localvault` branch supports plain EIP-1559 ETH transfers
-> on Sepolia with the CLI or `localvault tui`. Use fresh testnet keys only.
-> [M2 walkthrough](docs/ACCEPTANCE_M2.md) · [M1 CLI regression guide](docs/ACCEPTANCE_M1.md)
+> Signs Sepolia transactions only; use fresh testnet keys. Step-by-step
+> guides are on the website: [first Sepolia transfer](https://donnywork.github.io/StealthVault/docs/get-started/first-transfer/)
+> · [stealth payments](https://donnywork.github.io/StealthVault/docs/guides/stealth-payments/).
 
 *The browser handles the internet. The vault handles the keys.*
+
+> **Command renamed.** The binary is now `svault` (formerly `localvault`) and
+> the vault-file variable is `SVAULT_FILE` (formerly `LOCALVAULT_FILE`, which
+> is now refused with a hint). Vault files and key exports are unchanged.
 
 ## Build
 
 From the LocalVault repository on macOS or Linux, use Make and Go 1.27.3+
-to build the `localvault` signer and the `lvtool` request and verification helper.
+to build the `svault` signer and the `lvtool` request and verification helper.
 Run `make` or `make help` to list the available commands.
 
 ```sh
@@ -51,30 +54,30 @@ pushes to `main`. Use `make fmt-check` to check formatting or `make test`
 for just the tests. The terminal tests create their own temporary vaults
 and require access to a controlling terminal.
 
-LocalVault can send a Sepolia stealth payment to a meta-address and scan for payments to its own profiles. For outgoing payments, use **Send** in WalletChan, then **sign** in LocalVault for each transfer and its announcement. A matched address can also approve ETH/USDC swaps and sign personal messages offline. Follow a payment from public registration and sender lookup through spending in the [SA1 walkthrough](docs/ACCEPTANCE_SA1.md). Additional cases and previous results are in the [release checklist](docs/SA1_RELEASE_CHECKS.md).
+LocalVault can send a Sepolia stealth payment to a meta-address and scan for payments to its own profiles. For outgoing payments, use **Send** in WalletChan, then **sign** in LocalVault for each transfer and its announcement. A matched address can also approve ETH/USDC swaps and sign personal messages offline. Follow a payment from public registration and sender lookup through spending in the [stealth payments guide](https://donnywork.github.io/StealthVault/docs/guides/stealth-payments/).
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `localvault tui` | Open a persistent terminal menu. Unlock once, then review and approve each signing request. |
-| `localvault new` | Generate a key from OS randomness and add it to the vault (creating the vault on first use). Prints the address. |
-| `localvault stealth init ADDRESS` / `stealth show ADDRESS` | Create or display an account’s public ERC-5564 meta-address. Both actions require the vault password. The unlocked TUI provides them under `stealth`. |
-| `localvault accounts` | List vault addresses. Asks for the vault password, because the addresses are encrypted. |
-| `localvault config` | Show and explain the gas and fee limits. `config set KEY VALUE` changes one after a typed confirmation. |
-| `localvault inspect [FILE\|-]` | Decode and review a request without signing, including any reasons it would be refused. |
-| `localvault sign [-o FILE] [FILE\|-]` | Review, approve and sign. Writes the response envelope to stdout or to a new output file. |
-| `localvault verify FILE` | Unlock the selected file read-only and verify every private key, profile, setting and transaction record. |
-| `localvault history clear -vault FILE -older-than 30d` | Preview removal across all accounts, then confirm. Use `-all` to clear every transaction. |
-| `localvault export [-format localvault\|v3] ADDRESS FILE` | Export one key with its own password (see "Key storage"). |
-| `localvault import FILE` | Add one ordinary account from an encrypted key export. |
+| `svault tui` | Open a persistent terminal menu. Unlock once, then review and approve each signing request. |
+| `svault new` | Generate a key from OS randomness and add it to the vault (creating the vault on first use). Prints the address. |
+| `svault stealth init ADDRESS` / `stealth show ADDRESS` | Create or display an account’s public ERC-5564 meta-address. Both actions require the vault password. The unlocked TUI provides them under `stealth`. |
+| `svault accounts` | List vault addresses. Asks for the vault password, because the addresses are encrypted. |
+| `svault config` | Show and explain the gas and fee limits. `config set KEY VALUE` changes one after a typed confirmation. |
+| `svault inspect [FILE\|-]` | Decode and review a request without signing, including any reasons it would be refused. |
+| `svault sign [-o FILE] [FILE\|-]` | Review, approve and sign. Writes the response envelope to stdout or to a new output file. |
+| `svault verify FILE` | Unlock the selected file read-only and verify every private key, profile, setting and transaction record. |
+| `svault history clear -vault FILE -older-than 30d` | Preview removal across all accounts, then confirm. Use `-all` to clear every transaction. |
+| `svault export [-format localvault\|v3] ADDRESS FILE` | Export one key with its own password (see "Key storage"). |
+| `svault import FILE` | Add one ordinary account from an encrypted key export. |
 
-Use `localvault help COMMAND` for arguments and flags. Place `-vault FILE` before positional arguments. The
-default is `$LOCALVAULT_FILE` when set. Otherwise the vault uses
+Use `svault help COMMAND` for arguments and flags. Place `-vault FILE` before positional arguments. The
+default is `$SVAULT_FILE` when set. Otherwise the vault uses
 `LocalVault/personal.lvault` under the OS user config directory (`~/Library/Application
 Support` on macOS, `$XDG_CONFIG_HOME` or `~/.config` on Linux).
 
-**Upgrading from 0.0.4-sa1.** Keep the previous executable and its vault directory together for access to stealth profiles and transaction history. Version 0.0.5-sa1 stores a vault in one file. To transfer an ordinary account, use the previous executable to run `localvault export -format v3 ADDRESS account.json`, then use the new executable to run `localvault import -vault personal.lvault account.json`. The export has its own password. Select the new file with `-vault FILE` or `LOCALVAULT_FILE`. If you used `LOCALVAULT_KEYSTORE`, unset it once you have chosen your new default.
+**Upgrading from 0.0.4-sa1.** Keep the previous executable and its vault directory together for access to stealth profiles and transaction history. Version 0.0.5-sa1 stores a vault in one file. To transfer an ordinary account, use the previous executable to run `localvault export -format v3 ADDRESS account.json`, then use the new executable to run `svault import -vault personal.lvault account.json`. The export has its own password. Select the new file with `-vault FILE` or `SVAULT_FILE`. If you used `LOCALVAULT_KEYSTORE`, unset it once you have chosen your new default.
 
 CLI signing requests can come from a file, from piped stdin, or from an interactive
 paste. Approval and passwords are **always** read from the terminal
@@ -82,9 +85,9 @@ paste. Approval and passwords are **always** read from the terminal
 shell first, copy the request from WalletChan, then press Enter in the shell.
 
 ```sh
-pbpaste | localvault sign -o response.json && pbcopy < response.json
-localvault sign                      # paste interactively (no 1024-byte line limit)
-localvault sign -o response.json request.json
+pbpaste | svault sign -o response.json && pbcopy < response.json
+svault sign                      # paste interactively (no 1024-byte line limit)
+svault sign -o response.json request.json
 ```
 
 Single-command exit codes: `0` signed or OK, `1` error (including a wrong password),
@@ -99,7 +102,7 @@ The TUI also reports these details if response display or clipboard delivery fai
 
 ### Terminal session
 
-Run `./localvault tui` from the build directory. Use `-vault FILE` to select
+Run `./svault tui` from the build directory. Use `-vault FILE` to select
 a different vault. Type a menu command and press Enter. Use `q` or `quit` to
 exit. `unlock` prompts for the vault password. `accounts` lists the addresses
 once the vault is unlocked.
@@ -130,7 +133,7 @@ Copies in the clipboard, saved files and terminal scrollback remain. `lock` rele
 ### Transaction history
 
 Unlock the TUI and type `history` to see signatures from both the TUI and
-`localvault sign`, newest first. Each **Signed** entry shows the local signing
+`svault sign`, newest first. Each **Signed** entry shows the local signing
 time, sender, recipient, amount, nonce and transaction hash. Enter its number
 to review the approved fees and use `show`, `copy` or `save` to recover the
 original response. Press Enter in the detail view to return to the same
@@ -145,8 +148,8 @@ Both signing interfaces unlock the selected file before review. Each approved tr
 Use `clear` on any history page, or use the CLI. The preview shows the full path, cutoff with local time and offset, and counts across all accounts. Empty Enter cancels. A record at the cutoff survives. A clear preserves the IDs of surviving records and the next signature receives a new ID.
 
 ```sh
-localvault history clear -vault personal.lvault -older-than 30d
-localvault history clear -vault personal.lvault -all
+svault history clear -vault personal.lvault -older-than 30d
+svault history clear -vault personal.lvault -all
 ```
 
 At file prompts, enter an absolute or relative path or paste the quoted path from a save receipt. Export and response files need a fresh name in an existing directory. After creating a key or profile, importing a key or changing stored settings, copy the complete vault file to back up the new state.
@@ -210,9 +213,9 @@ raised limit again when you no longer need it.
 
 **Inspecting a refused request.** The transaction review shows `WARNING:` lines
 for unusual values and `REFUSED:` lines for policy or fee-limit violations.
-These violations stop signing before approval. Standalone `inspect` uses built-in defaults, including when `LOCALVAULT_FILE` is set. Use `inspect -vault FILE REQUEST` to unlock the file and review with its stored limits. Both signing interfaces check the selected sender and profile before approval.
+These violations stop signing before approval. Standalone `inspect` uses built-in defaults, including when `SVAULT_FILE` is set. Use `inspect -vault FILE REQUEST` to unlock the file and review with its stored limits. Both signing interfaces check the selected sender and profile before approval.
 
-**Changing a limit.** Unlock with `localvault config -vault FILE` to see current and recommended values. Use `localvault config -vault FILE set maxGas 150000` or choose `config` in the unlocked TUI. Review the old and new worst-case fee, then type the confirmation code. Every vault stores both effective limits from its first save.
+**Changing a limit.** Unlock with `svault config -vault FILE` to see current and recommended values. Use `svault config -vault FILE set maxGas 150000` or choose `config` in the unlocked TUI. Review the old and new worst-case fee, then type the confirmation code. Every vault stores both effective limits from its first save.
 
 ## Key storage and exchange
 
@@ -220,7 +223,7 @@ The vault file contains account keys, stealth profiles, settings and Transaction
 
 Vault files and staged snapshots have mode `0600`. First-time setup reserves the selected filename while you enter a password. Other vaults, response files and key exports can use the same folder. Setup uses an empty lock file in `/tmp` for each name. Names differing only by case or equivalent Unicode spelling share a reservation. A competing session for the same file sees `Vault is in use`. Use `lock` or quit to release it. Cancelling setup leaves any newly created folders available for reuse. Each saved vault is locked across atomic replacement, and each independent copy has its own lock. If you restore a different snapshot over an unlocked file, LocalVault refuses the next save and asks you to reopen it.
 
-**Export one account.** `localvault export ADDRESS FILE` writes a versioned LocalVault single-key export under a separate password. Use `-format v3` for standard Web3 Secret Storage exchange with geth or Foundry. Import either format with `localvault import FILE`. Use trusted Web3 exports because the source file specifies the cost of deriving its decryption key. A single-key export contains the ordinary account key. To move a stealth profile and its history, copy the full vault.
+**Export one account.** `svault export ADDRESS FILE` writes a versioned LocalVault single-key export under a separate password. Use `-format v3` for standard Web3 Secret Storage exchange with geth or Foundry. Import either format with `svault import FILE`. Use trusted Web3 exports because the source file specifies the cost of deriving its decryption key. A single-key export contains the ordinary account key. To move a stealth profile and its history, copy the full vault.
 
 Earlier native single-key exports and one-account directory vaults share an ambiguous encoding. To transfer an ordinary key from those releases, open the original vault with its original binary and export with `-format v3`. Keep that release and its files to access earlier history and profiles.
 
@@ -230,34 +233,31 @@ Copy the saved vault using Finder or `cp`, even while the source is unlocked. Ch
 
 ```sh
 cp personal.lvault 'recovery copy.lvault'
-localvault verify 'recovery copy.lvault'
-localvault tui -vault 'recovery copy.lvault'
+svault verify 'recovery copy.lvault'
+svault tui -vault 'recovery copy.lvault'
 ```
 
 Use the original password. In the copy, unlock, open `history`, select the transaction by ID and choose `save`. Compare the recovered bytes with the delivered response using `cmp`, then use `lvtool verify REQUEST_FILE RESPONSE_FILE` to check the transaction and sender. Clearing history on one copy affects that file alone.
 
-## M0 acceptance walkthrough (networking disabled)
-
-This is the short version. The full checklist, with expected output for
-every step, is in [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md).
+## Offline check (networking disabled)
 
 `sandbox-exec` (macOS) runs the vault with all network access denied by
 the OS. For this standalone check, `lvtool` builds the request and verifies
-the response. To send through WalletChan using the current terminal session,
-follow the [M2 walkthrough](docs/ACCEPTANCE_M2.md).
+the response. To send through the extension, follow the
+[first transfer guide](https://donnywork.github.io/StealthVault/docs/get-started/first-transfer/).
 
 ```sh
 nonet() { sandbox-exec -p '(version 1)(allow default)(deny network*)' "$@"; }
-export LOCALVAULT_FILE=~/lv-demo/personal.lvault   # a throwaway keystore
+export SVAULT_FILE=~/lv-demo/personal.lvault   # a throwaway keystore
 
-nonet ./localvault new                          # choose a password
-FROM=$(./localvault accounts | head -1)
+nonet ./svault new                          # choose a password
+FROM=$(./svault accounts | head -1)
 ./lvtool request -from $FROM -to 0x1111111111111111111111111111111111111111 \
     -value 0.01 -nonce 0 > req.json
 
-nonet ./localvault inspect req.json             # review only
-nonet ./localvault sign req.json                # press Enter: rejected, exit 3, no output
-nonet ./localvault sign -o resp.json req.json   # unlock, review and type the code
+nonet ./svault inspect req.json             # review only
+nonet ./svault sign req.json                # press Enter: rejected, exit 3, no output
+nonet ./svault sign -o resp.json req.json   # unlock, review and type the code
 ./lvtool verify req.json resp.json              # OK + decoded fields
 ```
 
@@ -283,9 +283,7 @@ internal/config/        validation of stored gas and fee limits
 internal/tty/           /dev/tty prompts, raw-mode paste, input flushing
 cmd/lvtool/             dev helper: build requests, verify responses
 docs/ENVELOPE.md        envelope v1 specification
-docs/ACCEPTANCE.md      step-by-step M0 acceptance checklist
-docs/ACCEPTANCE_M1.md   WalletChan setup, copy-paste transfer and storage checks
-docs/ACCEPTANCE_M2.md   repeated transfers and recovery in a terminal session
+docs/VAULT_FORMAT.md    vault file format (normative)
 ```
 
 ## Security notes

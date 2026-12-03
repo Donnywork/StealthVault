@@ -442,6 +442,9 @@ func TestCleanupCacheOnPublicationErrors(t *testing.T) {
 }
 
 func TestCleanupSelectors(t *testing.T) {
+	// Selector errors must not depend on the developer's vault variables.
+	t.Setenv(keystore.EnvFile, filepath.Join(t.TempDir(), "personal.lvault"))
+	t.Setenv("LOCALVAULT_FILE", "")
 	for _, args := range [][]string{{}, {"-all", "-all"}, {"-all", "-older-than", "1d"}, {"-older-than", "0d"}, {"-older-than", "1.1d"}, {"-older-than", "-1d"}, {"-older-than", "999999999999d"}, {"-all", "extra"}, {"-older-than", "1d", "-older-than", "2d"}} {
 		t.Run(fmt.Sprint(args), func(t *testing.T) {
 			if err := cmdHistory(append([]string{"clear"}, args...)); !errors.Is(err, errUsage) {

@@ -87,8 +87,8 @@ export function Receive({
       busy={wallet.busy}
       instruction={
         current.uncertainHash
-          ? "Use the signed response for this hash from LocalVault history to resend the same transaction."
-          : "In LocalVault, choose sign. Compare the decoded action, recipient, amount and fee before approving."
+          ? "Use the signed response for this hash from StealthVault history to resend the same transaction."
+          : "In StealthVault, choose sign. Compare the decoded action, recipient, amount and fee before approving."
       }
       submitLabel={current.uncertainHash ? "Retry same signed transaction" : "Verify and broadcast"}
       submit={async (response) => {

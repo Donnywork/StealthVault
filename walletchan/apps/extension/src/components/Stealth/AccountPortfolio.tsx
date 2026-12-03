@@ -24,7 +24,7 @@ export function AccountPortfolio({ owner, ...props }: HomeProps & { owner: Accou
         onClose={() => {}}
       />
     ) : (
-      <Text color="fg.secondary">Restore the owning LocalVault account to open this stealth address.</Text>
+      <Text color="fg.secondary">Restore the owning StealthVault account to open this stealth address.</Text>
     );
   }
   return owner?.type === "localVault" ? (

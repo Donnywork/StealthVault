@@ -16,5 +16,6 @@ esac
 
 mkdir -p -- "$dir"
 dir=$(CDPATH= cd -P -- "$dir" && pwd -P)
-go build -o "$dir/" . ./cmd/lvtool
-printf 'Built localvault and lvtool in %s\n' "$dir"
+go build -o "$dir/svault" .
+go build -o "$dir/" ./cmd/lvtool
+printf 'Built svault and lvtool in %s\n' "$dir"

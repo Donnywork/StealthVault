@@ -399,7 +399,7 @@ test("a sender can review an unaffordable fee but cannot submit the payment", as
   assert.equal(f.saved().status, "review");
 });
 
-test("LocalVault reviews each ordered step offline and resumes after a reverted announcement", async () => {
+test("StealthVault reviews each ordered step offline and resumes after a reverted announcement", async () => {
   const f = fixture();
   const draft = await f.prepare();
   const state = { pendingSends: [draft], networkId: "test-network", submissions: [] };

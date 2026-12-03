@@ -1,4 +1,4 @@
-/** Trusted-wallet-UI transport for LocalVault accounts and copy-paste signing. */
+/** Trusted-wallet-UI transport for StealthVault accounts and copy-paste signing. */
 import type { runPendingRequestResolution } from "../requests/pendingRequestResolution";
 
 export const BACKGROUND_LOCAL_VAULT_MESSAGE_TYPES = [
@@ -45,7 +45,7 @@ export function createBackgroundLocalVaultMessageRouter(
             conflictResult: dependencies.pendingResolutionConflict,
           })
           .then(sendResponse)
-          .catch(fail("Failed to prepare LocalVault request"));
+          .catch(fail("Failed to prepare StealthVault request"));
         return HANDLED_ASYNC;
       case "submitLocalVaultResponse":
         // Claims the pending request like other confirmations, so a
@@ -59,7 +59,7 @@ export function createBackgroundLocalVaultMessageRouter(
             conflictResult: dependencies.pendingResolutionConflict,
           })
           .then(sendResponse)
-          .catch(fail("Failed to submit LocalVault response"));
+          .catch(fail("Failed to submit StealthVault response"));
         return HANDLED_ASYNC;
       default:
         return { handled: false };

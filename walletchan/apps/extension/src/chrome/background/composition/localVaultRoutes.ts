@@ -1,4 +1,4 @@
-/** LocalVault account and copy-paste signing route wiring. */
+/** StealthVault account and copy-paste signing route wiring. */
 
 import { handleAddLocalVaultAccount } from "../../localVault/accountHandlers";
 import {

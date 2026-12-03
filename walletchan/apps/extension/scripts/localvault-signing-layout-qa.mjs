@@ -82,7 +82,7 @@ try {
     if (width === 280) assert.ok(primary.y >= secondary.y + secondary.height && primary.width === secondary.width);
     await page.evaluate(() => { document.documentElement.style.fontSize = "125%"; });
     await checkPair(reject, send);
-    await page.getByRole("textbox", { name: "LocalVault signed response" }).fill("synthetic response");
+    await page.getByRole("textbox", { name: "StealthVault signed response" }).fill("synthetic response");
     await expect(send).toBeEnabled();
     await page.mouse.move(1, 1);
     await checkPair(reject, send);

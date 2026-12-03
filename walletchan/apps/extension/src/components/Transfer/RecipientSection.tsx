@@ -266,7 +266,7 @@ export function RecipientSection({
           </VStack>
         )}
       </Box>
-      {unsupportedStealth && <Text role="alert" fontSize="xs" color="status.warning.fg">Choose a LocalVault, private-key or seed-phrase account to send a stealth payment.</Text>}
+      {unsupportedStealth && <Text role="alert" fontSize="xs" color="status.warning.fg">Choose a StealthVault, private-key or seed-phrase account to send a stealth payment.</Text>}
       {recipient && !isResolving && !isValid && !networkMismatch && (
         <Text fontSize="xs" color="chart.negative" fontWeight="700" mt={1}>
           {error || "Invalid address or name"}

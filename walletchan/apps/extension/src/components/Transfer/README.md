@@ -131,7 +131,7 @@ a meta-address goes directly to the Stealth form before general ENS, contact or
 contract-recipient resolution. A registered address or ENS name on Sepolia
 also gets a Send privately button. The lookup is handled by the wallet-only
 background router and requires the user's Stealth network switch and RPC.
-LocalVault senders use the same recipient entry and approve each ordered transaction in the offline terminal. Receive and scan are available on the account home. See
+StealthVault senders use the same recipient entry and approve each ordered transaction in the offline terminal. Receive and scan are available on the account home. See
 [`Stealth/`](../Stealth/README.md) for the interaction and test map.
 
 ## ENS recipient history

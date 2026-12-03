@@ -196,7 +196,7 @@ export async function estimatePaymentGas(
   return (estimate * 120n + 99n) / 100n;
 }
 
-/** Recheck legacy oversized ETH quotes when issuing an unsigned LocalVault request.
+/** Recheck legacy oversized ETH quotes when issuing an unsigned StealthVault request.
  * Only a lower verified gas allowance changes. Offline responses bind to the exact bytes. */
 export async function refreshOfflineTransferGas(client: StealthClient, draft: PreparedSend) {
   if (draft.status !== "review" || draft.atomic || draft.asset !== "eth" || draft.transferData)

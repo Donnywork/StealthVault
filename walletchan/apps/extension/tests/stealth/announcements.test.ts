@@ -337,7 +337,7 @@ test("a new scan starts at the earliest confirmed local registration, with full 
   assert.equal(await firstScanBlock(client, [account], [{ ...rows[0], status: "reverted" }]), START);
 });
 
-test("a full history search needs no block input and empty ranges advance without a LocalVault exchange", async () => {
+test("a full history search needs no block input and empty ranges advance without a StealthVault exchange", async () => {
   const head = START + 20;
   const f = fixture([], head);
   const state = decodeStealthState(undefined);

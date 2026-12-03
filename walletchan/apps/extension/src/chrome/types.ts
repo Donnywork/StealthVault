@@ -74,7 +74,7 @@ export interface ImpersonatorAccount extends BaseAccount {
 }
 
 /**
- * LocalVault keeps the private key in a separate local program. WalletChan
+ * StealthVault keeps the private key in a separate local program. WalletChan
  * stores only the public address and moves request/response envelopes by
  * copy-paste. Not a direct signer: shared signing paths never reach it.
  */

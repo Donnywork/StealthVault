@@ -82,7 +82,7 @@ try {
     return page;
   };
   let page = await openReceive();
-  await page.getByLabel("LocalVault meta-address").fill(metaAddress);
+  await page.getByLabel("StealthVault meta-address").fill(metaAddress);
   await page.getByRole("button", { name: "Prepare registration" }).click();
   const copyAddress = () => page.getByRole("button", { name: "Copy meta-address", exact: true });
   await expect(copyAddress()).toContainText(metaAddress);
@@ -90,7 +90,7 @@ try {
   const tx = parseTransaction(request.params.tx);
   if (tx.type !== "eip1559") throw Error("Expected a Sepolia registration envelope");
   const signedTx = await signer.signTransaction(tx);
-  await page.getByLabel("Response from LocalVault").fill(JSON.stringify({
+  await page.getByLabel("Response from StealthVault").fill(JSON.stringify({
     v: 1, id: request.id, result: { signedTx, hash: keccak256(signedTx) },
   }));
   await page.getByRole("button", { name: "Verify and broadcast" }).click();

@@ -5,7 +5,7 @@ export function EnvelopeExchange({
   envelope,
   instruction,
   submitLabel,
-  requestLabel = "Request for LocalVault",
+  requestLabel = "Request for StealthVault",
   copyLabel = "Copy request",
   busy,
   submit,
@@ -31,7 +31,7 @@ export function EnvelopeExchange({
         {hasCopied ? "Copied" : copyLabel}
       </Button>
       <FormControl>
-        <FormLabel>Response from LocalVault</FormLabel>
+        <FormLabel>Response from StealthVault</FormLabel>
         <Textarea
           fontFamily="mono"
           fontSize="xs"

@@ -32,7 +32,7 @@ export async function recoverLocalVaultResult(txId: string) {
       // Dispatch always follows durable prompt removal. If the prompt still
       // exists, interruption happened before the POST could start.
       if (await getPendingTxRequestById(txId) || !row.txHash) {
-        await recordLocalVaultFailure(txId, row.error || "LocalVault submission stopped before broadcast");
+        await recordLocalVaultFailure(txId, row.error || "StealthVault submission stopped before broadcast");
         return true;
       }
       await publishLocalVaultResult(txId, { success: true, txHash: row.txHash });

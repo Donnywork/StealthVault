@@ -1,4 +1,4 @@
-/** Private-key, view-only and LocalVault account metadata mutations. */
+/** Private-key, view-only and StealthVault account metadata mutations. */
 
 import type {
   ImpersonatorAccount,
@@ -91,8 +91,8 @@ export async function addImpersonatorAccount(
 }
 
 /**
- * A LocalVault account stores only the public address of a key held by the
- * separate LocalVault program. It is a signer for address-uniqueness purposes.
+ * A StealthVault account stores only the public address of a key held by the
+ * separate StealthVault program. It is a signer for address-uniqueness purposes.
  */
 export async function addLocalVaultAccount(
   address: string,

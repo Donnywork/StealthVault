@@ -124,7 +124,7 @@ export function SavedPayment({
             key={request.envelope}
             envelope={request.envelope}
             busy={busy}
-            instruction={`Step ${request.index + 1} of ${item.steps.length} · ${paymentStepLabel(next.label)}. In LocalVault 0.0.4-sa1 or later, choose Sign, review the payment, and paste the signed response here.`}
+            instruction={`Step ${request.index + 1} of ${item.steps.length} · ${paymentStepLabel(next.label)}. In StealthVault, choose sign, review the payment, and paste the signed response here.`}
             submitLabel="Submit signed transaction"
             submit={(response) => void submit(response)}
           />
@@ -161,7 +161,7 @@ export function SavedPayment({
             loadingText="In progress"
             onClick={() => void submit()}
           >
-            {request ? "Refresh signing request" : offline && review ? "Get LocalVault request" : review ? "Confirm payment" : reverted ? "Retry reverted step" : "Resume payment"}
+            {request ? "Refresh signing request" : offline && review ? "Get StealthVault request" : review ? "Confirm payment" : reverted ? "Retry reverted step" : "Resume payment"}
           </Button>
         )
       }

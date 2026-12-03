@@ -1,4 +1,4 @@
-"""Run with python3 tests/tui_pty.py from localvault/. Uses a throwaway vault."""
+"""Run with python3 tests/tui_pty.py from vault/. Uses a throwaway vault."""
 
 import base64
 import contextlib
@@ -157,7 +157,7 @@ class TestTUI(unittest.TestCase):
         cls.addClassCleanup(build.cleanup)
         binaries = Path(build.name).resolve()
         subprocess.run(["make", "build", f"OUT_DIR={binaries}"], check=True)
-        cls.vault = binaries / "localvault"
+        cls.vault = binaries / "svault"
         cls.tool = binaries / "lvtool"
 
     def transfer_request(self, recipient, nonce=0, *, sender=None, gas=None):
@@ -202,7 +202,7 @@ class TestTUI(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode, 2)
                 self.assertEqual(result.stderr.count(diagnostic), 1)
-                self.assertIn(f"Usage: localvault {args[0]}", result.stderr)
+                self.assertIn(f"Usage: svault {args[0]}", result.stderr)
 
     def test_source_run_follow_up(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -222,7 +222,7 @@ class TestTUI(unittest.TestCase):
                 [*args, "--help"], cwd=tmp, capture_output=True, text=True, check=False
             )
             self.assertEqual(reopened.returncode, 0, reopened.stderr)
-            self.assertIn("Usage: localvault new", reopened.stderr)
+            self.assertIn("Usage: svault new", reopened.stderr)
 
     def test_cli_errors_before_terminal(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -285,6 +285,7 @@ class TestTUI(unittest.TestCase):
             env = {
                 "HOME": str(d),
                 "XDG_CONFIG_HOME": "",
+                "SVAULT_FILE": "",
                 "LOCALVAULT_FILE": "",
                 "LOCALVAULT_KEYSTORE": "",
             }
@@ -447,7 +448,7 @@ class TestTUI(unittest.TestCase):
             self.assertTrue(expected.endswith(b"}"))
             result = subprocess.run(
                 [self.vault, "inspect", req],
-                env={**os.environ, "LOCALVAULT_FILE": str(vault)},
+                env={**os.environ, "SVAULT_FILE": str(vault)},
                 capture_output=True,
                 check=True,
                 start_new_session=True,

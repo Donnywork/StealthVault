@@ -96,10 +96,10 @@ export function parseScanMatches(
       !isAddress(item.account) ||
       !isAddress(item.stealthAddress)
     ) {
-      throw new Error("Invalid LocalVault scan match");
+      throw new Error("Invalid StealthVault scan match");
     }
     if (!owners.has(item.account.toLowerCase()))
-      throw new Error("Scan match belongs to an unknown LocalVault account");
+      throw new Error("Scan match belongs to an unknown StealthVault account");
     if (!remaining.delete(item.stealthAddress.toLowerCase()))
       throw new Error("Unrequested or repeated stealth address in response");
     return { account: getAddress(item.account), stealthAddress: getAddress(item.stealthAddress) };

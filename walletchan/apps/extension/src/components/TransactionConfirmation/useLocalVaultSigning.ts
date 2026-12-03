@@ -1,5 +1,5 @@
 /**
- * State and background calls for LocalVault copy-paste signing on the
+ * State and background calls for StealthVault copy-paste signing on the
  * single-transaction confirmation screen. The screen is remounted per
  * request (keyed by request id), so state never leaks between requests.
  */
@@ -43,7 +43,7 @@ export function useLocalVaultSigning(input: {
     });
     setBusy(null);
     if (result?.success && result.envelope) setEnvelope(result.envelope);
-    else setError(result?.error || "Failed to create the LocalVault request");
+    else setError(result?.error || "Failed to create the StealthVault request");
   };
 
   const submit = async () => {

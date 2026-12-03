@@ -5,6 +5,8 @@ import (
 	"flag"
 	"fmt"
 	"io"
+
+	"github.com/Donnywork/localvault/internal/keystore"
 )
 
 // Keep each command's help and entry point together.
@@ -26,7 +28,7 @@ func commands() []cliCommand {
 		{"history", "clear [-vault FILE] (-all | -older-than Nd)", "Preview and confirm removal from Transaction history.", cmdHistory},
 		{"export", "[-format localvault|v3] ADDRESS FILE", "Export one key with its own password.", cmdExport},
 		{"import", "FILE", "Import one ordinary account from a key export.", cmdImport},
-		{"version", "", "Print the LocalVault version.", cmdVersion},
+		{"version", "", "Print the StealthVault version.", cmdVersion},
 	}
 }
 
@@ -41,9 +43,9 @@ func findCommand(name string) (cliCommand, bool) {
 
 func (c cliCommand) synopsis() string {
 	if c.args == "" {
-		return "localvault " + c.name
+		return progName + " " + c.name
 	}
-	return "localvault " + c.name + " " + c.args
+	return progName + " " + c.name + " " + c.args
 }
 
 func (c cliCommand) help(w io.Writer) {
@@ -76,20 +78,19 @@ func cmdVersion(args []string) error {
 	if fs.NArg() != 0 {
 		return usageErr("version takes no arguments")
 	}
-	fmt.Println("localvault", version)
+	fmt.Println(progName, version)
 	return nil
 }
 
 func printUsage(w io.Writer) {
-	fmt.Fprintln(w, "LocalVault — offline Ethereum signing vault (Sepolia only)\n\nUsage:")
+	fmt.Fprintln(w, "StealthVault — offline Ethereum signing vault (Sepolia only)\n\nUsage:")
 	for _, cmd := range commands() {
 		fmt.Fprintf(w, "  %-52s %s\n", cmd.synopsis(), cmd.description)
 	}
-	fmt.Fprint(w, `
-Run localvault help COMMAND for its arguments and flags.
-For vault commands, place -vault FILE before positional arguments.
-The default is $LOCALVAULT_FILE or LocalVault/personal.lvault under your OS user config directory.
+	fmt.Fprintf(w, "\nRun %s help COMMAND for its arguments and flags.\n", progName)
+	fmt.Fprintf(w, `For vault commands, place -vault FILE before positional arguments.
+The default is $%s or LocalVault/personal.lvault under your OS user config directory.
 Signing requests can come from a file, piped stdin or an interactive paste.
 Passwords and approvals are read from the terminal. To browse Transaction history, unlock the TUI and type history.
-`)
+`, keystore.EnvFile)
 }

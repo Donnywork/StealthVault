@@ -244,7 +244,7 @@ func checkPolicy(tx *types.Transaction, lim Limits) []error {
 		refuse(ErrInvalid, "gas limit %d is below the %d required for a transfer", tx.Gas(), TransferGas)
 	}
 	if tx.Gas() > lim.MaxGas {
-		refuse(ErrUnsupported, "gas limit %d is above your maxGas limit of %d (see localvault config)", tx.Gas(), lim.MaxGas)
+		refuse(ErrUnsupported, "gas limit %d is above your maxGas limit of %d (see svault config)", tx.Gas(), lim.MaxGas)
 	}
 	if tx.Nonce() == math.MaxUint64 {
 		refuse(ErrInvalid, "nonce 2^64-1 is invalid (EIP-2681)")
@@ -253,7 +253,7 @@ func checkPolicy(tx *types.Transaction, lim Limits) []error {
 		refuse(ErrInvalid, "maxFeePerGas is zero")
 	}
 	if tx.GasFeeCap().Cmp(lim.MaxFeePerGas) > 0 {
-		refuse(ErrUnsupported, "maxFeePerGas %s gwei is above your maxFeePerGasGwei limit of %s (see localvault config)",
+		refuse(ErrUnsupported, "maxFeePerGas %s gwei is above your maxFeePerGasGwei limit of %s (see svault config)",
 			FormatUnits(tx.GasFeeCap(), 9), FormatUnits(lim.MaxFeePerGas, 9))
 	}
 	if tx.GasTipCap().Cmp(tx.GasFeeCap()) > 0 {

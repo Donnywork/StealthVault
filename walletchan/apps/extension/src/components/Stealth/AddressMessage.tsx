@@ -75,7 +75,7 @@ export function AddressMessage({ match, wallet }: { match: Match; wallet: Wallet
             key={request.id}
             envelope={request.envelope}
             busy={wallet.busy}
-            instruction="In LocalVault, choose sign and compare the message and signing address before approving."
+            instruction="In StealthVault, choose sign and compare the message and signing address before approving."
             submitLabel="Verify signature"
             submit={(reply) =>
               void wallet.run(async () => setSignature(await verifyMessageReply(request, reply)))

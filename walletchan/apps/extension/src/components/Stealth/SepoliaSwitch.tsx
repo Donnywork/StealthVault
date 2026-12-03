@@ -19,7 +19,7 @@ export function SepoliaSwitch({ address, chainId, chainName, onBack, onSwitch }:
     >
       <VStack align="stretch" spacing={1}>
         <Text as="h2" fontSize="lg" fontWeight="600">Switch network</Text>
-        <Text fontSize="sm" color="fg.secondary">LocalVault uses Sepolia for stealth payments.</Text>
+        <Text fontSize="sm" color="fg.secondary">StealthVault uses Sepolia for stealth payments.</Text>
       </VStack>
       <ListSurface aria-label="Payment network">
         <ListItem>

@@ -6,7 +6,7 @@ const isQuantity = (value: unknown): value is string =>
 
 export async function addressHistory(session: StealthSession, message: Record<string, unknown>) {
   if (session.account.type !== "localVault" || session.account.stealthParentId)
-    throw new Error("Select the owning LocalVault account");
+    throw new Error("Select the owning StealthVault account");
   const owned = session.state.matches.filter(
     (m) => m.account.toLowerCase() === session.address.toLowerCase(),
   );

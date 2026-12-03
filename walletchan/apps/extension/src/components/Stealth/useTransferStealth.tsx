@@ -9,7 +9,7 @@ const PrivateSend = lazy(() => import("./Send").then((m) => ({ default: m.Send }
 const SEPOLIA_CHAIN_ID = 11155111;
 
 // Stealth payments started from the public Send screen. Once a recipient is
-// chosen, `screen` replaces the Send form: LocalVault on another network first
+// chosen, `screen` replaces the Send form: StealthVault on another network first
 // sees the Sepolia switch, then the private Send screen.
 export function useTransferStealth({
   accounts,

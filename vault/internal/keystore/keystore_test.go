@@ -317,7 +317,16 @@ func TestLock(t *testing.T) {
 
 func TestDefaultFileEnv(t *testing.T) {
 	t.Setenv(EnvFile, "/x/y")
+	t.Setenv(legacyEnvFile, "/old")
 	if d, err := DefaultFile(); err != nil || d != "/x/y" {
+		t.Fatalf("%q, %v", d, err)
+	}
+}
+
+func TestDefaultFileRejectsRenamedEnv(t *testing.T) {
+	t.Setenv(EnvFile, "")
+	t.Setenv(legacyEnvFile, "/old/personal.lvault")
+	if d, err := DefaultFile(); err == nil || d != "" || !strings.Contains(err.Error(), "renamed to "+EnvFile) {
 		t.Fatalf("%q, %v", d, err)
 	}
 }
@@ -327,6 +336,7 @@ func TestDefaultFileAfterUpgrade(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", home)
 	t.Setenv(EnvFile, "")
+	t.Setenv(legacyEnvFile, "")
 	t.Setenv("LOCALVAULT_KEYSTORE", "")
 	base, err := os.UserConfigDir()
 	if err != nil {

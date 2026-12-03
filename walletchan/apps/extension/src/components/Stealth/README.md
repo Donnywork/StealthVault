@@ -1,9 +1,9 @@
 # Stealth payments
 
-Transfer switches to its **Send privately** screen for LocalVault, private-key and seed senders. It uses the same SendForm layout, token picker and input controls as public Send. Recipient lookup runs as the user types. A pasted stealth
+Transfer switches to its **Send privately** screen for StealthVault, private-key and seed senders. It uses the same SendForm layout, token picker and input controls as public Send. Recipient lookup runs as the user types. A pasted stealth
 meta-address opens that mode directly. `useTransferStealth` holds the chosen recipient and the screen that replaces public Send; `StealthRecipientOptions` shows the registry offer and stealth link under the recipient. Transfer only calls these two. `RegistryOffer` asks the
 trusted background for a registered Sepolia recipient after typing settles.
-The wallet loads the stealth dialog with the home screen so opening Receive or a saved address does not fetch a versioned dialog chunk after an extension rebuild. The LocalVault account home provides Receive directly. Send offers a Sepolia switch for LocalVault. Each ordered step uses a copy-paste request and waits for the previous receipt.
+The wallet loads the stealth dialog with the home screen so opening Receive or a saved address does not fetch a versioned dialog chunk after an extension rebuild. The StealthVault account home provides Receive directly. Send offers a Sepolia switch for StealthVault. Each ordered step uses a copy-paste request and waits for the previous receipt.
 
 `useStealthWallet` sends account-scoped commands to the wallet-only router and
 refreshes the account view when the saved payment changes. Changes to the network, scan checkpoints,
@@ -26,5 +26,6 @@ Address screens provide local copying and user-opened Sepolia explorer links.
 
 The renderer input checks are covered by `tests/stealth/uiModel.test.ts`.
 `pnpm exec tsx scripts/stealth-registration-qa.ts` from `apps/extension` exercises the packaged Receive flow in an isolated Chromium profile with a simulated Sepolia RPC. It verifies the displayed address and recovers a rate-limited check within the foreground retry window.
-Use the LocalVault repository’s `docs/ACCEPTANCE_SA1.md` for the paired
-extension and vault walkthrough.
+The paired extension and vault walkthrough is the website's stealth payments
+guide (`site/content/docs/guides/stealth-payments.md` in the StealthVault
+repository).

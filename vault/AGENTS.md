@@ -1,6 +1,6 @@
 # LocalVault
 
-LocalVault is the offline Go signer for Sepolia ETH transfers and SA1 stealth profiles. See the [SA1 acceptance guide](docs/ACCEPTANCE_SA1.md) for measurement-dependent signing policies. Build both
+LocalVault is the offline Go signer for Sepolia ETH transfers and SA1 stealth profiles. Stealth gas ceilings (`internal/signer/gas_policy.go`) are measured on Sepolia: from `walletchan/`, run `node --env-file=.env.local apps/extension/scripts/sa1-spike.mjs simulate > gas.json`, then `node apps/extension/scripts/sa1-gas-policy.mjs gas.json --write`. Build both
 tools with `make build` or `make build OUT_DIR=path`. Run `make fmt` to format and `make check`
 to run the same checks as CI from this directory.
 `go run ./cmd/lvtool` provides the request and verification helper's usage.
@@ -15,5 +15,4 @@ to run the same checks as CI from this directory.
   implementation against the [envelope specification](docs/ENVELOPE.md).
 - `make test` includes the Python PTY suite for terminal input and signing-session behavior.
 - Keep CLI, TUI and later transports on the same signing core. The
-  [README](README.md) describes the current interface and file formats. Use the
-  [M2 checklist](docs/ACCEPTANCE_M2.md) for personal acceptance and evidence.
+  [README](README.md) describes the current interface and file formats.

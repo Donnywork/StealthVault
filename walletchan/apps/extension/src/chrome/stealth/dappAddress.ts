@@ -8,7 +8,7 @@ import type { StealthSession } from "./session";
 export async function matchedDappAddress(account: LocalVaultAccount) {
   const parent = account.stealthParentId && (await getAccountById(account.stealthParentId));
   if (!parent || parent.type !== "localVault" || parent.stealthParentId)
-    throw new Error("The owning LocalVault account is unavailable");
+    throw new Error("The owning StealthVault account is unavailable");
   const { matches } = await readStealthState();
   const match = matches.find(
     (m) =>
@@ -20,7 +20,7 @@ export async function matchedDappAddress(account: LocalVaultAccount) {
 }
 export async function enableAddressForDapps(session: StealthSession, address: unknown) {
   if (session.account.type !== "localVault" || session.account.stealthParentId || typeof address !== "string")
-    throw new Error("Select the owning LocalVault account");
+    throw new Error("Select the owning StealthVault account");
   const epoch = getAuthCeremonyEpoch();
   await withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, async () => {
     const state = await session.current();

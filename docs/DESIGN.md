@@ -12,7 +12,8 @@
 > | `706b199` | TUI saves an **empty vault** once a new password is confirmed; Setup state removed |
 > | `82c5fbc` | Tests for empty-vault save retries and snapshot validation |
 >
-> **Changed since import (2026-12-03):** `tty.ReadScanPaste` removed (scan
+> **Changed since import (2026-12-03):** binary `svault` and `SVAULT_FILE`
+> (a leftover `LOCALVAULT_FILE` is an error); `tty.ReadScanPaste` removed (scan
 > pastes now echo); a non-empty scan against a vault without stealth profiles
 > is an error; an unmatched batch gets an explanation.
 >
@@ -156,7 +157,7 @@ localvault/
     history/    Entry type; reconstructs and re-verifies historical reviews
     tty/        /dev/tty prompts, raw-mode paste, drain/flush, password, clipboard
   tests/tui_pty.py     end-to-end PTY tests
-  docs/                ENVELOPE.md, VAULT_FORMAT.md (normative), ACCEPTANCE*.md, SA1_RELEASE_CHECKS.md
+  docs/                ENVELOPE.md, VAULT_FORMAT.md (normative)
 ```
 
 Untracked in the local checkout: an empty `internal/bundle/` and stale
@@ -200,7 +201,7 @@ Dashed nodes import only the standard library, `x/sys` or geth crypto.
 | `version`, `help [COMMAND]` | |
 
 **Vault path:** `-vault FILE` (before positional arguments), else
-`$LOCALVAULT_FILE`, else `<UserConfigDir>/LocalVault/personal.lvault` (`~/Library/Application
+`$SVAULT_FILE`, else `<UserConfigDir>/LocalVault/personal.lvault` (`~/Library/Application
 Support` on macOS; `$XDG_CONFIG_HOME` or `~/.config` on Linux). The
 legacy `LOCALVAULT_KEYSTORE` variable or an old directory vault gives a
 migration error pointing to v3 export/import.
@@ -499,7 +500,7 @@ then `fsync`s the directory.
 
 ## 12. Terminal I/O safety (`internal/tty`)
 
-- All interaction uses `/dev/tty`, so `pbpaste | localvault sign | pbcopy`
+- All interaction uses `/dev/tty`, so `pbpaste | svault sign | pbcopy`
   still prompts.
 - **Flush before every prompt** (`TIOCFLUSH`/`TCFLSH`): typed-ahead or pasted
   text cannot answer a later prompt.
@@ -590,7 +591,7 @@ Go) depending on `CGO_ENABLED`.
   record when paging or verifying).
 - History is unbounded up to the 128 MiB cap; at the cap, saves fail until
   history is cleared.
-- `inspect` without `-vault` uses built-in limits even if `LOCALVAULT_FILE` is
+- `inspect` without `-vault` uses built-in limits even if `SVAULT_FILE` is
   set.
 - Personal-message signatures are not recorded.
 - The approval code is anti-paste, not a secret (≈ 2.3×10⁵ combinations;
@@ -645,8 +646,9 @@ Ordered by value for effort; none adds a layer.
 10. **Move this file to `docs/DESIGN.md`**, linking to `VAULT_FORMAT.md` and
     `ENVELOPE.md` instead of repeating tables (repeated tables have already
     drifted once).
-11. **One acceptance checklist** instead of `ACCEPTANCE.md`, `_M1`, `_M2`,
-    `_SA1` and `SA1_RELEASE_CHECKS.md`.
+11. ~~One acceptance checklist~~ Done differently: the dated M0–SA1
+    acceptance checklists were removed (2026-12-03); user walkthroughs live
+    on the website (`site/content/docs/`).
 12. **Audit map (½ page):** the files that decide whether a signature is safe
     (`signer/tx.go`, `signer/review.go`, `signer/sign.go`, `stealth/`,
     `approval.go`) and their reading order; state that TUI, path and lock
@@ -671,10 +673,11 @@ Ordered by value for effort; none adds a layer.
 | CLI/TUI approval | Unchanged (typed code, flush, drain) |
 | Distribution | One file per OS runs GUI, TUI, CLI and `native-host` |
 | Platforms | Windows, macOS, Linux |
-| Names | Desktop app and binary **StealthVault** / `stealthvault`; extension **StealthVault Wallet** (based on WalletChan); repo folder `vault/`. Internal identifiers stay unchanged (see below) |
+| Names | Desktop app **StealthVault**, binary `svault`; extension **StealthVault Wallet** (based on WalletChan); repo folder `vault/`. Internal identifiers stay unchanged (see below) |
 
-**Renaming rule.** User-facing names change: app and binary, window
-titles, docs, `STEALTHVAULT_FILE` (replacing `LOCALVAULT_FILE`), config
+**Renaming rule.** User-facing names change: app and binary (`svault`, short
+to type; `sv` was rejected because runit installs `/usr/bin/sv`), window
+titles, docs, `SVAULT_FILE` (replacing `LOCALVAULT_FILE`), config
 directory `<UserConfigDir>/StealthVault/`, native-messaging host
 `com.donnywork.stealthvault`. Identifiers stored on disk or in extension
 storage do **not** change, because renaming them would break existing vaults
@@ -688,8 +691,8 @@ to touch them.
 
 | Option | Shape | Verdict |
 | --- | --- | --- |
-| A. Host is the vault | Chrome spawns `stealthvault native-host`, which unlocks and signs itself | Rejected: fights the app for the vault lock, unlocks per browser session, nothing for an on/off switch to control |
-| **B. Relay + local IPC** | Chrome spawns `stealthvault native-host`, a keyless relay that forwards frames to the running app over a user-only Unix socket | **Chosen** |
+| A. Host is the vault | Chrome spawns `svault native-host`, which unlocks and signs itself | Rejected: fights the app for the vault lock, unlocks per browser session, nothing for an on/off switch to control |
+| **B. Relay + local IPC** | Chrome spawns `svault native-host`, a keyless relay that forwards frames to the running app over a user-only Unix socket | **Chosen** |
 | C. Localhost TCP/HTTP | App listens on a port | Rejected: reachable by any local process and, via DNS rebinding/CSRF, by web pages; violates the network requirement |
 
 Native messaging is not a port: Chrome starts the host from a per-user
@@ -705,8 +708,8 @@ flowchart LR
   subgraph CH["Chrome"]
     WC["WalletChan extension"]
   end
-  NH["stealthvault native-host<br/>relay: no keys, never opens the vault"]
-  subgraph APP["stealthvault process that owns the unlocked vault"]
+  NH["svault native-host<br/>relay: no keys, never opens the vault"]
+  subgraph APP["svault process that owns the unlocked vault"]
     IPC["internal/ipc<br/>listener = on/off switch"]
     GUI["GUI: Wails webview<br/>HTML/TypeScript"]
     TUI["TUI / CLI<br/>(power users)"]
@@ -868,21 +871,21 @@ stealth, settings (limits, listening switch, Connect to WalletChan).
 
 ### 17.5 Packaging
 
-No arguments (or double-click) opens the GUI; `stealthvault tui`, `stealthvault
-sign …` run in the terminal; Chrome runs `stealthvault native-host`.
+No arguments (or double-click) opens the GUI; `svault tui`, `svault
+sign …` run in the terminal; Chrome runs `svault native-host`.
 
 - **macOS:** notarized `StealthVault.app`; an optional "Install command-line
   tool" action symlinks its binary onto `PATH`.
-- **Windows:** one signed GUI-linked `stealthvault.exe`. It embeds a tiny
-  `stealthvault.com` console launcher and writes it beside itself on first run;
-  terminals resolve `stealthvault` to the `.com`, which hands its console to the
+- **Windows:** one signed GUI-linked `svault.exe`. It embeds a tiny
+  `svault.com` console launcher and writes it beside itself on first run;
+  terminals resolve `svault` to the `.com`, which hands its console to the
   exe (needed for TUI and password prompts).
-- **Linux:** `.deb` (preferred) installs `/usr/bin/stealthvault`, a `.desktop`
+- **Linux:** `.deb` (preferred) installs `/usr/bin/svault`, a `.desktop`
   file and a WebKitGTK 4.1 dependency; its fixed path suits Chrome's manifest.
   AppImage alternative: re-registers the manifest from `$APPIMAGE` on start;
   may need FUSE. The GUI binary needs WebKitGTK even for `tui`; for SSH-only
   servers, the static `nogui` binary is an optional extra download.
-- **Chrome registration:** `stealthvault browser install` (or "Connect to
+- **Chrome registration:** `svault browser install` (or "Connect to
   WalletChan") writes the per-user manifest. Windows: default value of
   `HKCU\Software\Google\Chrome\NativeMessagingHosts\<host name>` → manifest
   path. macOS: `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/`.

@@ -129,7 +129,7 @@ test("prepare refuses without reviewed gas, outside M1 policy, or for another ac
   reset({ tx: { ...pending.tx, data: "0xa9059cbb" } });
   assert.match((await handlePrepareLocalVaultTransaction(pending.id, gasOverrides) as { error: string }).error, /plain ETH/);
   reset({ accountType: "impersonator" });
-  assert.match((await handlePrepareLocalVaultTransaction(pending.id, gasOverrides) as { error: string }).error, /not pinned to a LocalVault/);
+  assert.match((await handlePrepareLocalVaultTransaction(pending.id, gasOverrides) as { error: string }).error, /not pinned to a StealthVault/);
   assert.deepEqual(rpcCalls, []);
   assert.equal(session[storedKey], undefined);
 });
@@ -327,7 +327,7 @@ test("two request IDs with one pending nonce produce one POST even with a laggin
 });
 
 for (const scope of ["all accounts", "selected accounts"] as const) {
-  test(`clearing history for ${scope} preserves an uncertain LocalVault nonce`, async () => {
+  test(`clearing history for ${scope} preserves an uncertain StealthVault nonce`, async () => {
     const { id, unsignedTx } = await preparedRequest();
     const second = { ...pending, id: "prepared-before-clear", tx: { ...pending.tx, value: "0x1" } };
     local.pendingTxRequests = [pending, second];

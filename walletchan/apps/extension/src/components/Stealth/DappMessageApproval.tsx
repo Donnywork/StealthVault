@@ -32,13 +32,13 @@ export function DappMessageApproval({
             })
           }
         >
-          Review in LocalVault
+          Review in StealthVault
         </Button>
       ) : (
         <EnvelopeExchange
           envelope={envelope}
           busy={wallet.busy}
-          instruction="In LocalVault, choose sign. Compare the signing address and the dapp’s message before approving."
+          instruction="In StealthVault, choose sign. Compare the signing address and the dapp’s message before approving."
           submitLabel="Verify and share with dapp"
           submit={(response) =>
             void wallet.run(async () => {

@@ -134,7 +134,7 @@ export async function prepareStealthVaultRequest(
   // The offline vault can have a tighter personal gas limit. Keep the RPC estimate intact.
   if (gas < 21_000n) throw new Error("Invalid Sepolia gas estimate");
   if (ceiling > 0n && gas > ceiling) {
-    throw new Error(`RPC gas estimate ${gas} exceeds the measured LocalVault gas ceiling ${ceiling}`);
+    throw new Error(`RPC gas estimate ${gas} exceeds the measured StealthVault gas ceiling ${ceiling}`);
   }
   if (balance < call.value + gas * fees.maxFeePerGas) {
     throw new Error("Insufficient Sepolia ETH for this transaction and its maximum network fee");
@@ -174,7 +174,7 @@ export function assertPreparedStealthVaultRequest(prepared: PreparedStealthVault
     !Number.isSafeInteger(nonce) ||
     nonce < 0
   ) {
-    throw new Error("Invalid saved LocalVault request");
+    throw new Error("Invalid saved StealthVault request");
   }
   const tx = parseTransaction(unsignedTx);
   if (
@@ -217,8 +217,8 @@ export async function verifyAndBroadcastStealthVaultRequest(
 ): Promise<Hex> {
   assertPreparedStealthVaultRequest(prepared);
   const response = parseLocalVaultResponse(responseText);
-  if (response.id !== prepared.id) throw new Error("LocalVault response belongs to another request");
-  if (response.kind === "error") throw new Error("LocalVault refused this request");
+  if (response.id !== prepared.id) throw new Error("StealthVault response belongs to another request");
+  if (response.kind === "error") throw new Error("StealthVault refused this request");
   await verifyLocalVaultSignedTransaction({
     ...response,
     unsignedTx: prepared.unsignedTx,

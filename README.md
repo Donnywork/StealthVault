@@ -6,7 +6,7 @@ the keys and signs.
 
 | Directory | Product | Language / tools | License |
 | --- | --- | --- | --- |
-| `vault/` | **StealthVault**: offline desktop signing vault, binary `stealthvault` (GUI, TUI, CLI, native-messaging host); formerly LocalVault | Go | GPL-3.0 |
+| `vault/` | **StealthVault**: offline desktop signing vault, binary `svault` (GUI, TUI, CLI, native-messaging host); formerly LocalVault | Go | GPL-3.0 |
 | `walletchan/` | **StealthVault Wallet**: browser extension based on [WalletChan](https://github.com/walletchan/walletchan) | TypeScript, pnpm (its own workspace) | Extension GPL-3.0-only; rest MIT (upstream `LICENSE.md`) |
 | `site/` | Website: overview, downloads, docs | Hugo + [OINK](https://github.com/pgsty/oink) v1.8.0 | Content CC BY 4.0; theme Apache-2.0 |
 | `fixtures/envelope/` | Request/response vectors shared by Go and TS tests | JSON | as `vault/` |
@@ -239,7 +239,7 @@ Audience: people who want to **understand** StealthVault and **download** it.
 
 ## Decided
 
-- Names: **StealthVault** (desktop app, binary `stealthvault`, repo
+- Names: **StealthVault** (desktop app, binary `svault`, repo
   `Donnywork/StealthVault`) and **StealthVault Wallet** (extension).
 - Site content license CC BY 4.0; hosted on GitHub Pages at
   `https://donnywork.github.io/StealthVault/` (custom domain later is a

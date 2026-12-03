@@ -2,6 +2,7 @@
 /.tools/
 .ruff_cache/
 /localvault
+/svault
 /lvtool
 *.test
 # never commit key material or envelopes produced while testing

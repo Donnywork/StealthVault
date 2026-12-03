@@ -51,23 +51,23 @@ export function Scan({ wallet, state }: { wallet: Wallet; state: WalletState }) 
     <VStack align="stretch" spacing={3}>
       <Text fontSize="sm" color="fg.secondary" role="status">
         {batch
-          ? "Check these announcements in LocalVault."
+          ? "Check these announcements in StealthVault."
           : state.scanProgress
             ? `Next block ${state.scanProgress.nextBlock.toLocaleString()} of ${state.scanProgress.endBlock.toLocaleString()}. Continue to search the remaining history.`
             : scanNotice || (state.checkpoint !== null
               ? `Last scan reached finalized Sepolia block ${state.checkpoint.toLocaleString()}. Scan now checks for newer announcements.`
               : state.startBlock !== null
-                ? `WalletChan will check finalized Sepolia blocks starting at ${state.startBlock.toLocaleString()}.`
-                : "WalletChan searches finalized Sepolia blocks from the earliest verified registration, or from the announcement contract’s deployment if registration history is incomplete.")}
+                ? `The wallet will check finalized Sepolia blocks starting at ${state.startBlock.toLocaleString()}.`
+                : "The wallet searches finalized Sepolia blocks from the earliest verified registration, or from the announcement contract’s deployment if registration history is incomplete.")}
       </Text>
       {batch ? (
         <EnvelopeExchange
           key={batch.id}
           envelope={batch.envelope}
           busy={wallet.busy}
-          requestLabel="Scan request for LocalVault"
+          requestLabel="Scan request for StealthVault"
           copyLabel="Copy scan request"
-          instruction="Copy this scan request. In the unlocked LocalVault terminal, enter stealth, then scan, and paste the copied JSON."
+          instruction="Copy this scan request. In the unlocked StealthVault terminal, enter stealth, then scan, and paste the copied JSON."
           submitLabel="Apply matches"
           submit={runScan}
         />
