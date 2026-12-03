@@ -7,9 +7,12 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
+
+const drainQuiet = 500 * time.Millisecond
 
 // ErrRefused marks a paste that was rejected because of its content.
 var ErrRefused = errors.New("paste refused")
@@ -32,12 +35,17 @@ const (
 	cliRequest lineMode = iota // allow leading empty lines in a CLI paste
 	sessionRequest
 	pathInput
+	menuInput
+	passwordInput
 )
 
-// All raw prompts consume the tail before a later prompt can receive it.
-func readInput(src pasteSource, echo io.Writer, max int, mode lineMode) ([]byte, error) {
+// Drain pastes and refused input before a later prompt can receive the tail.
+func readInput(src pasteSource, echo io.Writer, max int, mode lineMode, buf []byte) ([]byte, error) {
 	reader := bufio.NewReader(src)
-	line, lineErr := readInputLine(reader, echo, max, mode)
+	line, lineErr := readInputLine(reader, echo, max, mode, buf)
+	if (mode == menuInput || mode == passwordInput) && !errors.Is(lineErr, ErrRefused) {
+		return line, lineErr
+	}
 	rest, _ := reader.Peek(reader.Buffered())
 	tailErr, err := drain(src, rest)
 	switch {
@@ -55,8 +63,8 @@ func readInput(src pasteSource, echo io.Writer, max int, mode lineMode) ([]byte,
 
 // Raw input avoids the kernel's canonical line limit. Requests use printable
 // ASCII. File prompts also accept printable Unicode and line-editing keys.
-func readInputLine(reader *bufio.Reader, echo io.Writer, max int, mode lineMode) ([]byte, error) {
-	var line []byte
+func readInputLine(reader *bufio.Reader, echo io.Writer, max int, mode lineMode, line []byte) ([]byte, error) {
+	text := mode == pathInput || mode == menuInput || mode == passwordInput
 	for {
 		r, size, err := reader.ReadRune()
 		if err != nil {
@@ -69,18 +77,18 @@ func readInputLine(reader *bufio.Reader, echo io.Writer, max int, mode lineMode)
 			}
 		case r == 3 || r == 4: // Ctrl-C, Ctrl-D
 			return nil, ErrInterrupted
-		case mode == pathInput && (r == 0x1a || r == 0x1c): // Ctrl-Z, Ctrl-backslash
+		case text && (r == 0x1a || r == 0x1c): // Ctrl-Z, Ctrl-backslash
 			return nil, ErrInterrupted
-		case r == 0x7f || r == '\b' || (mode == pathInput && (r == 0x15 || r == 0x17)):
+		case r == 0x7f || r == '\b' || (text && (r == 0x15 || r == 0x17)):
 			cut := eraseStart(line, r)
 			if _, err := io.WriteString(echo, strings.Repeat("\b \b", utf8.RuneCount(line[cut:]))); err != nil {
 				return nil, err
 			}
 			line = line[:cut]
-		case mode != pathInput && (r < 0x20 || r > 0x7e):
+		case !text && (r < 0x20 || r > 0x7e):
 			return nil, fmt.Errorf("%w: input contains control or non-ASCII characters", ErrRefused)
-		case (r == utf8.RuneError && size == 1) || !unicode.IsPrint(r):
-			return nil, fmt.Errorf("%w: enter a printable path or paste its quoted spelling", ErrRefused)
+		case (r == utf8.RuneError && size == 1) || (mode != passwordInput && !unicode.IsPrint(r)):
+			return nil, fmt.Errorf("%w: input contains an invalid or non-printable character", ErrRefused)
 		case len(line)+size > max:
 			return nil, fmt.Errorf("%w: input exceeds %d bytes", ErrRefused, max)
 		default:

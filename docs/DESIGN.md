@@ -951,6 +951,15 @@ internal/vaultlock/     lock_unix.go, lock_windows.go (LockFileEx; CreateFile wi
 signer, envelope, keystore, snapshot, stealth, history, config, filecheck   unchanged
 ```
 
+P3 adds the Windows terminal backend. It opens `CONIN$` and `CONOUT$` on the
+attached console, so redirected standard streams can carry envelopes while
+the review, password and approval stay on the console. Each prompt flushes
+type-ahead before displaying its text. Windows key events feed the shared
+line editor with echo disabled for passwords. Paste and path input use the
+same 500 ms quiet drain as Unix. Closing the terminal signals a Windows
+event to wake a blocked read, drains input and restores both console modes.
+The Windows vault lock and console launcher are tracked in P4 and P5.
+
 When porting `vaultlock`, revisit the `/tmp` name reservation (§11): Windows
 has no shared `/tmp`, and since `706b199` the reservation window is short. An
 exclusive create may replace it.
