@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"fmt"
@@ -28,7 +28,7 @@ func vaultCommand(command, vault string) string {
 	launcher := shellPath(binary)
 	if goRunExecutable.MatchString(binary) {
 		_, source, _, _ := runtime.Caller(0)
-		project := filepath.Dir(source)
+		project := filepath.Join(filepath.Dir(source), "..", "..")
 		if !filepath.IsAbs(source) { // go run -trimpath . from the repository
 			project, _ = os.Getwd()
 		}

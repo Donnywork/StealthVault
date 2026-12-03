@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -63,7 +63,7 @@ func openCopy(t *testing.T, data []byte) *keystore.Vault {
 }
 func vectorVault(t *testing.T) *keystore.Vault {
 	t.Helper()
-	b, err := hex.DecodeString(strings.TrimSpace(string(readBytes(t, "internal/keystore/testdata/snapshot-v1.hex"))))
+	b, err := hex.DecodeString(strings.TrimSpace(string(readBytes(t, "../keystore/testdata/snapshot-v1.hex"))))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +168,7 @@ func TestSignFromVaultAtInclusiveLimit(t *testing.T) {
 
 func TestCopiedPaymentSteps(t *testing.T) {
 	var fixtures map[string]json.RawMessage
-	if err := json.Unmarshal(readBytes(t, "internal/signer/testdata/walletchan_payments.json"), &fixtures); err != nil {
+	if err := json.Unmarshal(readBytes(t, "../signer/testdata/walletchan_payments.json"), &fixtures); err != nil {
 		t.Fatal(err)
 	}
 	for name, fixture := range fixtures {
@@ -264,7 +264,7 @@ func TestStealthSigningFromRenamedCopy(t *testing.T) {
 			To   common.Address
 			Data hexutil.Bytes
 		}
-		if err := json.Unmarshal(readBytes(t, "internal/signer/testdata/walletchan_swaps.json"), &swaps); err != nil {
+		if err := json.Unmarshal(readBytes(t, "../signer/testdata/walletchan_swaps.json"), &swaps); err != nil {
 			t.Fatal(err)
 		}
 		sell := swaps["sell"]
@@ -450,7 +450,7 @@ func TestCleanupSelectors(t *testing.T) {
 // This portable fixture was signed from the SDK vector's actual profile using
 // a build with registration and withdrawal ceilings of 71999 and 63001.
 func TestHistoricalOperationCeilingsAcrossBuilds(t *testing.T) {
-	data, err := hex.DecodeString(strings.TrimSpace(string(readBytes(t, "internal/keystore/testdata/recorded-ceilings.hex"))))
+	data, err := hex.DecodeString(strings.TrimSpace(string(readBytes(t, "../keystore/testdata/recorded-ceilings.hex"))))
 	if err != nil {
 		t.Fatal(err)
 	}

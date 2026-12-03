@@ -5,7 +5,7 @@ tools with `make build` or `make build OUT_DIR=path`. Run `make fmt` to format a
 to run the same checks as CI from this directory.
 `go run ./cmd/lvtool` provides the request and verification helper's usage.
 
-- `help.go` lists CLI commands and their entry points in `main.go`, `history_clear.go`, `tui.go` and `limits.go`. `internal/envelope` parses wire data,
+- Within `internal/cli`, `help.go` lists CLI commands and their entry points in `cli.go`, `history_clear.go`, `tui.go` and `limits.go`. `internal/envelope` parses wire data,
   `internal/signer` checks policy and signs, and `internal/tty` handles review
   and approval. `internal/core` owns the unlock, prepare, approve, sign and record
   sequence for every front end; `approval.go` adds the terminal review and
