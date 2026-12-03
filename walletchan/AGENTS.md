@@ -36,7 +36,7 @@ linked eligible owner account and the owner path must be tested independently.
 The fork's **LocalVault** account (`type: "localVault"`, `directSigner: false`)
 has one signing flow. Test plain Sepolia ETH transfers through its copy-paste
 route and rejection on shared signing paths. See `apps/extension/tests/localVault/`.
-The sibling LocalVault repo's `docs/ACCEPTANCE_M2.md` is the manual acceptance checklist.
+The manual walkthrough is the website's first-transfer guide (`site/content/docs/get-started/first-transfer.md` in the StealthVault repository).
 
 **When implementing ANY feature that touches transactions, signatures, or authentication:**
 

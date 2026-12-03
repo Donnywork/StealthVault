@@ -174,7 +174,8 @@ WalletChan must accept a response only if **all** of the following hold
 Before broadcasting, WalletChan re-checks the RPC chain ID, the account's
 pending nonce, local nonce reservations and authorization for the pending
 request. The response must belong to a request prepared in the same master
-session. See the [M2 history-clearing regression](ACCEPTANCE_M2.md#1-build-the-versions-you-will-test).
+session. `walletchan/apps/extension/tests/localVault/transactionExecution.test.ts`
+covers clearing history during a broadcast.
 
 The two JSON readers differ. Go caps raw input and rejects duplicate keys
 and non-integer number spellings. WalletChan receives text from the paste

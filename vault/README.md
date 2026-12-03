@@ -7,10 +7,9 @@ recipient, amount, network and fees, and requires a fresh approval code for each
 signature. You can unlock once for a terminal session. WalletChan verifies and
 broadcasts the result.
 
-> **M0, M1 and M2 are accepted.** The
-> WalletChan `add-localvault` branch supports plain EIP-1559 ETH transfers
-> on Sepolia with the CLI or `svault tui`. Use fresh testnet keys only.
-> [M2 walkthrough](docs/ACCEPTANCE_M2.md) · [M1 CLI regression guide](docs/ACCEPTANCE_M1.md)
+> Signs Sepolia transactions only; use fresh testnet keys. Step-by-step
+> guides are on the website: [first Sepolia transfer](https://donnywork.github.io/StealthVault/docs/get-started/first-transfer/)
+> · [stealth payments](https://donnywork.github.io/StealthVault/docs/guides/stealth-payments/).
 
 *The browser handles the internet. The vault handles the keys.*
 
@@ -55,7 +54,7 @@ pushes to `main`. Use `make fmt-check` to check formatting or `make test`
 for just the tests. The terminal tests create their own temporary vaults
 and require access to a controlling terminal.
 
-LocalVault can send a Sepolia stealth payment to a meta-address and scan for payments to its own profiles. For outgoing payments, use **Send** in WalletChan, then **sign** in LocalVault for each transfer and its announcement. A matched address can also approve ETH/USDC swaps and sign personal messages offline. Follow a payment from public registration and sender lookup through spending in the [SA1 walkthrough](docs/ACCEPTANCE_SA1.md). Additional cases and previous results are in the [release checklist](docs/SA1_RELEASE_CHECKS.md).
+LocalVault can send a Sepolia stealth payment to a meta-address and scan for payments to its own profiles. For outgoing payments, use **Send** in WalletChan, then **sign** in LocalVault for each transfer and its announcement. A matched address can also approve ETH/USDC swaps and sign personal messages offline. Follow a payment from public registration and sender lookup through spending in the [stealth payments guide](https://donnywork.github.io/StealthVault/docs/guides/stealth-payments/).
 
 ## Commands
 
@@ -240,15 +239,12 @@ svault tui -vault 'recovery copy.lvault'
 
 Use the original password. In the copy, unlock, open `history`, select the transaction by ID and choose `save`. Compare the recovered bytes with the delivered response using `cmp`, then use `lvtool verify REQUEST_FILE RESPONSE_FILE` to check the transaction and sender. Clearing history on one copy affects that file alone.
 
-## M0 acceptance walkthrough (networking disabled)
-
-This is the short version. The full checklist, with expected output for
-every step, is in [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md).
+## Offline check (networking disabled)
 
 `sandbox-exec` (macOS) runs the vault with all network access denied by
 the OS. For this standalone check, `lvtool` builds the request and verifies
-the response. To send through WalletChan using the current terminal session,
-follow the [M2 walkthrough](docs/ACCEPTANCE_M2.md).
+the response. To send through the extension, follow the
+[first transfer guide](https://donnywork.github.io/StealthVault/docs/get-started/first-transfer/).
 
 ```sh
 nonet() { sandbox-exec -p '(version 1)(allow default)(deny network*)' "$@"; }
@@ -287,9 +283,7 @@ internal/config/        validation of stored gas and fee limits
 internal/tty/           /dev/tty prompts, raw-mode paste, input flushing
 cmd/lvtool/             dev helper: build requests, verify responses
 docs/ENVELOPE.md        envelope v1 specification
-docs/ACCEPTANCE.md      step-by-step M0 acceptance checklist
-docs/ACCEPTANCE_M1.md   WalletChan setup, copy-paste transfer and storage checks
-docs/ACCEPTANCE_M2.md   repeated transfers and recovery in a terminal session
+docs/VAULT_FORMAT.md    vault file format (normative)
 ```
 
 ## Security notes

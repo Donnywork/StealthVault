@@ -26,5 +26,6 @@ Address screens provide local copying and user-opened Sepolia explorer links.
 
 The renderer input checks are covered by `tests/stealth/uiModel.test.ts`.
 `pnpm exec tsx scripts/stealth-registration-qa.ts` from `apps/extension` exercises the packaged Receive flow in an isolated Chromium profile with a simulated Sepolia RPC. It verifies the displayed address and recovers a rate-limited check within the foreground retry window.
-Use the LocalVault repository’s `docs/ACCEPTANCE_SA1.md` for the paired
-extension and vault walkthrough.
+The paired extension and vault walkthrough is the website's stealth payments
+guide (`site/content/docs/guides/stealth-payments.md` in the StealthVault
+repository).

@@ -157,7 +157,7 @@ localvault/
     history/    Entry type; reconstructs and re-verifies historical reviews
     tty/        /dev/tty prompts, raw-mode paste, drain/flush, password, clipboard
   tests/tui_pty.py     end-to-end PTY tests
-  docs/                ENVELOPE.md, VAULT_FORMAT.md (normative), ACCEPTANCE*.md, SA1_RELEASE_CHECKS.md
+  docs/                ENVELOPE.md, VAULT_FORMAT.md (normative)
 ```
 
 Untracked in the local checkout: an empty `internal/bundle/` and stale
@@ -646,8 +646,9 @@ Ordered by value for effort; none adds a layer.
 10. **Move this file to `docs/DESIGN.md`**, linking to `VAULT_FORMAT.md` and
     `ENVELOPE.md` instead of repeating tables (repeated tables have already
     drifted once).
-11. **One acceptance checklist** instead of `ACCEPTANCE.md`, `_M1`, `_M2`,
-    `_SA1` and `SA1_RELEASE_CHECKS.md`.
+11. ~~One acceptance checklist~~ Done differently: the dated M0–SA1
+    acceptance checklists were removed (2026-12-03); user walkthroughs live
+    on the website (`site/content/docs/`).
 12. **Audit map (½ page):** the files that decide whether a signature is safe
     (`signer/tx.go`, `signer/review.go`, `signer/sign.go`, `stealth/`,
     `approval.go`) and their reading order; state that TUI, path and lock
