@@ -16,13 +16,13 @@ export async function sendAction(session: StealthSession, m: Record<string, unkn
   const { account, address } = session;
   const offline = account.type === "localVault";
   if (!offline && account.type !== "privateKey" && account.type !== "seedPhrase")
-    throw Error("Choose a LocalVault, private-key or seed account for a stealth send");
+    throw Error("Choose a StealthVault, private-key or seed account for a stealth send");
   const data = (m.action === "prepareSend" || m.action === "sendFunds") ? paymentData(m.asset, m.transferData) : undefined;
   if (offline && data && (data.length - 2) / 2 > LOCAL_VAULT_PAYMENT_DATA_BYTES)
-    throw Error(`LocalVault payment data must fit within ${LOCAL_VAULT_PAYMENT_DATA_BYTES} bytes.`);
+    throw Error(`StealthVault payment data must fit within ${LOCAL_VAULT_PAYMENT_DATA_BYTES} bytes.`);
   if (m.action === "sendFunds")
     return (await import("./sendFunds")).readSendFunds(session.client(), address, m.asset, data);
-  if (offline && m.atomic === true) throw Error("LocalVault signs each payment step separately");
+  if (offline && m.atomic === true) throw Error("StealthVault signs each payment step separately");
   const id = m.id;
   return withStorageLock("stealth-send:" + address.toLowerCase(), async () => {
     const current = await session.current();

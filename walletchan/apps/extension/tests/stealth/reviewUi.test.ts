@@ -125,7 +125,7 @@ test("review puts the exact amount and one-time address before technical details
     assert(footer.includes(label));
   assert(!html.includes("Public registry"));
   const offline = render(createElement(SavedPayment, { ...props, offline: true }));
-  assert(offline.includes("Get LocalVault request"));
+  assert(offline.includes("Get StealthVault request"));
   assert(!offline.includes("Refresh gas estimate"));
   const withData = render(createElement(SavedPayment, { ...props, item: { ...item, transferData: "0xcafe" } }));
   assert(withData.includes("ETH transaction data") && withData.includes("0xcafe"));

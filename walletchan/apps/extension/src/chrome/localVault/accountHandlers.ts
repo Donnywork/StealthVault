@@ -1,4 +1,4 @@
-/** Master-gated LocalVault account creation (public address only). */
+/** Master-gated StealthVault account creation (public address only). */
 import { addLocalVaultAccount } from "../accountStorage";
 import { handleUnlockWallet } from "../authHandlers";
 import { getAuthCeremonyEpoch } from "../authTransition";

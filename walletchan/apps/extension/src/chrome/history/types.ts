@@ -144,7 +144,7 @@ export interface CompletedTransaction {
   erc20FeePayment?: { token: string; amountWei?: string };
   /** Signed bytes crossed the RPC boundary without an authoritative reply. */
   broadcastUncertain?: boolean;
-  /** LocalVault has journaled the transfer and still owes the caller a result. */
+  /** StealthVault has journaled the transfer and still owes the caller a result. */
   localVaultResultPending?: true;
   error?: string;
   jobId?: string;

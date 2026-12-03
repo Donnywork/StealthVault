@@ -312,7 +312,7 @@ function AddAccount({
           setIsSubmitting(false);
           return;
         }
-        toast({ title: "Account added", description: "LocalVault account has been added", status: "success", duration: 2000 });
+        toast({ title: "Account added", description: "StealthVault account has been added", status: "success", duration: 2000 });
         onAccountAdded(response.account);
       } else {
         // Bankr account

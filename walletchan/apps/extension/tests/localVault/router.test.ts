@@ -26,7 +26,7 @@ function route(message: Record<string, unknown>, overrides: Partial<BackgroundLo
   });
 }
 
-test("router owns exactly the three LocalVault messages", async () => {
+test("router owns exactly the three StealthVault messages", async () => {
   assert.deepEqual([...BACKGROUND_LOCAL_VAULT_MESSAGE_TYPES], [
     "addLocalVaultAccount", "prepareLocalVaultTransaction", "submitLocalVaultResponse",
   ]);

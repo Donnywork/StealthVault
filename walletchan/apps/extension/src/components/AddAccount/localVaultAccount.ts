@@ -6,13 +6,13 @@ export function isValidLocalVaultAddress(value: string): boolean {
   return isAddress(value.trim());
 }
 
-/** Stores only the public address; the key stays in LocalVault. */
+/** Stores only the public address; the key stays in StealthVault. */
 export function submitLocalVaultAccount(
   address: string,
   displayName: string,
 ): Promise<{ success: boolean; account?: Account; error?: string }> {
   if (!isValidLocalVaultAddress(address)) {
-    return Promise.resolve({ success: false, error: "Paste the 0x address printed by LocalVault" });
+    return Promise.resolve({ success: false, error: "Paste the 0x address printed by StealthVault" });
   }
   return new Promise((resolve) => {
     chrome.runtime.sendMessage(

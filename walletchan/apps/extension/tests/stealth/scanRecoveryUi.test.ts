@@ -21,7 +21,7 @@ test("scan feedback distinguishes an empty finalized range from a start still aw
   assert(waiting.includes(head.toLocaleString()) && waiting.includes(announcement.toLocaleString()));
   assert.match(waiting, /next block to scan/);
   assert.doesNotMatch(waiting, /Scanned finalized|No stealth announcements/);
-  assert.match(completedScanMessage(announcement, start, true), /LocalVault response applied/);
+  assert.match(completedScanMessage(announcement, start, true), /StealthVault response applied/);
 });
 
 test("reopening scan restores the saved request and resumes a consumed batch from its cursor", () => {

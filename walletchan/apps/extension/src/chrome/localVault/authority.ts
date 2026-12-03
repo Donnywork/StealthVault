@@ -14,7 +14,7 @@ import type { LocalVaultAccount } from "../types";
 export async function captureLocalVaultSession() {
   const passwordType = getPasswordType() ?? await resolvePasswordType(handleUnlockWallet);
   if (passwordType !== "master") {
-    throw new Error("Unlock WalletChan with the master credential to use LocalVault");
+    throw new Error("Unlock the wallet with the master credential to use StealthVault");
   }
   // Successful restoration after worker suspension establishes a fresh epoch
   // but restores the original session ID.
@@ -38,7 +38,7 @@ export async function captureLocalVaultAuthority(
   const transport = await capturePendingRequestAuthorizationCommitSnapshot(pending);
   const assertCurrent = () => {
     assertSession();
-    if (!transport.isCurrent()) throw new Error("The site's WalletChan connection changed");
+    if (!transport.isCurrent()) throw new Error("The site's wallet connection changed");
   };
   return {
     assertCurrent,

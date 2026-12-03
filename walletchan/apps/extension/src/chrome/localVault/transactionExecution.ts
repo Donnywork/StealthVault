@@ -1,5 +1,5 @@
 /**
- * LocalVault copy-paste signing for one pending transaction, in two calls:
+ * StealthVault copy-paste signing for one pending transaction, in two calls:
  *
  * 1. prepare: build the exact unsigned EIP-1559 transaction (nonce, gas,
  *    fees), keep it in session storage, and return the request envelope.
@@ -79,7 +79,7 @@ async function readStoredRequest(txId: string): Promise<StoredLocalVaultRequest 
   return stored && stored.version === 1 && stored.txId === txId ? stored : null;
 }
 
-/** Shared checks for both calls: pinned LocalVault account and M1 policy. */
+/** Shared checks for both calls: pinned StealthVault account and M1 policy. */
 async function loadLocalVaultPending(
   txId: string,
 ): Promise<
@@ -89,10 +89,10 @@ async function loadLocalVaultPending(
   const pending = await getPendingTxRequestById(txId);
   if (!pending) return { ok: false, error: "Transaction request not found" };
   if (pending.walletConnect || pending.origin.startsWith("walletconnect:")) {
-    return { ok: false, error: "WalletConnect is unavailable for LocalVault accounts" };
+    return { ok: false, error: "WalletConnect is unavailable for StealthVault accounts" };
   }
   if (pending.accountType !== "localVault" || !pending.accountId) {
-    return { ok: false, error: "Transaction is not pinned to a LocalVault account" };
+    return { ok: false, error: "Transaction is not pinned to a StealthVault account" };
   }
   const account = await getAccountById(pending.accountId);
   if (
@@ -116,7 +116,7 @@ export async function handlePrepareLocalVaultTransaction(
     // The review screen's fee picker always supplies the reviewed gas values.
     if (!gasOverrides) return { success: false, error: "Gas fees are not ready yet" };
     if (!validLocalVaultGasLimit(gasOverrides.gasLimit)) {
-      return { success: false, error: "LocalVault requires a gas limit of at least 21000" };
+      return { success: false, error: "StealthVault requires a gas limit of at least 21000" };
     }
     const session = await captureLocalVaultSession();
     const loaded = await loadLocalVaultPending(txId);
@@ -173,7 +173,7 @@ export async function handlePrepareLocalVaultTransaction(
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to prepare LocalVault request",
+      error: error instanceof Error ? error.message : "Failed to prepare StealthVault request",
     };
   }
 }
@@ -210,7 +210,7 @@ export async function handleSubmitLocalVaultResponse(
       return { success: false, error: "This response belongs to a different request" };
     }
     if (response.kind === "error") {
-      return { success: false, error: `LocalVault returned an error: ${response.message || response.code}` };
+      return { success: false, error: `StealthVault returned an error: ${response.message || response.code}` };
     }
     await verifyLocalVaultSignedTransaction({
       unsignedTx: stored.unsignedTx,
@@ -252,7 +252,7 @@ export async function handleSubmitLocalVaultResponse(
     await withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, async () => {
       await assertNonceAvailable(stored.chainId, stored.from, stored.nonce);
       const latest = await readStoredRequest(txId);
-      if (latest?.id !== stored.id) throw new Error("LocalVault request expired or changed");
+      if (latest?.id !== stored.id) throw new Error("StealthVault request expired or changed");
       if (await getTxById(txId)) throw new Error("Transaction already recorded");
       await authority.revalidate();
       const gas = stored.gasOverrides;
@@ -292,7 +292,7 @@ export async function handleSubmitLocalVaultResponse(
     attachClearSignedMetaToHistory(txId, { ...pending.tx, to: pending.tx.to ?? undefined }, stored.chainId);
     return result;
   } catch (error) {
-    const message = error instanceof Error ? error.message : "LocalVault transaction failed";
+    const message = error instanceof Error ? error.message : "StealthVault transaction failed";
     effectGuard?.settleEffect();
     if (requestCommitted) {
       await recordLocalVaultFailure(txId, message);

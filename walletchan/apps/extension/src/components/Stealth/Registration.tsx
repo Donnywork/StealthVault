@@ -95,9 +95,9 @@ export function Registration({ wallet, state, submitting, submission, recovery, 
       hash={hash}
     >
       <FormControl>
-        <FormLabel>LocalVault meta-address</FormLabel>
+        <FormLabel>StealthVault meta-address</FormLabel>
         <Input value={meta} onChange={(e) => setMeta(e.target.value)} placeholder="st:eth:0x…" spellCheck={false} />
-        <Text fontSize="xs" mt={1}>In LocalVault, choose stealth → show. Choose init first if this account has no profile.</Text>
+        <Text fontSize="xs" mt={1}>In StealthVault, choose stealth → show. Choose init first if this account has no profile.</Text>
       </FormControl>
       <Button
         variant="brand"

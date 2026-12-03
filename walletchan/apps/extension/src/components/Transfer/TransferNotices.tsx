@@ -164,7 +164,7 @@ export function TransferNotices({
           p={3}
         >
           <Text fontSize="sm" color="accentFg.highlight" fontWeight="700">
-            Sign Sepolia ETH transfers and stealth payments offline in LocalVault.
+            Sign Sepolia ETH transfers and stealth payments offline in StealthVault.
           </Text>
         </Box>
       )}

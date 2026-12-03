@@ -1,16 +1,16 @@
 {
-  "name": "WalletChan - Web3 Wallet",
+  "name": "StealthVault Wallet",
   "version": "4.4.0",
   "manifest_version": 3,
-  "description": "Self-custodial Web3 wallet for Ethereum and EVM. Swap, Bridge, and Sign clearly.",
-  "homepage_url": "https://walletchan.com",
+  "description": "Private Ethereum wallet that signs with the offline StealthVault desktop vault. Based on WalletChan.",
+  "homepage_url": "https://donnywork.github.io/StealthVault/",
   "browser_specific_settings": {
     "gecko": {
       "id": "extension@walletchan"
     }
   },
   "action": {
-    "default_title": "WalletChan",
+    "default_title": "StealthVault Wallet",
     "default_icon": {
       "16": "icons/white-icon16.png",
       "48": "icons/white-icon48.png",

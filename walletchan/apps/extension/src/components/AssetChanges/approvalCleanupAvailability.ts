@@ -37,7 +37,7 @@ export function getApprovalCleanupDisabledReason(input: {
     return "View-only accounts cannot add calls.";
   }
   if (input.accountType === "localVault") {
-    return "LocalVault accounts cannot add calls.";
+    return "StealthVault accounts cannot add calls.";
   }
   return input.batchStrategy === "atomic-7702"
     ? null

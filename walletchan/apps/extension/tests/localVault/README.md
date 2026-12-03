@@ -1,4 +1,4 @@
-# LocalVault tests
+# StealthVault tests
 
 Tests cover the request envelope shape, response field checks and
 signed-transaction verification (valid key and nonce 0

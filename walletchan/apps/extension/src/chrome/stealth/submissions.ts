@@ -44,7 +44,7 @@ export function assertStealthSubmissions(rows: unknown): asserts rows is Submiss
     throw new Error("Invalid saved Stealth submissions");
 }
 
-// Ordinary LocalVault transactions need only the private nonce claims. No Activity rows are created.
+// Ordinary StealthVault transactions need only the private nonce claims. No Activity rows are created.
 type NonceClaim = Pick<Submission, "from" | "hash" | "nonce" | "status">;
 export async function readStealthNonceClaims(): Promise<NonceClaim[]> {
   const { stealthV1 } = await chrome.storage.local.get("stealthV1");

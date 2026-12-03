@@ -13,12 +13,12 @@ export function LocalVaultAccountSection({
   return (
     <VStack align="stretch" spacing={4}>
       <ScreenSection
-        title="LocalVault address"
-        description="The public address your LocalVault account uses"
+        title="StealthVault address"
+        description="The public address your StealthVault account uses"
       >
         <FormControl isInvalid={!!error}>
           <Input
-            aria-label="LocalVault address"
+            aria-label="StealthVault address"
             placeholder="0x…"
             fontFamily="mono"
             value={address}
@@ -37,8 +37,8 @@ export function LocalVaultAccountSection({
         borderRadius="md"
       >
         <Text fontSize="sm" color="status.info.fg" fontWeight="600">
-          WalletChan stores only this address. You approve and sign each
-          transaction in LocalVault, moving the request and response by copy
+          The wallet stores only this address. You approve and sign each
+          transaction in StealthVault, moving the request and response by copy
           and paste. Only Sepolia ETH transfers are supported for now.
         </Text>
       </Box>

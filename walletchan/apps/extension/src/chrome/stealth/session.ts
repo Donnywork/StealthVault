@@ -9,10 +9,10 @@ import { createStealthClient } from "./rpc";
 import { readStealthState, updateStealthState } from "./repository";
 
 export async function openStealthSession(accountId: unknown) {
-  if (typeof accountId !== "string") throw new Error("Select your WalletChan account");
+  if (typeof accountId !== "string") throw new Error("Select your wallet account");
   const auth = await captureLocalVaultSession();
   const account = await getAccountById(accountId);
-  if (!account) throw new Error("WalletChan account no longer exists");
+  if (!account) throw new Error("This wallet account no longer exists");
   const state = await readStealthState();
   auth.assertCurrent();
   const address: Address = getAddress(account.address);

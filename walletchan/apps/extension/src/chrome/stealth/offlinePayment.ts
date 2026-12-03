@@ -13,7 +13,7 @@ import {
 import { paymentCalls, type PreparedSend } from "./send";
 
 /** Use the mined nonces for previous steps and the live nonce for the current
- * step. Only the selected transaction is signed. LocalVault reviews all calls. */
+ * step. Only the selected transaction is signed. StealthVault reviews all calls. */
 export function offlinePaymentRequest(
   draft: PreparedSend,
   tx: TransactionSerializableEIP1559,
@@ -24,7 +24,7 @@ export function offlinePaymentRequest(
 ) {
   const nonce = tx.nonce;
   if (draft.atomic || nonce === undefined)
-    throw Error("LocalVault requires ordered payment transactions");
+    throw Error("StealthVault requires ordered payment transactions");
   if (index > 0 && nonce <= draft.steps[index - 1].nonce!)
     throw Error("The Sepolia RPC has not advanced past the previous payment nonce yet. Try again.");
 
@@ -56,8 +56,8 @@ export async function verifyPaymentReply(
 ) {
   const response = parseLocalVaultResponse(text);
   if (response.id !== request.id)
-    throw Error("This response belongs to another step or an expired request. Refresh the signing request and sign it in LocalVault.");
-  if (response.kind === "error") throw Error("LocalVault declined this payment step");
+    throw Error("This response belongs to another step or an expired request. Refresh the signing request and sign it in StealthVault.");
+  if (response.kind === "error") throw Error("StealthVault declined this payment step");
   await verifyLocalVaultSignedTransaction({ ...response, from, unsignedTx: request.unsignedTx });
   return response.signedTx;
 }

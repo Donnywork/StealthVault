@@ -75,7 +75,7 @@ export async function dappMessage(s: StealthSession, msg: Record<string, unknown
   ).slice(2, 34);
   const request = messageRequest(match, JSON.stringify(pending.signature), true, id);
   if (msg.action === "prepareDappMessage") return { envelope: request.envelope };
-  if (typeof msg.response !== "string") throw new Error("Paste the LocalVault response");
+  if (typeof msg.response !== "string") throw new Error("Paste the StealthVault response");
   const signature = await verifyMessageReply(request, msg.response);
   const result = await runPendingRequestResolution({
     family: "signature",

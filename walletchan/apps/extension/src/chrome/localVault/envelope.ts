@@ -1,8 +1,8 @@
 /**
- * LocalVault envelope v1 (WalletChan side). Spec: localvault/docs/ENVELOPE.md.
+ * StealthVault envelope v1 (WalletChan side). Spec: localvault/docs/ENVELOPE.md.
  *
  * WalletChan builds a `signTransaction` request around unsigned EIP-1559
- * bytes, the user carries it to LocalVault and back, and WalletChan accepts
+ * bytes, the user carries it to StealthVault and back, and WalletChan accepts
  * the response only after checking that the signed transaction is exactly
  * the one requested and was signed by the expected address.
  */
@@ -81,7 +81,7 @@ function assertExactKeys(
  */
 export function parseLocalVaultResponse(text: string): LocalVaultResponse {
   const trimmed = text.trim();
-  if (!trimmed) throw new Error("Paste the signed response from LocalVault");
+  if (!trimmed) throw new Error("Paste the signed response from StealthVault");
   if (new TextEncoder().encode(trimmed).length > LOCAL_VAULT_MAX_ENVELOPE_BYTES) {
     throw new Error("Response is too large");
   }
@@ -89,11 +89,11 @@ export function parseLocalVaultResponse(text: string): LocalVaultResponse {
   try {
     parsed = JSON.parse(trimmed);
   } catch {
-    throw new Error("Response is not valid JSON. Copy the whole line LocalVault printed.");
+    throw new Error("Response is not valid JSON. Copy the whole line StealthVault printed.");
   }
   if (!isPlainObject(parsed)) throw new Error("Response must be a JSON object");
   if (parsed.v !== LOCAL_VAULT_ENVELOPE_VERSION) {
-    throw new Error("Unsupported LocalVault envelope version");
+    throw new Error("Unsupported StealthVault envelope version");
   }
   assertExactKeys(parsed, ["v", "id", "result", "error"], "response");
   if (typeof parsed.id !== "string" || !ID_PATTERN.test(parsed.id)) {

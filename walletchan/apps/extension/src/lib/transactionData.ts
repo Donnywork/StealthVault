@@ -7,5 +7,5 @@ export function parseTransactionData(input: string): Hex | null {
   return /^0x(?:[\da-fA-F]{2})+$/.test(value) ? value.toLowerCase() as Hex : null;
 }
 
-// Both unsigned copies and the notice must fit LocalVault's 32 KiB JSON envelope.
+// Both unsigned copies and the notice must fit StealthVault's 32 KiB JSON envelope.
 export const LOCAL_VAULT_PAYMENT_DATA_BYTES = 7680;

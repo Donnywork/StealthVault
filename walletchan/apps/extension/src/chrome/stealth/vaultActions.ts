@@ -56,7 +56,7 @@ async function saveReceipt(
 
 export async function vaultAction(s: StealthSession, msg: Record<string, unknown>) {
   if (s.account.type !== "localVault" || s.account.stealthParentId)
-    throw new Error("Select the owning LocalVault account");
+    throw new Error("Select the owning StealthVault account");
   if (msg.action === "cancelVault") {
     await s.update((state) => {
       const draft = state.vaultDrafts.find((d) => d.accountId === s.account.id && d.request.id === msg.id);
@@ -136,7 +136,7 @@ export async function vaultAction(s: StealthSession, msg: Record<string, unknown
   let intent: StealthVaultIntent;
   let ownDestination = false;
   if (msg.action === "register") {
-    if (typeof msg.metaAddress !== "string") throw new Error("Paste your LocalVault meta-address");
+    if (typeof msg.metaAddress !== "string") throw new Error("Paste your StealthVault meta-address");
     intent = { kind: "register", account: s.address, metaAddress: msg.metaAddress };
   } else {
     const match = s.state.matches.find(
@@ -215,7 +215,7 @@ export async function vaultAction(s: StealthSession, msg: Record<string, unknown
             d.accountId === s.account.id && d.session === s.auth.binding && d.networkId === state.networkId,
         )
       )
-        throw new Error("Open or discard the pending LocalVault request first");
+        throw new Error("Open or discard the pending StealthVault request first");
       state.vaultDrafts = state.vaultDrafts.filter((d) => d.accountId !== s.account.id);
       state.vaultDrafts.push({
         accountId: s.account.id,

@@ -62,7 +62,7 @@ function accountTypeLabel(account: Account): string {
     case "safe":
       return "Safe";
     case "localVault":
-      return "LocalVault";
+      return "StealthVault";
   }
 }
 

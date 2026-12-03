@@ -8,7 +8,7 @@ import { validBlock } from "./repository";
 import { publicScanBatch } from "./scanState";
 import type { StealthSession } from "./session";
 
-// A LocalVault profile is created offline. A locally confirmed registration is the
+// A StealthVault profile is created offline. A locally confirmed registration is the
 // first reliable on-chain marker for payments sent via that account's registry entry.
 export async function firstScanBlock(
   client: StealthClient,
@@ -45,7 +45,7 @@ export async function firstScanBlock(
 }
 
 export async function scanAction(s: StealthSession, msg: Record<string, unknown>) {
-  if (s.account.type !== "localVault" || s.account.stealthParentId) throw new Error("Select a LocalVault account to scan");
+  if (s.account.type !== "localVault" || s.account.stealthParentId) throw new Error("Select a StealthVault account to scan");
   const client = s.client();
   const { state } = s;
   if (msg.action === "rescan") {

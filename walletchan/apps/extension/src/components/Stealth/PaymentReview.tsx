@@ -184,8 +184,8 @@ export function PaymentReview({
               {item.atomic
                 ? "The payment and the notice your recipient’s vault scans to find it must both succeed. If either fails, the funds stay with you and you may still pay a network fee."
                 : (token
-                    ? "WalletChan sends ETH for network fees and transfers the tokens"
-                    : "WalletChan sends the ETH") +
+                    ? "The wallet sends ETH for network fees and transfers the tokens"
+                    : "The wallet sends the ETH") +
                   " first, then posts the notice your recipient’s vault scans to find the payment. If the notice fails, you can retry it without sending the funds again."}
             </Text>
           )}

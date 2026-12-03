@@ -285,7 +285,7 @@ export function PrivateSendScreen({
               decodeDisabledReason={parsed === "0x" ? "Add calldata to decode." :
                 transferData === null ? "Enter valid transaction data to decode." : null}
               helperText="These bytes will be public on the ETH transfer to the one-time address."
-              errorText={tooLarge ? `LocalVault payment data must fit within ${LOCAL_VAULT_PAYMENT_DATA_BYTES} bytes.` : undefined}
+              errorText={tooLarge ? `StealthVault payment data must fit within ${LOCAL_VAULT_PAYMENT_DATA_BYTES} bytes.` : undefined}
             />
           )}
         </>

@@ -386,7 +386,7 @@ function SignatureRequestConfirmation({
       }
       actionNotice={<VStack align="stretch" spacing={2}>
         <SafeRiskDecision decision={safeDecision} isDisabled={isSubmitting || isRejecting} />
-        {accountType === "safe" ? <ViewOnlySigningNotice message="Safe message signing is not supported yet. Use an owner account to sign as that owner." /> : accountType === "impersonator" ? <ViewOnlySigningNotice /> : offlineMessage ? <DappMessageApproval key={sigRequest.id} accountId={sigRequest.accountId!} sigId={sigRequest.id} onConfirmed={onConfirmed}/> : accountType === "localVault" ? <ViewOnlySigningNotice message="For a stealth address, open its account home and choose Sign to review a personal_sign request in LocalVault." /> : accountType === "ledger" || accountType === "trezor" ? <HardwareAccountSigningStatus accountType={accountType} active={isLedgerWaiting} /> : null}
+        {accountType === "safe" ? <ViewOnlySigningNotice message="Safe message signing is not supported yet. Use an owner account to sign as that owner." /> : accountType === "impersonator" ? <ViewOnlySigningNotice /> : offlineMessage ? <DappMessageApproval key={sigRequest.id} accountId={sigRequest.accountId!} sigId={sigRequest.id} onConfirmed={onConfirmed}/> : accountType === "localVault" ? <ViewOnlySigningNotice message="For a stealth address, open its account home and choose Sign to review a personal_sign request in StealthVault." /> : accountType === "ledger" || accountType === "trezor" ? <HardwareAccountSigningStatus accountType={accountType} active={isLedgerWaiting} /> : null}
       </VStack>}
       isInteractionLocked={isLedgerWaiting}
       confirmAction={offlineMessage ? rejectButton : confirmButton}

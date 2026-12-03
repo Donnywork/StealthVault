@@ -70,7 +70,7 @@ export function pinnedSignatureRequest(
 }
 
 export function pinnedBatchTxRequest(
-  // Batch intake rejects LocalVault (no erc5792Batch capability) before this.
+  // Batch intake rejects StealthVault (no erc5792Batch capability) before this.
   account: Exclude<ProviderRequestAccount, { type: "localVault" }>,
   base: BatchBase,
 ): PinnedBatchTxRequest {

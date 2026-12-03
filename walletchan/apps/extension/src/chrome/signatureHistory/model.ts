@@ -77,7 +77,7 @@ export function pendingSignatureHistoryEntry(
       : "injected";
   const origin = pending.senderOrigin ?? pending.origin;
   if (pending.signature.method !== "personal_sign") {
-    if (account.type === "localVault") throw new Error("LocalVault supports personal messages only");
+    if (account.type === "localVault") throw new Error("StealthVault supports personal messages only");
     return {
       ...typedDataHistoryEntry({
         id: `request:${pending.id}`,

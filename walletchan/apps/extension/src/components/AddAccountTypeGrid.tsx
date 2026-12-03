@@ -56,7 +56,7 @@ const accountTypes = [
   },
   {
     type: "localVault" as const,
-    title: "LocalVault",
+    title: "StealthVault",
     icon: KeyIcon,
     iconBg: "surface.sunken",
     iconColor: "fg.primary",

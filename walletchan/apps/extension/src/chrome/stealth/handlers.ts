@@ -54,7 +54,7 @@ export async function handleStealthWallet(message: Record<string, unknown>) {
       return configure(session, message).catch(describeReadFailure);
     case "registration":
       if (session.account.type !== "localVault" || session.account.stealthParentId)
-        throw new Error("Select the owning LocalVault account");
+        throw new Error("Select the owning StealthVault account");
       return lookupRegistration(session.client(), session.address, "finalized").catch(describeReadFailure);
     case "lookup":
       if (typeof message.recipient !== "string") throw new Error("Enter a recipient");

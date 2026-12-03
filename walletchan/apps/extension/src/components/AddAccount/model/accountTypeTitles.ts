@@ -8,6 +8,6 @@ export const accountTypeTitles: Record<AccountType, string> = {
   bankr: "Bankr API",
   impersonator: "View-only account",
   safe: "Safe",
-  localVault: "LocalVault",
+  localVault: "StealthVault",
   safeBunker: "Safe Bunker",
 };
