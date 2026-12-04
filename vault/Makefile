@@ -41,12 +41,12 @@ release-gui release-nogui: override OUT_DIR := $(value OUT_DIR)
 release-gui release-nogui: export VERSION ?= $(shell git describe --tags --match 'vault-v*' --always --dirty)
 release_vcs := true
 release-nogui: release_vcs := false
-release_flags = -trimpath -buildvcs=$(release_vcs) -ldflags "$(strip $(release_platform_ldflags) -s -w) -X main.version=$${VERSION:?missing release version}"
+release_flags = -trimpath -buildvcs=$(release_vcs) -ldflags "$(strip $(release_platform_ldflags) -s -w) -X main.version=$${VERSION:?missing release version} -X github.com/Donnywork/localvault/internal/chromereg.buildExtensionID=$${WALLET_EXTENSION_ID:-}"
 release_dir = $${OUT_DIR:-dist}/$$(go env GOOS)-$$(go env GOARCH)
 
 ifeq ($(or $(GOOS),$(shell go env GOOS)),windows)
 release-gui: ## Build the desktop binary with its console launcher
-	python3 scripts/build_windows.py "$(release_dir)/svault.exe"
+	python3 scripts/build_windows.py "$(release_dir)/svault.exe" "$${WALLET_EXTENSION_ID:-}"
 else
 release-gui: ## Build the native desktop binary
 	CGO_ENABLED=1 go build -tags production,gtk3 $(release_flags) -o "$(release_dir)/svault" .

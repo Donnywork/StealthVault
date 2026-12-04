@@ -121,11 +121,14 @@ def package(version, signed, work, output):
     stem = f"StealthVault-{version}-{platform}-{arch}"
     binary_dir = work / f"{platform}-{arch}"
     options = [f"VERSION={version}", f"OUT_DIR={work}"]
+    wallet_id = os.environ.get("WALLET_EXTENSION_ID", "")
+    if wallet_id and not re.fullmatch("[a-p]{32}", wallet_id):
+        raise SystemExit("WALLET_EXTENSION_ID must be the public 32-letter Chrome extension ID.")
     if platform == "windows":
         binary = binary_dir / "svault.exe"
         binary.parent.mkdir()
         thumbprint = setting("WINDOWS_CERT_THUMBPRINT") if signed else None
-        build_windows(binary, thumbprint=thumbprint, version=version)
+        build_windows(binary, wallet_id, thumbprint=thumbprint, version=version)
         if signed:
             sign_windows(binary, thumbprint)
         with zipfile.ZipFile(stage / f"{stem}.zip", "w", zipfile.ZIP_DEFLATED) as archive:

@@ -31,7 +31,10 @@ def check(binary, version, home):
 
     if execute("version") != f"svault {version}":
         raise AssertionError("incorrect package version")
-    execute("browser", "install", ok=False)
+    default_id = env.get("WALLET_EXTENSION_ID", "")
+    receipt = execute("browser", "install", ok=bool(default_id))
+    if default_id and default_id not in receipt:
+        raise AssertionError("the packaged wallet ID did not register")
     wallet = "abcdefghijklmnopabcdefghijklmnop"
     execute("browser", "install", wallet)
     execute("browser", "install", "*", ok=False)

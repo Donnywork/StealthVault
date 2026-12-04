@@ -7,7 +7,7 @@ The Vault workflow builds a desktop candidate on macOS, Windows and Ubuntu for e
 | System | Package | Installation |
 | --- | --- | --- |
 | macOS 13 or newer | `StealthVault-X.Y.Z-darwin-ARCH.zip` | Extract and move **StealthVault.app** to Applications before opening it or pairing Chrome. Choose **Tools → Install command-line tool** to create `~/.local/bin/svault`. Include that directory in your shell’s PATH to run `svault` by name. |
-| Windows with WebView2 | `StealthVault-X.Y.Z-windows-ARCH.zip` | Extract the ZIP to a permanent folder writable by your user. Run `svault.exe` once. It creates `svault.com` alongside it. Use `.\svault.com tui` in PowerShell. |
+| Windows with WebView2 | `StealthVault-X.Y.Z-windows-ARCH.zip` | Extract the ZIP to an empty, permanent folder writable by your user. For an upgrade, use a fresh folder so the new release creates its matching launcher. Run `svault.exe` once. It creates `svault.com` alongside it. Use `.\svault.com tui` in PowerShell. |
 | Debian or Ubuntu with GTK 3 and WebKitGTK 4.1 | `StealthVault-X.Y.Z-linux-ARCH.deb` | Run `sudo apt install ./StealthVault-X.Y.Z-linux-ARCH.deb`. Open **StealthVault** in the applications menu or run `/usr/bin/svault`. APT checks the runtime library versions required by that build. |
 | Linux terminal | `svault-nogui-X.Y.Z-linux-ARCH` | After verification, make the file executable and run it with `tui`. This cgo-free build also runs on machines without WebKitGTK. |
 
@@ -16,7 +16,7 @@ Match the architecture in the filename to your computer. CI tests the native arc
 ### Pair Chrome from the terminal
 
 1. Lock the desktop vault or turn browser listening off in the TUI. Open `chrome://extensions`, enable **Developer mode**, and copy the 32-letter ID for **StealthVault Wallet**.
-2. Run `svault browser install EXTENSION_ID` as your usual user. On Windows use `.\svault.com browser install EXTENSION_ID`. Without the optional ID, the command reuses an existing valid registration or the wallet ID embedded by a local development build. For a packaged first install, supply the explicit ID.
+2. Run `svault browser install EXTENSION_ID` as your usual user. On Windows use `.\svault.com browser install EXTENSION_ID`. Without the optional ID, the command reuses an existing valid registration or the wallet ID embedded by the builder. A package built with the published Chrome Web Store ID can pair on first use with just `svault browser install`. For an unpacked wallet, supply the explicit ID.
 3. Unlock the vault and open **Browser wallet**, or run `svault tui` and enable listening. Select the accounts to share. Installation alone creates a Chrome manifest. Account grants and payment approval remain in the vault.
 
 Chrome launches the executable at the registered path. Repeat registration if you move the application. Repeating it with the same executable and wallet is safe. To switch extensions, supply the new wallet ID while the listener is stopped. On its next start the desktop compares IDs and requests fresh sharing consent. The CLI and GUI use the same per-user registration. [Chrome native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)
@@ -29,11 +29,11 @@ From `vault/`, use the [vault build prerequisites](../README.md#build), Python 3
 make package VERSION=0.0.0
 ```
 
-The package and `SHA256SUMS` appear in `dist/candidates/0.0.0/<os>-<arch>/`. Set `OUT_DIR` for another staging directory. Use a fresh output directory when rebuilding the same version. Packaging assembles and verifies the files in a temporary directory before publishing the result.
+The package and `SHA256SUMS` appear in `dist/candidates/0.0.0/<os>-<arch>/`. Set `OUT_DIR` for another staging directory. Once the extension has a public store listing, set `WALLET_EXTENSION_ID` to the verified Chrome Web Store ID when packaging. The tag workflow reads the GitHub repository variable of the same name. Leaving it empty supports explicit pairing with an unpacked wallet. Use a fresh output directory when rebuilding the same version. Packaging assembles and verifies the files in a temporary directory before publishing the result.
 
 In the extracted workflow artifact directory run `shasum -a 256 -c SHA256SUMS` on macOS or `sha256sum -c SHA256SUMS` on Linux or Git Bash. PowerShell users can compare the digest printed by `Get-FileHash .\StealthVault-X.Y.Z-windows-ARCH.zip -Algorithm SHA256` with its entry. A checksum from the same download detects corruption. A trusted signature on the checksum list establishes its publisher.
 
-After installing, run `svault version`, pair Chrome, and complete the [offline release check](OFFLINE_RELEASE.md) with a disposable Sepolia vault. Record the digest of the exact candidate tested. The PR workflow installs the Debian package, extracts both ZIPs, exercises registration using the packaged executable, and compares the Linux terminal binary with a second build. To reproduce the terminal executable use the same source revision, Go patch version, GOOS, GOARCH and VERSION with `make release-nogui`. It uses `CGO_ENABLED=0`, `-trimpath` and `-buildvcs=false`.
+After installing, run `svault version`, pair Chrome, and complete the [offline release check](OFFLINE_RELEASE.md) with a disposable Sepolia vault. Record the digest of the exact candidate tested. The PR workflow installs the Debian package, extracts both ZIPs, exercises registration using the packaged executable, and compares the Linux terminal binary with a second build. To reproduce the terminal executable use the same source revision, Go patch version, GOOS, GOARCH, VERSION and WALLET_EXTENSION_ID with `make release-nogui`. It uses `CGO_ENABLED=0`, `-trimpath` and `-buildvcs=false`.
 
 ## Sign a production release
 
