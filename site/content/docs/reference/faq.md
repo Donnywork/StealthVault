@@ -29,10 +29,8 @@ Yes, from a Web3 Secret Storage (v3 or v1) key file, such as geth or Foundry
 write: `svault import FILE`. A raw private key, as MetaMask exports it, is not
 accepted. Only use keys that have never held real funds.
 
-**Why does the vault refuse a request with a 200 000 gas limit?**
-When the extension cannot estimate gas it falls back to 200 000, which is
-above the default `maxGas` of 100 000. See
-[Gas and fee limits](/docs/guides/fee-limits/).
+**Why was my request for 248,869 gas refused?**
+Check **Settings → Fee safety limits**. New vaults allow 300,000 gas. A vault created with a 100,000 limit retains it after an upgrade. First funding of a new Sepolia address can require more gas. Check the maximum fee shown with the request. [Gas and fee limits](/docs/guides/fee-limits/)
 
 **Where is the desktop app?**
-It is the next milestone; see [Project status](/docs/overview/status/).
+Build and launch the desktop executable, then choose a backup folder in Settings. [Desktop getting started](/docs/get-started/desktop/)

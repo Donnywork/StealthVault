@@ -9,7 +9,7 @@
 <style>
 /* VOICE work: a design proposal for the maintainer, calm and exact
    IDEA a screen-by-screen storyboard of the desktop app and the browser wallet around it, every page grandma can reach
-   PICTURE a working prototype of the app window: lock/unlock, the connection light, requests, receive
+   PICTURE a working prototype of the app window: lock/unlock, the Browser wallet button, requests, receive
    COLOUR ice ground, deep ink, hot pink annotations; mock app uses white, green = connected/send, amber = needs attention, red = danger
    TYPE Space Grotesk 500/600 display + Inter text
    LAYOUT laptop: title, prototype left + connection legend right, then storyboard rows of 3; phone: one column */
@@ -68,7 +68,7 @@ button:disabled{cursor:default;opacity:.55}
 .id.p{background:repeating-linear-gradient(45deg,var(--go) 0 3px,transparent 3px 6px);border:2px solid var(--go)}
 .ft{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;align-items:center;margin:10px 0 4px;border-top:1px solid var(--line)}
 .ftl{font-size:14px;font-weight:600;color:var(--winmute);width:3em}
-.ft .who{margin:8px 0}
+.ft .who{margin:8px 0;min-width:0;overflow-wrap:anywhere}
 .ft .who b{font-size:16px}
 .alld>summary{list-style:none;cursor:pointer}
 .alld>summary::-webkit-details-marker{display:none}
@@ -144,6 +144,21 @@ button:disabled{cursor:default;opacity:.55}
 .opt.r.sel .ic{color:var(--go)}
 .chk{display:flex;gap:10px;align-items:center;font-size:15px;margin:10px 0 0}
 .chk::before{content:"";flex:none;width:20px;height:20px;border-radius:5px;background:var(--go) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3 3 7-7' fill='none' stroke='white' stroke-width='2.4'/%3E%3C/svg%3E")}
+.conn.c-off{color:var(--winink);border:0}
+.chk.off::before{background:transparent;border:2px solid var(--line)}
+.pk{display:flex;gap:12px;align-items:center;padding:8px 0;font-size:16px;cursor:pointer}
+.pk input{width:22px;height:22px;margin:0;flex:none;accent-color:var(--go)}
+.pk small{display:block}
+.ok.n{color:var(--winink);margin:6px 0}
+.rhd.bk{justify-content:flex-start;gap:12px}
+.dl{font-size:15px;color:var(--winmute);margin:10px 0 0}
+.dl summary{cursor:pointer;text-decoration:underline;list-style:none}
+.dl summary::-webkit-details-marker{display:none}
+.dl[open] summary{margin-bottom:6px}
+.tabs button{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;font-size:14px;font-weight:600;color:var(--winmute)}
+.tabs button.on{color:var(--go);box-shadow:inset 0 3px 0 var(--go)}
+.tabs button:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+.list button{all:unset;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%}
 .queue{display:inline-block;background:var(--greybg);color:var(--grey);border-radius:6px;font-size:14px;font-weight:600;padding:2px 8px;margin-bottom:8px}
 .ring{width:132px;height:132px;margin:6px auto 10px;position:relative}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
@@ -153,12 +168,13 @@ button:disabled{cursor:default;opacity:.55}
 .ring b{position:absolute;inset:0;display:grid;place-items:center;font:700 44px Inter,sans-serif;font-variant-numeric:tabular-nums}
 .ol{margin:6px 0 0;padding-left:22px;font-size:15px}
 .ol li{margin:5px 0}
+.backup-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.backup-head h4{margin:0}.backup-head span{font-size:22px}
 /* home */
 .acct{border:1.5px solid var(--line);border-radius:12px;margin-bottom:10px;background:var(--win)}
 .ahead{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:10px 12px}
 .ahead b{font-size:17px}
-.adr-row{grid-column:1/4;display:flex;align-items:center;gap:4px;margin-top:2px}
-.adr-row .mono{margin-right:auto;white-space:nowrap}
+.card-controls{grid-column:1/4;display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap}.card-controls .chips{margin-top:0}.adr-row{display:flex;align-items:center;gap:4px;margin-top:2px}
+.adr-row .mono{margin-right:4px;white-space:nowrap}
 .adr-row .ib{width:40px;height:40px}
 .adr-row .ib:last-child::after{left:auto;right:0;transform:none}
 .pa>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px}
@@ -333,27 +349,27 @@ th{font-weight:600;color:var(--mute)}
 <section class="band hero">
 <div class="wrap">
 <h1>Every screen of StealthVault, with lock and connection always in view</h1>
-<p class="lede">The top of every window has the same two things: a coloured light that says whether your browser wallet can reach the app, and a Lock button. Payments start in Chrome and are approved here: click Send, then you have 15 seconds to cancel. Home shows the total of all your accounts and one card per account with Copy and Receive. The strip at the very top says amber "Test money" or blue "Real money", with a Switch button right in it. Try the working window below.</p>
+<p class="lede">The top of every window has the same two things: a Browser wallet button that says in words whether Chrome can send payments here, and a Lock button. Payments start in Chrome and are approved here: click Send, then you have 15 seconds to cancel. Home shows the total of all your accounts and one card per account with Copy and Receive. The strip at the very top says amber "Test money" or blue "Real money", with a Switch button right in it. Try the working window below.</p>
 <div class="top">
 <div>
 <div class="win" id="proto" aria-live="polite">
 <div class="net" id="pNet">Test money only · not real</div>
 <div class="bar"><span class="brand"><svg class="ic"><use href="#sh"/></svg>StealthVault</span><button class="pill" id="pPill"></button><button class="lockbtn" id="pLock"></button></div>
 <div class="screen" id="pScreen" style="min-height:330px"></div>
-<div class="tabs" id="pTabs"><span class="on"><svg class="ic"><use href="#home"/></svg>Home</span><span><svg class="ic"><use href="#clk"/></svg>History</span><span><svg class="ic"><use href="#gear"/></svg>Settings</span></div>
+<div class="tabs" id="pTabs"></div>
 </div>
-<div class="try">Try:<button id="tChrome" aria-pressed="true">Chrome is open</button><button id="tReq">Simulate a request</button><span>Click the light, Lock, Open, Copy, Receive, and "Switch" in the top strip.</span></div>
+<div class="try">Try:<button id="tChrome" aria-pressed="true">Chrome is open</button><button id="tReq">Simulate a request</button><span>Click "Browser wallet" at the top (then ‹ Back), the tabs, Lock, Open, Copy, Receive, and "Switch" in the top strip.</span></div>
 </div>
 <div>
-<h3>What the light means</h3>
+<h3>What the Browser wallet button says</h3>
 <div class="legend">
-<div><span class="pill p-on">Connected</span><p>Open, accepting requests, and your browser wallet has checked in. Ready to use.</p></div>
-<div><span class="pill p-wait">Waiting for Chrome</span><p>Accepting requests, but Chrome or the browser wallet isn't open.</p></div>
-<div><span class="pill p-off">Browser requests off</span><p>You switched it off. Your browser wallet is told StealthVault isn't accepting requests. Home shows an amber "Turn on" banner.</p></div>
-<div><span class="pill p-lock">Locked · requests wait</span><p>Nothing can be approved. A new request waits on the lock screen until you open it.</p></div>
-<div><span class="pill p-setup">Not set up</span><p>Chrome hasn't been connected yet. The light opens the one-button setup.</p></div>
+<div><span class="pill p-on">Browser wallet: On</span><p>Chrome can send you payments to approve, and your browser wallet has checked in. This is how it starts.</p></div>
+<div><span class="pill p-wait">Open Chrome</span><p>On, but Chrome or the browser wallet isn't open. Open Chrome and it turns green.</p></div>
+<div><span class="pill p-off">Browser wallet: Off</span><p>Only when you turned it off yourself. Your browser wallet is told at once. Home shows one grey line with Turn on.</p></div>
+<div><span class="pill p-lock">Unlock to approve</span><p>Nothing can be approved. A new payment waits on the lock screen until you open it. Clicking this goes to the password box.</p></div>
+<div><span class="pill p-setup">Set up browser wallet</span><p>Chrome hasn't been connected yet. Clicking it opens the one-button setup.</p></div>
 </div>
-<p class="note" style="margin-top:12px">Clicking the light only opens the connection panel (3.10). The on/off switch lives there and nowhere else.</p>
+<p class="note" style="margin-top:12px">Clicking it opens the Browser wallet page (3.10); ‹ Back or Esc returns to where you were. The on/off switch lives there and nowhere else. It starts On and remembers your choice.</p>
 </div>
 </div>
 </div>
@@ -362,7 +378,7 @@ th{font-weight:600;color:var(--mute)}
 <section class="band">
 <div class="wrap">
 <h2>All the screens</h2>
-<p class="note" style="margin-top:8px">88 screens in 8 groups. Use Auto / Light / Dark at the top right to see every screen in both themes. Group 5 is the browser wallet in Chrome, before and after you approve; group 6 is what StealthVault shows after it signs. Names, addresses and amounts are sample data. "Alice" assumes the address nicknames suggested at the end.</p>
+<p class="note" style="margin-top:8px">90 screens in 8 groups. Use Auto / Light / Dark at the top right to see every screen in both themes. Group 5 is the browser wallet in Chrome, before and after you approve; group 6 is what StealthVault shows after it signs. Names, addresses and amounts are sample data. "Alice" assumes the address nicknames suggested at the end.</p>
 
 <div class="group">
 <h2>1. First time</h2>
@@ -402,7 +418,7 @@ th{font-weight:600;color:var(--mute)}
 <p>Lets StealthVault Wallet in Chrome send you payments to approve.</p>
 <div class="conn c-on"><span class="lamp"><svg class="ic"><use href="#ck"/></svg></span><div><b>Connected to Chrome</b><small>StealthVault Wallet found</small></div></div>
 <div class="btns"><div class="btn">Skip for now</div><div class="btn go">Next</div></div>
-</div></div><div class="cap"><em>1.4</em><b>Connect to Chrome</b>One button writes the native-messaging manifest; then the light goes green.</div></div>
+</div></div><div class="cap"><em>1.4</em><b>Connect to Chrome</b>One button writes the native-messaging manifest; then the top button says "Browser wallet: On". It starts On and remembers whatever she chooses later.</div></div>
 
 <div class="mock"><div class="win" data-c="none"><div class="screen">
 <div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
@@ -496,9 +512,9 @@ th{font-weight:600;color:var(--mute)}
 <h2>3. Home, receiving and connection</h2>
 <p>Home shows the total of all accounts and one card per account: name, what it holds, the address, and labelled Copy and Receive buttons. "Show more" opens the holdings and the private addresses it controls. The cards and buttons below work.</p>
 <div class="grid3">
-<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-dash=""></div></div><div class="cap"><em>3.1</em><b>Home (test network)</b>Test coins have no price, so the total is what you hold of each token, with "Test coins · no real value". Amounts come from your browser wallet and say so. Each card: a pencil beside the name to rename it; two status buttons that say their state in words ("✓ In browser wallet" or "Not in browser wallet", "✓ Private: On" or "Private: Off"), coloured green, amber or grey as a second hint. Copy and Receive (QR) sit right beside the address they act on. "More" along the bottom only opens holdings and private addresses.</div></div>
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-dash=""></div></div><div class="cap"><em>3.1</em><b>Home (test network)</b>Test coins have no price, so the total is what you hold of each token, with "Test coins · no real value". Each Sepolia account shows "$0.00 · Testnet" under its name. Token amounts and the last check-in come from the browser wallet. Each card: a pencil beside the name to rename it; two status buttons that say their state in words ("Browser sharing: On" or "Browser sharing: Off", "✓ Private: On" or "Private: Off"). Green means on and grey means off. The sharing button reflects your permission immediately. Copy and Receive (QR) sit right beside the address they act on. "More" along the bottom only opens holdings and private addresses.</div></div>
 
-<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-dash="A"></div></div><div class="cap"><em>3.2</em><b>An account opened</b>Holdings split into "Ready to spend" (the main address) and "In private addresses", so she doesn't try to send more than one address holds.</div></div>
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-dash="A"></div></div><div class="cap"><em>3.2</em><b>An account opened</b>Holdings split into "Ready to spend" (the main address) and "In private addresses", so she can see where each token is held. A token appears only when at least one reported amount is positive.</div></div>
 
 <div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-dash="A p1 p3"></div></div><div class="cap"><em>3.3</em><b>Private addresses opened</b>What arrived, when, and whether it was spent. No Copy button: a one-time address must not be shared again. Private address 2 is tagged "needs ETH": it holds USDC but nothing to pay the fee (3.15).</div></div>
 
@@ -514,18 +530,18 @@ th{font-weight:600;color:var(--mute)}
 
 <div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-dash="empty learn"></div></div><div class="cap"><em>3.9</em><b>Nothing here yet</b>A new account tells her how to get money: Receive, then show the code. For the first week Copy and Receive show their names underneath; after that, hover or click. The status buttons always use words.</div></div>
 
-<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-panel="on"></div></div><div class="cap"><em>3.10</em><b>Connection panel</b>Opened from the light or Settings. The only place with the on/off switch.</div></div>
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-panel="on"></div></div><div class="cap"><em>3.10</em><b>Browser wallet</b>A page, opened from the button at the top or from Settings. ‹ Back (or Esc) returns to where she came from. The only on/off switch; it takes effect at once, no password, because nothing can be signed without her approval. The account ticks are the same setting as each card's "Browser sharing" button. Paste lives only here.</div></div>
 
-<div class="mock"><div class="win" data-c="off" data-n="0"><div class="screen" data-dash="off"></div></div><div class="cap"><em>3.11</em><b>Requests turned off</b>Stays off until she turns it back on, even after Lock and Open, so Home says so every time.</div></div>
+<div class="mock"><div class="win" data-c="off" data-n="0"><div class="screen" data-dash="off"></div></div><div class="cap"><em>3.11</em><b>Browser wallet off</b>Only when she turned it off herself; it starts On. One grey line, not a warning, because off is a choice. Turn on works right here. Stays off after Lock and Open until she turns it on.</div></div>
 
 <div class="mock"><div class="win" data-c="wait" data-n="0"><div class="screen">
-<div class="conn c-wait"><span class="lamp"><svg class="ic"><use href="#pl"/></svg></span><div><b>Waiting for Chrome</b><small>Open Chrome and click the StealthVault Wallet icon.</small></div></div>
-<p class="more">Still not working? Set up the connection again</p>
-</div></div><div class="cap"><em>3.12</em><b>Chrome not seen</b>Accepting requests, but nothing has checked in yet.</div></div>
+<div class="conn c-wait"><span class="lamp"><svg class="ic"><use href="#pl"/></svg></span><div><b>Open Chrome</b><small>Your browser wallet is on. Open Chrome and click the StealthVault Wallet icon.</small></div></div>
+<p class="more">Still not working? Set up again</p>
+</div></div><div class="cap"><em>3.12</em><b>Chrome not seen</b>The browser wallet is on, but nothing has checked in yet. The top button says "Open Chrome".</div></div>
 
 <div class="mock"><div class="win" data-c="setup" data-n="0"><div class="screen">
-<div class="conn c-setup"><span class="lamp"><svg class="ic"><use href="#pl"/></svg></span><div><b>Not connected to Chrome</b><small>Your browser wallet can't reach StealthVault yet.</small></div></div>
-<div class="btns one"><div class="btn go">Connect to Chrome</div></div>
+<div class="conn c-setup"><span class="lamp"><svg class="ic"><use href="#pl"/></svg></span><div><b>Browser wallet not set up</b><small>Your browser wallet can't reach StealthVault yet.</small></div></div>
+<div class="btns one"><div class="btn go">Set up browser wallet</div></div>
 </div></div><div class="cap"><em>3.13</em><b>Not set up</b>Same button as 1.4, same help as 1.5.</div></div>
 
 <div class="mock"><div class="win" data-c="off" data-n="0"><div class="screen">
@@ -533,7 +549,7 @@ th{font-weight:600;color:var(--mute)}
 <p>In your browser wallet, click "Copy request", then click below.</p>
 <div class="alert w"><strong>Only paste a request you just made yourself.</strong>Never paste one someone sent you.</div>
 <div class="btns one"><div class="btn go">Paste from clipboard</div></div>
-</div></div><div class="cap"><em>3.14</em><b>Paste instead</b>Works with the connection off. The review that follows is labelled "Pasted request".</div></div>
+</div></div><div class="cap"><em>3.14</em><b>Paste instead</b>Only from the small link on 3.10. Works with the browser wallet off. The review that follows is labelled "Pasted request".</div></div>
 
 <div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
 <h4>Private address 2 can't move its money yet</h4>
@@ -544,12 +560,12 @@ th{font-weight:600;color:var(--mute)}
 </div></div><div class="cap"><em>3.15</em><b>Needs ETH to move</b>From the "needs ETH" tag (3.3). The second choice becomes a normal send with the privacy warning (4.18). Our own browser wallet adds the ETH by default when paying privately (5.7), so this should be rare.</div></div>
 
 <div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
-<h4>Save a backup before you receive money</h4>
-<p>You don't have a backup yet. If this computer breaks, money sent here would be lost for good.</p>
-<div class="btns one"><div class="btn go">Save a backup now</div><div class="btn">Receive without a backup</div></div>
+<div class="backup-head"><h4>Back up your vault</h4><span aria-label="Close" role="img">×</span></div>
+<p>Save an encrypted copy so you can recover this account if you lose this computer.</p>
+<div class="btns one"><div class="btn go">Save backup…</div><div class="btn">Continue without backup</div></div>
 </div></div><div class="cap"><em>3.16</em><b>Backup before receiving</b>Shown on Receive while there's no backup, and again when money first arrives. "Without" keeps the amber reminder on Home.</div></div>
 
-<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-dash="popB-share tipA-pen"></div></div><div class="cap"><em>3.17</em><b>Hover and click</b>Hovering (or keyboard focus) names an icon, as on the Rename pencil here. Clicking a status button opens a small panel right on the card with one clear button, as on Savings' "Not in browser wallet". Try them on any Home screen.</div></div>
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-dash="popB-share tipA-pen"></div></div><div class="cap"><em>3.17</em><b>Hover and click</b>Hovering (or keyboard focus) names an icon, as on the Rename pencil here. Clicking a status button opens a small panel right on the card with one clear button, as on Savings' "Browser sharing: Off". Try them on any Home screen.</div></div>
 
 <div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-netdlg=""></div></div><div class="cap"><em>3.18</em><b>Switch to real money</b>From "Switch to real" in the top strip of every unlocked screen. A pop-up with the password, so it can't happen by a stray click. Switching back to test is one click. Not offered while a request is being reviewed or counting down, nor while locked.</div></div>
 </div>
@@ -559,7 +575,7 @@ th{font-weight:600;color:var(--mute)}
 <h2>4. Requests to approve</h2>
 <p>One request at a time. "Send" is never focused, Enter never sends, and buttons ignore clicks for 1 second after a screen appears. Click Send, then 15 seconds to cancel. Saying no takes one click.</p>
 <div class="grid3">
-<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-rv="q"></div></div><div class="cap"><em>4.1</em><b>Send money</b>From and To each show name, picture and address. "Change" beside From opens 4.20. "1 of 3 waiting" opens 4.15.</div></div>
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-rv="q"></div></div><div class="cap"><em>4.1</em><b>Send money</b>From and To each show name, picture and address. "Change" beside From opens 4.20. "1 of 3 waiting" opens 4.15; the count only shows when two or more are waiting.</div></div>
 
 <div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-rv="open"></div></div><div class="cap"><em>4.2</em><b>All details opened</b>Who, Money, Technical: full addresses, wei, gas, nonce, chain ID, your limit and the signing hash, each with a plain hint. Values come only from the decoded transaction.</div></div>
 
@@ -573,12 +589,16 @@ th{font-weight:600;color:var(--mute)}
 </div></div><div class="cap"><em>4.4</em><b>15-second countdown</b>Cancel is the big, focused button; Enter and Esc cancel. It pauses while she's in another window. Lock, closing the window, or the request ending also cancels.</div></div>
 
 <div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
-<h4>Your browser wallet wants to see your accounts</h4>
-<p>It will learn these addresses. It can't spend anything.</p>
-<div class="who"><span class="id a"></span><div><b>My main account</b><small>0x12a4 E0c9 … e8F2 77e0</small></div></div>
-<div class="who"><span class="id c"></span><div><b>Savings</b><small>0x9b07 21Ae … 4c3D 1803</small></div></div>
-<div class="btns"><div class="btn">Don't allow</div><div class="btn go">Allow</div></div>
-</div></div><div class="cap"><em>4.5</em><b>Share accounts</b>Asked once per computer, not after every lock. Undo in the connection panel.</div></div>
+<h4>Let your browser wallet see these accounts?</h4>
+<label class="pk"><input type="checkbox" checked><span class="id a"></span><span><b>My main account</b><small class="mono">0x12a4 E0c9 … e8F2 77e0</small></span></label>
+<label class="pk"><input type="checkbox" checked><span class="id c"></span><span><b>Savings</b><small class="mono">0x9b07 21Ae … 4c3D 1803</small></span></label>
+<p class="ok n">It can show your balances and ask you to approve payments.</p>
+<p class="ok n">It can't move money. You approve every payment here.</p>
+<p class="ok n">Your secret keys never leave this computer.</p>
+<div class="btns"><div class="btn">Not now</div><div class="btn go">Allow</div></div>
+<p class="dl" style="margin-bottom:0">You can change this any time: click Browser wallet at the top.</p>
+<details class="dl"><summary>Details ›</summary>Request 6aa9 334f … 0b75 507 · from StealthVault Wallet in Chrome<br><button class="sbtn" type="button" style="margin-top:6px">Copy technical review</button></details>
+</div></div><div class="cap"><em>4.5</em><b>Share accounts</b>Asked once per computer, the first time the browser wallet asks; never after every lock. Every account starts ticked; the same ticks are on 3.10 and on each card. "Not now" shares nothing; the browser wallet can ask again next time Chrome starts, never twice in one session (5.11). Details stays closed and uses normal text. No waiting count when this is the only request.</div></div>
 
 <div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
 <h4>example.app wants you to sign in</h4>
@@ -736,9 +756,9 @@ th{font-weight:600;color:var(--mute)}
 
 <div class="mock"><div class="win" data-c="ext"><div class="screen">
 <h4>StealthVault didn't answer</h4>
-<ol class="ol"><li>Is StealthVault open on this computer?</li><li>Is it unlocked?</li><li>Is the light at the top green? If not, click it and turn requests on.</li><li>Still stuck? In StealthVault: Settings, Browser connection, Set up again.</li></ol>
+<ol class="ol"><li>Is StealthVault open on this computer?</li><li>Is it unlocked?</li><li>Does the top of StealthVault say "Browser wallet: On"? If not, click it and turn it on.</li><li>Still stuck? In StealthVault: Settings, Browser wallet, Set up again.</li></ol>
 <div class="btns"><div class="btn">Cancel</div><div class="btn go">Try again</div></div>
-</div></div><div class="cap"><em>5.6</em><b>No answer</b>After 5 minutes, or when requests are off.</div></div>
+</div></div><div class="cap"><em>5.6</em><b>No answer</b>After 5 minutes. When the browser wallet is switched off, 5.10 shows instead, straight away.</div></div>
 
 <div class="mock"><div class="win" data-c="ext"><div class="screen">
 <h4>Send privately to Bob</h4>
@@ -765,6 +785,20 @@ th{font-weight:600;color:var(--mute)}
 <div class="lab">Amount</div><div class="field" style="color:var(--winink)">0.05 ETH</div>
 <div class="btns"><div class="btn">Cancel</div><div class="btn go">Continue in StealthVault</div></div>
 </div></div><div class="cap"><em>5.9</em><b>Pay from, in Chrome</b>The paying account is chosen first, with what each can spend. Private addresses are listed under the account that controls them. Accounts StealthVault hasn't shared are greyed with how to fix it (7.5).</div></div>
+
+<div class="mock"><div class="win" data-c="ext"><div class="screen">
+<h4>StealthVault's browser wallet is off</h4>
+<div class="conn c-off"><span class="lamp"><svg class="ic"><use href="#pl"/></svg></span><div><b>Nothing was sent</b><small>StealthVault isn't taking payments from Chrome right now.</small></div></div>
+<p style="font-size:15px">Open StealthVault and press <b>Turn on</b>. Then try again.</p>
+<div class="btns"><div class="btn">Cancel</div><div class="btn go">Try again</div></div>
+</div></div><div class="cap"><em>5.10</em><b>Browser wallet off</b>The relay's "not accepting requests" reply, in her words, at once instead of waiting 5 minutes. If StealthVault isn't running at all, 5.2 shows instead ("Open StealthVault on this computer"); the relay never starts the app.</div></div>
+
+<div class="mock"><div class="win" data-c="ext"><div class="screen">
+<h4>No accounts here yet</h4>
+<p style="font-size:15px">You chose "Not now" in StealthVault, so your browser wallet can't see any accounts.</p>
+<div class="alert n"><strong>To share them</strong>In StealthVault, click "Browser wallet" at the top and tick the accounts.</div>
+<div class="btns one"><div class="btn go">Ask StealthVault again</div></div>
+</div></div><div class="cap"><em>5.11</em><b>No accounts shared</b>After "Not now" on 4.5. "Ask StealthVault again" shows 4.5 there; the browser wallet never asks again by itself in the same session.</div></div>
 </div>
 </div>
 
@@ -865,7 +899,7 @@ th{font-weight:600;color:var(--mute)}
 <h4>What's on an account card</h4>
 <div class="legend2">
 <div><span class="ib sm" style="border-color:var(--line)"><svg class="ic"><use href="#pen"/></svg></span><span><b>Rename</b><small>Beside the name. Change what the account is called</small></span></div>
-<div><span class="chip c-ok">✓ In browser wallet</span><span><small>You can pay from it in Chrome. "Not in browser wallet": click to share it</small></span></div>
+<div><span class="chip c-ok">Browser sharing: On</span><span><small>The wallet may see this address. Choose the button to change sharing</small></span></div>
 <div><span class="chip c-off">Private: Off</span><span><small>Click to turn private receiving on. "✓ Private: On" when it is</small></span></div>
 <div><span class="ib"><svg class="ic"><use href="#cp"/></svg></span><span><b>Copy</b><small>Copies the address</small></span></div>
 <div><span class="ib"><svg class="ic"><use href="#qr"/></svg></span><span><b>Receive</b><small>Shows the QR code to give the person paying you</small></span></div>
@@ -887,19 +921,19 @@ th{font-weight:600;color:var(--mute)}
 </div></div><div class="cap"><em>7.3</em><b>Add account</b>New key or import.</div></div>
 
 <div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
-<h4>Private payments</h4>
-<p style="font-size:15px">While Chrome is connected, your browser wallet checks for you. Last checked: today, 2:14 PM.</p>
-<div class="alert g"><strong>2 new private payments for My main account</strong>Your browser wallet says they hold 0.2 ETH and 15 USDC.</div>
-<div class="btns one"><div class="btn go">Check now</div></div>
-<p class="more" style="margin-top:10px">No connection? Paste instead</p>
-</div></div><div class="cap"><em>7.4</em><b>Find private payments</b>StealthVault decides which addresses are hers; amounts are labelled as the browser wallet's.</div></div>
+<p class="more">‹ Back</p><h4>Find private payments</h4>
+<div class="card"><strong>Check in your browser wallet</strong><p>Open your account in StealthVault Wallet and choose Stealth payments → Scan → Check now.</p>
+<p>Latest scan block reported by your browser wallet: 12,254,211.</p>
+<details><summary>Set up automatic checks</summary><p>Open Receive for a registered account, tick Let this wallet scan for private payments and match the code in StealthVault.</p></details></div>
+<p class="more" style="margin-top:10px">Paste a scan request</p>
+</div></div><div class="cap"><em>7.4</em><b>Find private payments</b>The extension shows scan progress and the last successful check. The desktop shows the most recent reported scan block and offers manual scanning.</div></div>
 
 <div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
 <h4>Show Savings in your browser wallet?</h4>
 <p style="font-size:15px">Your browser wallet will see this account's address so you can pay from it. It still can't spend anything without you approving here.</p>
 <div class="who"><span class="id c"></span><div><b>Savings</b><small>0x9b07 21Ae … 4c3D 1803</small></div></div>
 <div class="btns"><div class="btn">Not now</div><div class="btn go">Show it</div></div>
-</div></div><div class="cap"><em>7.5</em><b>Share an account</b>After Add account (7.3). On a card the same choice opens from "Not in browser wallet" (3.17), which changes to a green "✓ In browser wallet" once the browser wallet confirms it has the account.</div></div>
+</div></div><div class="cap"><em>7.5</em><b>Share an account</b>After Add account (7.3). On a card the same choice opens from "Browser sharing: Off" (3.17). Choosing Share immediately changes it to "Browser sharing: On".</div></div>
 </div>
 </div>
 
@@ -911,14 +945,14 @@ th{font-weight:600;color:var(--mute)}
 <div class="list">
 <div>Network<i>Test money ›</i></div>
 <div>Appearance<i>Match computer ›</i></div>
-<div>Browser connection<i>On ›</i></div>
+<div>Browser wallet<i>On ›</i></div>
 <div>Lock itself after<i>10 minutes ›</i></div>
 <div>Fee safety limit<i>Normal ›</i></div>
 <div>Backup<i>Google Drive · today ›</i></div>
 <div>Change password<i>›</i></div>
 <div>Advanced<i>›</i></div>
 </div>
-</div></div><div class="cap"><em>8.1</em><b>Settings</b>Eight rows, plain values. "About" (8.9) is at the bottom.</div></div>
+</div></div><div class="cap"><em>8.1</em><b>Settings</b>Eight rows, plain values. "Browser wallet" opens 3.10, whose ‹ Back returns here. "About" (8.9) is at the bottom.</div></div>
 
 <div class="mock"><div class="win" data-c="on" data-n="2"><div class="screen">
 <h4>Lock itself after</h4>
@@ -938,11 +972,12 @@ th{font-weight:600;color:var(--mute)}
 </div></div><div class="cap"><em>8.3</em><b>Fee limit</b>Replaces <code>maxGas</code> and <code>maxFeePerGasGwei</code>. Changing it is never offered on a stopped request.</div></div>
 
 <div class="mock"><div class="win" data-c="on" data-n="2"><div class="screen">
-<h4>Backup</h4>
-<div class="ok">Copy saved to Google Drive today, 2:14 PM.</div>
-<div class="rows"><div><span>Place</span><b>Google Drive</b></div><div><span>File</span><b class="mono" style="font-size:14px">StealthVault/vault.lvault</b></div></div>
-<button class="sw" type="button" tabindex="-1" style="margin-top:12px"><span><b>Update the copy after every change</b></span><span class="toggle on"></span></button>
-<div class="btns"><div class="btn">Change place…</div><div class="btn go">Back up now</div></div>
+<p class="more">‹ Settings</p><h4>Backup</h4>
+<div class="alert g"><strong>Backup is up to date</strong>Last saved today at 2:14 PM.</div>
+<div class="rows"><div><span>Backup folder<br><b>Google Drive</b></span><span class="btn">Change folder</span></div></div>
+<details><summary>File details</summary><code>/Volumes/Google Drive/StealthVault-example.lvault</code></details>
+<button class="sw" type="button" tabindex="-1" style="margin-top:12px"><span><b>Update after every change</b></span><span class="toggle on"></span></button>
+<div class="btns one"><div class="btn go">Back up now</div></div>
 </div></div><div class="cap"><em>8.4</em><b>Backup</b>Home turns amber when the copy is old or the folder is gone. Restore is 1.7.</div></div>
 
 <div class="mock"><div class="win" data-c="on" data-n="2"><div class="screen">
@@ -1034,13 +1069,13 @@ th{font-weight:600;color:var(--mute)}
 <h2>What the back end would need</h2>
 <p class="note" style="margin-top:8px">No code changed. Notes for P7 and P10, plus extension work.</p>
 <ol class="pri">
-<li><b>Connection status in <code>/api/status</code></b>Listening on/off, manifest installed, last check-in time from the relay, so the light can show all five states.</li>
+<li><b>Connection status in <code>/api/status</code></b>Listening on/off, manifest installed, last check-in time from the relay, so the Browser wallet button can show all five states. The switch starts On for a new vault (DESIGN decision to confirm).</li>
 <li><b>Requests wait while locked</b>The app keeps listening while locked; a request waits up to 5 minutes and shows on the lock screen. If the app isn't running, the relay still never starts it; the extension shows 5.2 and retries. Changes DESIGN §17.2.</li>
 <li><b>Countdown stays in the window</b><code>POST /api/approve</code> goes out only at 0 or on Send now. Pauses while the window is in the background; Lock, closing, or the request ending cancels. Replaces "Approve enabled after ~1 s" in §17.2; the 1-second click guard stays for every new screen.</li>
 <li><b>Status back from the extension</b>After broadcasting, the extension reports: sent (transaction hash), arrived (block, time), final (finalized checkpoint), failed (reverted: fee paid), not sent (rejected or dropped), replaced or cancelled (by which hash). StealthVault checks the reported hash against the bytes it signed; the rest is shown as "your browser wallet says". Updates are appended to the History record and never change what was signed. No report for 20 minutes shows 6.9.</li>
 <li><b>Speed up and cancel</b>The extension builds a same-nonce replacement; the vault recognises a nonce held by a still-pending signed transaction and shows 6.5 or 6.6 instead of the duplicate warning. Policy must allow that replacement.</li>
 <li><b>Choosing who pays</b>Extension: a "Pay from" picker on its send screen (5.9), listing shared accounts and their private addresses. Vault: a refusal code asking the extension to rebuild the same payment from a chosen account (4.20); the extension rebuilds with that account's nonce, fee and balance, resubmits, and the review marks it "Redone from …". The vault never edits a request.</li>
-<li><b>Accounts shared with the extension</b>Track which accounts the browser wallet has confirmed (from <code>getAccounts</code> plus its own list) for the tag on each card; offer sharing after Add account.</li>
+<li><b>Accounts shared with the extension</b>The card shows the saved permission. When balances are missing, a recent wallet account list tells the user whether to add the account or wait for balances. Without a recent list, ask them to open StealthVault Wallet.</li>
 <li><b>Network setting, synced</b>Test or Real per vault, sent to the extension on connect; requests for the other chain refused with a plain code. Balances, History and prices kept per network. Mainnet itself is later work.</li>
 <li><b>Version handshake</b><code>ping</code> carries app and protocol versions; the extension reports the newest desktop version it knows, for 5.8 and 8.9.</li>
 <li><b>Backup counter and restore re-check</b>A save counter in the copy so a newer copy is never overwritten (8.10); after restore, re-scan announcements since the copy's date.</li>
@@ -1049,27 +1084,27 @@ th{font-weight:600;color:var(--mute)}
 <li><b>Bring the window forward</b>"Show StealthVault" in 5.1 asks the app to raise its window; only on the user's click.</li>
 <li><b>Duplicates and the waiting list</b>Flag a request matching one approved in the last 10 minutes (same to, value, data); expose the queue for 4.15 and a "refuse all".</li>
 <li><b>Permit detection</b>Decode typed data and token approvals into "can take X of token Y, until Z" so 4.6 is only shown for plain messages.</li>
-<li><b>Keep found private addresses, scan automatically</b>Store each found stealth address, its ephemeral key, date and amount received, encrypted under its account, with a spent flag from History. When connected, the extension sends announcements itself; paste stays as the fallback.</li>
+<li><b>Find private payments</b>The extension’s Scan now starts at the latest Sepolia block and works back up to 7 days. After registration, “Let this wallet scan for private payments” offers a one-time viewing-key pairing. Compare the code in both windows and allow in StealthVault. The unlocked wallet then checks finalized payments locally. Reopen Receive or Scan to recover or cancel a pending pairing. Scan shows the last successful check, range, errors, and Pause or Resume. Turning off removes the key even with Sepolia disabled. Older payments can be searched explicitly.</li>
 <li><b>Balances from the extension, prices only on real networks</b>A one-way message: balances per address, the time, and USD prices except on test networks. Never part of a review or the approval digest; kept in memory, cleared on Lock. Needs <code>vault/docs/ENVELOPE.md</code> and DESIGN updates.</li>
 <li><b>QR codes drawn locally</b>A small QR encoder, vendored in the webview or a Go library (a new dependency, so it needs approval).</li>
 <li><b>Backup and restore through a folder</b>Remember the folder, find cloud-synced folders by local path only, write atomically, optionally after every save, re-encrypt the copy on password change, and find copies there on a new computer. The sync app uploads; StealthVault never does.</li>
-<li><b>Settings</b>Auto-lock time including Never and lock on sleep; <code>getAccounts</code> consent once per computer (today once per session); lock reason for 2.4 and 2.5; "Remove from this computer".</li>
+<li><b>Settings</b>Auto-lock time including Never and lock on sleep; <code>getAccounts</code> consent once per computer, account by account, answering with only the ticked accounts (today once per session); lock reason for 2.4 and 2.5; "Remove from this computer".</li>
 <li><b>Also</b>Structured review with severity covered by the approval digest; refusal codes; nicknames; first-time-recipient flag; auto-create the first account; secret-key export behind the 8.7 wait.</li>
 </ol>
 </div>
 <div>
 <h2>Rules every screen follows</h2>
 <ol class="pri">
-<li><b>Always visible</b>The light and Lock sit in the same place on every screen, never in a menu.</li>
+<li><b>Always visible</b>The Browser wallet button and Lock sit in the same place on every screen, never in a menu.</li>
 <li><b>Colour plus words</b>Each state has its own text and outline, for colour-blind users.</li>
 <li><b>Lock hides everything, loses nothing</b>While locked nothing can be approved. Waiting requests stay waiting; a running countdown is cancelled.</li>
-<li><b>Off means off</b>With the switch off the relay answers "not accepting requests" at once, and Home says it's off.</li>
+<li><b>Off means off</b>With the switch off the relay answers "not accepting requests" at once, the browser wallet says so in plain words (5.10), and Home shows one grey line with Turn on.</li>
 <li><b>Click to send, 15 seconds to cancel</b>Cancel is the big focused button. Saying no is one click.</li>
 <li><b>No surprises under the mouse</b>New requests arrive as a banner. Buttons ignore clicks for 1 second after any screen appears.</li>
 <li><b>Which window, always</b>Chrome says when to look at StealthVault, and StealthVault says when to look at Chrome.</li>
 <li><b>Say who said it</b>"Checked" only for what StealthVault verified itself. Arrivals, balances and prices say "your browser wallet says".</li>
 <li><b>Big and labelled</b>16 px text minimum in the real app, 44 px buttons, a word on every icon.</li>
-<li><b>Test and real never look alike</b>Amber "Test money" strip with no dollar values; blue "Real money" strip with prices. The Switch button lives in that strip; going to Real asks for the password.</li>
+<li><b>Test and real never look alike</b>Amber "Test money" strip and a fixed $0.00 · Testnet value under each account name; blue "Real money" strip with prices. The Switch button lives in that strip; going to Real asks for the password.</li>
 <li><b>Grandma test</b>Three people over 70, no instructions: set up, receive, approve a send, refuse the scam, restore on a second computer, lock.</li>
 </ol>
 </div>
@@ -1080,7 +1115,7 @@ th{font-weight:600;color:var(--mute)}
 {
 const setTheme=v=>{const r=document.documentElement;if(v==="auto")delete r.dataset.theme;else r.dataset.theme=v;document.querySelectorAll("[data-theme-set]").forEach(b=>{const on=b.dataset.themeSet===v;if(b.classList.contains("opt"))b.classList.toggle("sel",on);else b.setAttribute("aria-pressed",String(on))})};
 document.addEventListener("click",e=>{const b=e.target.closest("[data-theme-set]");if(b)setTheme(b.dataset.themeSet)});
-const P={on:["p-on","Connected"],wait:["p-wait","Waiting for Chrome"],off:["p-off","Browser requests off"],lock:["p-lock","Locked · requests wait"],setup:["p-setup","Not set up"]};
+const P={on:["p-on","Browser wallet: On"],wait:["p-wait","Open Chrome"],off:["p-off","Browser wallet: Off"],lock:["p-lock","Unlock to approve"],setup:["p-setup","Set up browser wallet"]};
 const TABS=[["Home","home"],["History","clk"],["Settings","gear"]];
 const lockSvg=k=>`<svg class="ic" aria-hidden="true"><use href="#${k}"/></svg>`;
 const g4=a=>"0x"+a.slice(2).match(/.{4}/g).join(" "),sh=a=>{const p=g4(a).split(" ");return p.slice(0,2).join(" ")+" … "+p.slice(-2).join(" ")};
@@ -1099,7 +1134,7 @@ const tb=t=>`<span class="tb" style="background:${TOK[t][1]}" aria-hidden="true"
 
 function rv(o){
   const p=o.from==="p1",sv=o.from==="B",fa=p?PA[0][2]:sv?ACC.B.addr:ACC_A,hash=p?"0x3b90c1e47a2d58f60b93e1c7d4a25f8e06b7c39d1e4a82f5c60b7d93a1e5f2c8":"0x7d1e93a0b4c25f8e61d70a3c9b2e48f5a61c07d39e8b24f1a5c60d73e9b1c04a";
-  const from=p?`<span class="id p"></span><div><b>Private address 1</b> <span class="tagS t-new">of My main account</span><small class="mono">${sh(fa)}</small></div>`:`<span class="id ${sv?"c":"a"}"></span><div><b>${ACC[sv?"B":"A"].n}</b><small class="mono">${sh(fa)}</small></div>`;
+  const from=p?`<span class="id p"></span><div><b>Private address 1</b> <span class="tagS t-new">of My main account</span><small class="mono">${g4(fa)}</small></div>`:`<span class="id ${sv?"c":"a"}"></span><div><b>${ACC[sv?"B":"A"].n}</b><small class="mono">${g4(fa)}</small></div>`;
   const chg='<button class="sbtn" type="button" data-act="from" style="margin-left:auto">Change</button>';
   const row=(l,v,h,m)=>`<div><span>${l}</span><b${m?' class="mono"':""}>${v}</b><small>${h}</small></div>`;
   const det='<div class="det"><h5>Who</h5>'+
@@ -1121,7 +1156,7 @@ function rv(o){
   return (o.q?'<span class="queue">1 of 3 waiting · See all</span>':"")+
    (o.dup?'<div class="alert w" style="margin-top:0"><strong>Did you click Send twice?</strong>This is the same as a payment you approved 1 minute ago.</div>':"")+
    '<h4>Your browser wallet wants to send money</h4><div class="big">0.05 ETH</div>'+
-   `<div class="ft"><span class="ftl">From</span><div class="who">${from}${chg}</div><span class="ftl">To</span><div class="who"><span class="id d"></span><div><b>Alice</b><small class="mono">${sh(ALICE)}</small></div></div></div>`+
+   `<div class="ft"><span class="ftl">From</span><div class="who">${from}${chg}</div><span class="ftl">To</span><div class="who"><span class="id d"></span><div><b>Alice</b><small class="mono">${g4(ALICE)}</small></div></div></div>`+
    '<div class="rows"><div><span>Fee, at most</span><b>0.00042 ETH</b></div><div><span>Total, at most</span><b>0.05042 ETH</b></div></div>'+
    '<div class="ok">Checked: this is exactly what will be signed.</div>'+
    (o.note?`<div class="alert n">${o.note}</div>`:"")+
@@ -1129,8 +1164,8 @@ function rv(o){
    `<div class="btns" style="margin-top:4px">${b}</div>`;
 }
 function banner(kind){
-  if(kind==="off")return `<div class="alert w nb"><span><strong>Requests from your browser wallet are off</strong>Payments started in Chrome won't reach you.</span><button class="btn" type="button" data-act="on">Turn on</button></div>`;
-  if(kind==="wait")return `<div class="alert w"><strong>Waiting for Chrome</strong>Open Chrome and click the StealthVault Wallet icon.</div>`;
+  if(kind==="off")return `<div class="alert n nb"><span>Your browser wallet can't send payments here.</span><button class="btn" type="button" data-act="on">Turn on</button></div>`;
+  if(kind==="wait")return `<div class="alert w"><strong>Open Chrome</strong>Then click the StealthVault Wallet icon.</div>`;
   if(kind==="req")return `<div class="alert g nb"><span><strong>New request from your browser wallet</strong>Send 0.05 ETH to Alice</span><button class="btn go" type="button" data-act="review">Review</button></div>`;
   if(kind==="way")return `<div class="alert n"><strong>0.05 ETH to Alice is on its way</strong>Approved 2:14 PM. Your browser wallet is sending it.</div>`;
   if(kind==="arr")return `<div class="alert g nb"><span><strong>Arrived at Alice · 2:14 PM</strong>0.05 ETH. Your browser wallet says.</span><button class="btn" type="button" data-act="dismiss">OK</button></div>`;
@@ -1148,23 +1183,23 @@ function total(price,empty){
 }
 function holdings(k,price){
   const m=ACC[k].own,p=privH(k),h=hold(k),f=v=>v?amt(v):"–";
-  return `<table class="ht"><thead><tr><th>Token</th><th>Ready to spend</th><th>In private addresses</th>${price?"<th>Value</th>":""}</tr></thead><tbody>${Object.keys(h).map(t=>`<tr><td><span>${tb(t)}${t}</span></td><td>${f(m[t])}</td><td>${f(p[t])}</td>${price?`<td>${money(h[t]*TOK[t][0])}</td>`:""}</tr>`).join("")}</tbody></table>`;
+  return `<table class="ht"><thead><tr><th>Token</th><th>Ready to spend</th><th>In private addresses</th>${price?"<th>Value</th>":""}</tr></thead><tbody>${Object.keys(h).filter(t=>h[t]>0).map(t=>`<tr><td><span>${tb(t)}${t}</span></td><td>${f(m[t])}</td><td>${f(p[t])}</td>${price?`<td>${money(h[t]*TOK[t][0])}</td>`:""}</tr>`).join("")}</tbody></table>`;
 }
 const LB={cp:"Copy",qr:"Receive",pen:"Rename",web:"Browser",eye:"Private"};let uid=0;
 function dash(st,open,proto,opt){
   const o=k=>open[k]?" open":"",price=!!opt.price;
   const pa=PA.map(p=>`<details class="pa" data-k="${p[0]}"${o(p[0])}><summary><span class="id p"></span><span><b>${p[1]}</b><small class="mono">${sh(p[2])}</small></span><span class="tagS ${p[5]?"t-spent":p[6]?"t-warn":"t-new"}">${p[5]?"Spent":(p[6]?"Needs ETH":p[3])}</span></summary><div class="more-d"><span class="mono" style="color:var(--winink);overflow-wrap:anywhere">${g4(p[2])}</span><p style="margin:8px 0 0">Received ${p[3]} on ${p[4]}. ${p[5]?"Spent on "+p[5]+", see History.":p[6]?"It has no ETH to pay the network fee, so it can't be moved yet.":"Not spent yet. To spend it, pick it as the account to pay from in your browser wallet."}</p>${p[6]?'<button class="sbtn" type="button" style="margin-top:8px">What can I do?</button>':""}</div></details>`).join("");
-  const card=(k,body)=>{const a=ACC[k],h=hold(k),val=opt.empty?'<b class="s">0</b>':price?`<b>${money(usd(h))}</b>`:Object.keys(h).map(t=>`<b class="s">${amt(h[t])} ${t}</b>`).join("");
+  const card=(k,body)=>{const a=ACC[k],h=hold(k),val=opt.empty?'<b class="s">No positive balances reported</b>':price?`<b>${money(usd(h))}</b>`:Object.keys(h).filter(t=>h[t]>0).map(t=>`<b class="s">${amt(h[t])} ${t}</b>`).join("");
     const pop=(p,html)=>`<div class="pop" data-p="${p}"${open["pop"+k+"-"+p]?"":" hidden"}>${html}</div>`;
     const ibt=(act,icon,tip,p,cls)=>{const x=p&&open["pop"+k+"-"+p];return `<button class="ib${cls?" "+cls:""}${open["tip"+k+"-"+icon]?" show":""}" type="button" data-act="${act}" data-k="${k}"${p?` data-p="${p}" aria-expanded="${!!x}"`:""} data-tip="${tip}" aria-label="${tip}">${lockSvg(icon)}<span class="lb">${LB[icon]}</span></button>`};
     const chip=(p,cls,text,tip)=>`<button class="chip ${cls}" type="button" data-act="pop" data-k="${k}" data-p="${p}" aria-expanded="${!!open["pop"+k+"-"+p]}" title="${tip}">${text}</button>`;
-    const chips=`<div class="chips">${chip("share",a.shared?"c-ok":"c-warn",a.shared?"✓ In browser wallet":"Not in browser wallet",a.shared?"You can pay from it in Chrome":"Click to share it with your browser wallet")}${chip("priv",a.priv?"c-ok":"c-off",a.priv?"✓ Private: On":"Private: Off",a.priv?"Private receiving is on":"Click to turn on private receiving")}</div>`;
+    const chips=`<div class="chips">${chip("share",a.shared?"c-ok":"c-off",a.shared?"Browser sharing: On":"Browser sharing: Off",a.shared?"Change sharing for this address":"Share this address with your wallet")}${chip("priv",a.priv?"c-ok":"c-off",a.priv?"✓ Private: On":"Private: Off",a.priv?"Private receiving is on":"Click to turn on private receiving")}</div>`;
     const adr=`<div class="adr-row"><small class="mono">${sh(a.addr)}</small>${ibt("copy","cp","Copy address")}${ibt("recv","qr","Receive: show the QR code")}</div>`;
     const tools=`<button class="chev" type="button" data-act="tgl" data-k="${k}" aria-expanded="${!!open[k]}" aria-label="Show holdings and private addresses"></button>`;
     const pops=pop("rename",`<label class="lab" for="rn-${k}-${uid}">Name</label><input class="inp" id="rn-${k}-${uid}" value="${a.n}"><div class="btns"><button class="btn" type="button" data-act="cancel" data-k="${k}">Cancel</button><button class="btn go" type="button" data-act="save" data-k="${k}">Save</button></div>`)+
-      pop("share",a.shared?`<b>✓ Your browser wallet has ${a.n}.</b><p>You can pay from it in Chrome.</p><button class="sbtn" type="button" data-act="unshare" data-k="${k}">Stop sharing</button>`:`<b>Your browser wallet can't pay from ${a.n} yet.</b><p>It will see this account's address. It still can't spend anything without you approving here.</p><button class="btn go" type="button" data-act="share" data-k="${k}">Share with browser wallet</button>`)+
+      pop("share",a.shared?`<b>You’ve allowed your browser wallet to see this address.</b><p>Stopping sharing removes the address from future requests. The wallet can keep an address you already added.</p><button class="sbtn" type="button" data-act="unshare" data-k="${k}">Stop sharing</button>`:`<b>Share this account’s address?</b><p>It will see this account's address. It still can't spend anything without you approving here.</p><button class="btn go" type="button" data-act="share" data-k="${k}">Share with browser wallet</button>`)+
       pop("priv",a.priv?`<b>Private receiving is on.</b><p>Pick “Private” when you click Receive. ${a.np} private addresses so far.</p><button class="sbtn" type="button" data-act="privoff" data-k="${k}">Turn off</button>`:`<b>Private receiving is off.</b><p>Turn it on to get payments nobody can link to you. Your browser wallet publishes it once, with a small fee you approve here.</p><button class="btn go" type="button" data-act="privon" data-k="${k}">Turn on</button>`);
-    return `<div class="acct${open[k]?" open":""}${opt.learn?" learn":""}" data-k="${k}"><div class="ahead"><span class="id ${a.id}"></span><span><span class="nm"><b>${a.n}</b>${ibt("pop","pen","Rename","rename","sm")}</span><span class="cnt">${a.np?a.np+" private addresses":"No private addresses"}</span>${opt.way&&k==="A"?'<span class="cnt" style="color:var(--warn)">0.05 ETH on its way</span>':""}</span><span class="val">${val}</span>${adr}${chips}${tools}</div>${pops}<div class="body">${opt.empty?"":holdings(k,price)}${body}</div></div>`};
+    return `<div class="acct${open[k]?" open":""}${opt.learn?" learn":""}" data-k="${k}"><div class="ahead"><span class="id ${a.id}"></span><span><span class="nm"><b>${a.n}</b>${ibt("pop","pen","Rename","rename","sm")}</span>${price?"":'<span class="cnt">$0.00 · Testnet</span>'}<span class="cnt">${a.np?a.np+" private addresses":"No private addresses"}</span>${opt.way&&k==="A"?'<span class="cnt" style="color:var(--warn)">0.05 ETH on its way</span>':""}</span><span class="val">${val}</span><div class="card-controls">${adr}${chips}</div>${tools}</div>${pops}<div class="body">${opt.empty?"":holdings(k,price)}${body}</div></div>`};
   uid++;
   const cards=opt.empty?card("A",'<p style="margin:10px 0 0;font-size:15px">Nothing has arrived yet.</p>'):
     card("A",`<div class="lab" style="margin-top:6px">Private addresses it controls</div>${pa}`)+
@@ -1173,11 +1208,14 @@ function dash(st,open,proto,opt){
   `<div class="btns"><button class="btn" type="button">+ Add account</button><button class="btn" type="button">Find private payments</button></div><p class="more" style="margin:10px 0 0">What's on a card?</p>`;
 }
 function panel(st,proto){
-  const on=st!=="off";
-  return `<div class="rhd"><h4>Browser connection</h4>${proto?`<button class="ab" type="button" data-act="close">${lockSvg("x")}Close</button>`:""}</div>`+
-  `<button class="sw" type="button" data-act="sw" role="switch" aria-checked="${on}"><span><b>Accept requests from my browser wallet</b><small>${on?"On. Payments started in Chrome come here.":"Off. Your browser wallet is told StealthVault isn't accepting requests."}</small></span><span class="toggle${on?" on":""}"></span></button>`+
-  `<div class="rows"><div><span>Browser wallet</span><b>${st==="on"?"Connected":st==="wait"?"Not seen yet":"Off"}</b></div><div><span>Last checked in</span><b>2:14 PM</b></div><div><span>Can see your accounts</span><b>Yes · <u>Stop</u></b></div></div>`+
-  `<p class="more" style="margin-top:12px">Paste a request instead</p>`;
+  const on=st!=="off",seen=st==="on"?"2 minutes ago":on?"Not yet. Open Chrome":"–";
+  return `<div class="rhd bk"><button class="ab" type="button" data-act="close" aria-label="Back">‹ Back</button><h4>Browser wallet</h4></div>`+
+  `<button class="sw" type="button" data-act="sw" role="switch" aria-checked="${on}"><span><b>Browser wallet: ${on?"On":"Off"}</b><small>${on?"Chrome can send you payments to approve. Nothing happens until you approve it here.":"Your browser wallet can't send payments here. Turn on to use it."}</small></span><span class="toggle${on?" on":""}"></span></button>`+
+  `<p class="ok n">Only Chrome on this computer — never the internet.</p>`+
+  `<div class="rows"><div><span>Last seen</span><b>${seen}</b></div></div>`+
+  `<div class="lab" style="margin-top:12px">Accounts it can see</div>`+
+  ["A","B"].map(k=>{const a=ACC[k];return `<label class="pk"><input type="checkbox" data-shr="${k}"${a.shared?" checked":""}><span class="id ${a.id}"></span><span><b>${a.n}</b><small class="mono">${sh(a.addr)}</small></span></label>`}).join("")+
+  `<p class="more" style="margin-top:12px">Set up again</p> <p class="more" style="margin:0 0 0 14px">Paste a request instead</p>`;
 }
 function qr(a){
   const N=29;let h=2166136261;for(const c of a)h=Math.imul(h^c.charCodeAt(0),16777619);
@@ -1229,7 +1267,7 @@ document.querySelectorAll(".win[data-c]").forEach(w=>{
   if(w.dataset.n!==undefined)w.insertAdjacentHTML("beforeend",'<div class="tabs">'+TABS.map(([t,ic],i)=>`<span class="${i==+w.dataset.n?"on":""}">${lockSvg(ic)}${t}</span>`).join("")+"</div>");
 });
 
-const s={locked:false,on:true,chrome:true,price:false,view:"home",rk:"A",from:"A",left:15,timer:0,open:{},pending:false,note:""};
+const s={locked:false,on:true,chrome:true,price:false,view:"home",back:"home",rk:"A",from:"A",left:15,timer:0,open:{},pending:false,note:""};
 const BUSY=["count","review","from","redo"];
 const C=326.7,stop=()=>{clearInterval(s.timer);s.timer=0};
 const $=id=>document.getElementById(id);
@@ -1238,8 +1276,10 @@ function state(){return s.locked?"lock":!s.on?"off":s.chrome?"on":"wait"}
 function guard(id){const b=$(id);if(!b)return;b.disabled=true;setTimeout(()=>{b.disabled=false},1000)}
 function render(){
   const st=state(),[cls,txt]=P[st];
-  pill.className="pill "+cls;pill.textContent=txt;pill.setAttribute("aria-label","Browser connection: "+txt+". Open connection panel");
+  pill.className="pill "+cls;pill.textContent=txt;pill.setAttribute("aria-label",txt+(s.locked?". Go to the password box":". Open browser wallet settings"));
   lock.className="lockbtn"+(s.locked?" is":"");lock.innerHTML=lockSvg("lk")+(s.locked?"Locked":"Lock");lock.disabled=s.locked;
+  const tab=s.view==="conn"?s.back:["hist","set"].includes(s.view)?s.view:"home";
+  tabs.innerHTML=[["home","Home","home"],["hist","History","clk"],["set","Settings","gear"]].map(([v,t,ic])=>`<button type="button" data-tab="${v}" class="${v===tab?"on":""}"${v===tab?' aria-current="page"':""}>${lockSvg(ic)}${t}</button>`).join("");
   tabs.hidden=s.locked;$("pNet").outerHTML=netStrip(s.price,!s.locked&&!BUSY.includes(s.view)).replace('<div class="net','<div id="pNet" class="net');
   if(s.locked){scr.innerHTML=(s.pending?'<div class="alert g" style="margin-top:0"><strong>Your browser wallet is waiting</strong>A payment to approve. Type your password to see it.</div>':"")+'<div class="ctr"><div class="padlock">'+lockSvg("lk")+'</div><h4>Welcome back</h4><div class="field" style="text-align:left">•••••••• <span>Show</span></div><div class="btns one"><button class="btn go" id="pOpen" type="button">'+lockSvg("ul")+'Open</button></div><p class="note" style="margin-top:10px;color:var(--winmute)">Sample: any password opens it.</p></div>';
     $("pOpen").onclick=()=>{s.locked=false;render()};return}
@@ -1257,19 +1297,24 @@ function render(){
   if(s.view==="refused"){scr.innerHTML=`<h4>You said no</h4><p>Your browser wallet has been told. Nothing was signed or sent.</p><div class="btns one"><button class="btn go" id="pOk" type="button">OK</button></div>`;
     $("pOk").onclick=()=>{s.view="home";render()};guard("pOk");return}
   if(s.view==="conn"){scr.innerHTML=ban+panel(st,true);return}
+  if(s.view==="hist"){scr.innerHTML=ban+`<h4>History</h4><p style="font-size:15px">Your payments, newest first. See 6.2 below for the full design.</p>`;return}
+  if(s.view==="set"){scr.innerHTML=ban+`<h4>Settings</h4><div class="list"><div>Network<i>${s.price?"Real money":"Test money"} ›</i></div><div>Appearance<i>Match computer ›</i></div><div><button type="button" data-act="conn">Browser wallet<i>${s.on?"On":"Off"} ›</i></button></div><div>Lock itself after<i>10 minutes ›</i></div><div>Backup<i>Google Drive · today ›</i></div></div>`;return}
   if(s.view==="rchoose"){scr.innerHTML=ban+rchoose(s.rk);return}
   if(s.view==="recv"){scr.innerHTML=ban+recv(s.rk);return}
   scr.innerHTML=dash(st,s.open,true,{price:s.price,way:s.tx==="way",banner:s.pending?"req":st==="off"?"off":st==="wait"?"wait":s.tx||""});
 }
 function sent(){stop();s.pending=false;s.view="done";s.tx="way";clearTimeout(s.txT);s.txT=setTimeout(()=>{s.tx="arr";if(s.view==="home"&&!s.locked)render()},6000);render()}
 function startCount(){s.view="count";s.left=15;s.note="";render();s.timer=setInterval(()=>{if(document.hidden)return;s.left--;if(s.left<=0){sent();return}const a=$("pArc");if(!a)return;a.setAttribute("stroke-dashoffset",C*(1-s.left/15));$("pNum").textContent=s.left;$("pMsg").textContent="Sends by itself in "+s.left+(s.left===1?" second.":" seconds.")},1000)}
-pill.onclick=()=>{if(s.locked||BUSY.includes(s.view))return;s.view="conn";render()};
+function openConn(){if(BUSY.includes(s.view))return;if(s.view!=="conn")s.back=["hist","set"].includes(s.view)?s.view:"home";s.view="conn";render()}
+pill.onclick=()=>{if(s.locked){const o=$("pOpen");if(o)o.focus();return}openConn()};
+tabs.onclick=e=>{const b=e.target.closest("[data-tab]");if(!b||BUSY.includes(s.view))return;s.view=b.dataset.tab;render()};
+scr.addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.shr;if(k){ACC[k].shared=e.target.checked}});
 lock.onclick=()=>{stop();$("proto").querySelectorAll(".modal").forEach(m=>m.remove());if(BUSY.includes(s.view)||s.view==="conn")s.view="home";s.locked=true;render()};
 scr.addEventListener("toggle",e=>{const k=e.target.dataset&&e.target.dataset.k;if(k)s.open[k]=e.target.open},true);
-tr.onclick=()=>{const st=state();if(st==="off"||st==="wait"){tr.textContent=st==="off"?"Requests are off: Chrome sees 5.6":"Chrome is closed";setTimeout(()=>tr.textContent="Simulate a request",1800);return}if(BUSY.includes(s.view))return;s.pending=true;s.from="A";render()};
+tr.onclick=()=>{const st=state();if(st==="off"||st==="wait"){tr.textContent=st==="off"?"Browser wallet is off: Chrome sees 5.10":"Chrome is closed";setTimeout(()=>tr.textContent="Simulate a request",1800);return}if(BUSY.includes(s.view))return;s.pending=true;s.from="A";render()};
 tc.onclick=()=>{s.chrome=!s.chrome;tc.setAttribute("aria-pressed",s.chrome);tc.textContent=s.chrome?"Chrome is open":"Chrome is closed";render()};
 function flash(b){if(b.dataset.h)return;b.dataset.h=b.innerHTML;b.innerHTML=lockSvg("ck")+"Copied";setTimeout(()=>{b.innerHTML=b.dataset.h;delete b.dataset.h},1400)}
-document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const m=document.activeElement&&document.activeElement.closest&&document.activeElement.closest(".modal");if(m){const w=m.parentElement;m.remove();const r=w.querySelector("[data-act=recv]");if(r)r.focus({preventScroll:true})}});
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const m=document.activeElement&&document.activeElement.closest&&document.activeElement.closest(".modal");if(!m&&s.view==="conn"&&!s.locked){s.view=s.back;render();pill.focus();return}if(m){const w=m.parentElement;m.remove();const r=w.querySelector("[data-act=recv]");if(r)r.focus({preventScroll:true})}});
 document.addEventListener("click",e=>{
   if(e.target.classList&&e.target.classList.contains("modal")){e.target.remove();return}
   const b=e.target.closest("[data-act]");if(!b)return;e.preventDefault();
@@ -1292,7 +1337,8 @@ document.addEventListener("click",e=>{
   else if(a==="share"||a==="unshare"){ACC[b.dataset.k].shared=a==="share";render()}
   else if(a==="privon"||a==="privoff"){ACC[b.dataset.k].priv=a==="privon";render()}
   else if(a==="save"){const v=card.querySelector(".pop input").value.trim();if(v)ACC[b.dataset.k].n=v;render()}
-  else if(a==="close"){s.view=s.view==="from"?"review":"home";render()}
+  else if(a==="close"){s.view=s.view==="from"?"review":s.view==="conn"?s.back:"home";render()}
+  else if(a==="conn"){openConn()}
   else if(a==="from"){s.view="from";render()}
   else if(a==="pick"){const k=b.dataset.k;if(k===s.from){s.view="review";render();return}
     s.from=k;s.view="redo";render();setTimeout(()=>{if(s.view!=="redo"||s.locked)return;ACC[k].shared=true;s.view="review";s.note="Redone from "+ACC[k].n+" by your browser wallet. Check it again.";render()},1500)}

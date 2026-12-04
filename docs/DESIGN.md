@@ -26,8 +26,7 @@
 
 ## 1. Purpose and scope
 
-LocalVault is an **offline** Ethereum signing vault in Go. Keys and signing
-stay outside the browser:
+LocalVault is an **offline** Ethereum signing vault in Go. Spending keys and signing stay in the vault. A registered account can separately grant the extension viewing access for payment discovery (§17.2).
 
 - **WalletChan** (browser extension) builds an *unsigned* transaction and
   wraps it in a JSON **envelope** for the user to copy.
@@ -36,7 +35,7 @@ stay outside the browser:
   and signs only after the user types a fresh random code on `/dev/tty`.
 - WalletChan verifies the signed response and broadcasts it.
 
-> *The browser handles the internet. The vault handles the keys.*
+> The browser reads the chain. The vault approves and signs payments.
 
 | Area | Supported today |
 | --- | --- |
@@ -44,7 +43,7 @@ stay outside the browser:
 | Tx type | EIP-1559 (`0x02`) only; legacy, 2930, 4844 and 7702 refused |
 | Ordinary accounts | ETH transfer; ERC-6538 `registerKeys` for the account's own meta-address; outgoing stealth payments (ETH or token, 2–3 step plans) |
 | Stealth addresses (ERC-5564 scheme 1) | Spend ETH; ERC-20 `transfer` (USDC known, others flagged UNKNOWN); Uniswap V2 ETH↔USDC swaps and exact USDC approval; `personal_sign` (EIP-191) |
-| Scanning | `stealthScan`: match announcements to the vault's profiles (read-only) |
+| Scanning | Offline batch review, or opt-in seven-day scans in Chrome with the registered account’s viewing key |
 | Transport | Copy-paste, file or pipe (M0–M2). Native messaging (M3) reserved |
 | Platforms | macOS and Linux (unix syscalls, `/dev/tty`, `flock`). No Windows |
 
@@ -93,7 +92,7 @@ Invariants enforced in code:
 
 While browser listening is enabled, other processes running as the same user
 can submit requests just as they can supply clipboard input. The vault treats
-those bytes as untrusted and requires local approval.
+those bytes as untrusted. Signing always requires local approval. Account lookup returns only addresses the user has allowed for the active browser wallet.
 
 Out of scope: a compromised OS or terminal; chain state (nonce, balances,
 recipient code — WalletChan rechecks before broadcast); the unrestricted
@@ -290,6 +289,8 @@ WalletChan.
 | `signTransaction` | `chainId`, `from`, `tx` (unsigned 0x02), optional `stealth{account, ephemeralPubKey}`, `payment[2\|3]`, `recipientPublicKey` | `{signedTx, hash}` |
 | `personal_sign` | `chainId`=Sepolia, `from`, **required** `stealth{…}`, `message` (1–4096 UTF-8 bytes, hex) | `{signature}` (65 bytes, v = 27/28) |
 | `stealthScan` | `chainId`=Sepolia, `announcements[≤150]{stealthAddress, ephemeralPubKey, viewTag}` | `{matches:[{account, stealthAddress}]}` |
+| `walletAccounts` | `accounts` (ordinary addresses saved by the browser) | Optional `shared` addresses and public `profiles` for enrolled, granted addresses |
+| `walletBalances` | Sepolia chain ID, one shared account, ETH wei, pinned USDC base units and optional wallet holdings | `{}` |
 | `ping`, `getAccounts` | none (M3, native messaging only; parser lands in P7) | `{ready: true}`, `{accounts: [EIP-55…]}` |
 
 - Error responses (`{code, message}`) parse but the CLI never emits them; a
@@ -368,6 +369,8 @@ self-recovered before release; cached for the session, not stored in history.
   sender.
 - At most one profile per account; meta-addresses unique in the vault. Test
   vectors from the public SDK (`internal/stealth/testdata/sdk_vectors.json`).
+- Registration, private payments and transfers from private addresses confirm on the first canonical Sepolia block containing the transaction. The wallet checks the signed transaction hash, receipt outcome and block hash. Ordered private payments verify their expected transfer and announcement events before advancing. Receive reads the current registry entry. The separate viewing-key grant requires the finalized registry entry.
+- The extension’s default Sepolia scan reads the live chain tip and walks toward older blocks, down to the first timestamp within the preceding 7 days or the last completed finalized checkpoint plus one, whichever is newer. Only finalized announcements are matched, either locally in the opted-in extension or through vault review. The next scan rechecks the unfinalized tail. A paused scan retains its range and log position. Full history and an explicit starting block are available under **Search older payments**.
 - Scanning checks every announcement against every profile; an address
   matching two owners is an error. Nothing is written to the vault.
 - A non-empty batch in a vault with no stealth profiles is refused with a
@@ -546,10 +549,10 @@ Stored in every vault from creation:
 
 | Key | Default | Validation |
 | --- | --- | --- |
-| `maxGas` | 100 000 | ≥ 21 000 |
+| `maxGas` | 300 000 | ≥ 21 000 |
 | `maxFeePerGasGwei` | 50 | ≥ 1, whole gwei |
 
-Worst case per transaction at defaults: 0.005 ETH. `config` shows current vs
+A new vault caps fees at 0.015 ETH per transaction with these defaults. Existing vaults retain their stored limits, including a previous 100,000 gas limit. `config` shows current vs
 recommended values, worst-case fee and warnings (below 25 200 breaks normal
 transfers; above recommended widens exposure). Changes need a confirmation
 code and apply from the next request. Envelopes cannot change limits. History
@@ -754,8 +757,10 @@ sequenceDiagram
   actor U as User
   participant V as Vault file
   W->>H: connectNative, signTransaction envelope
-  alt listening OFF or app not running
-    H-->>W: error: StealthVault is not accepting requests
+  alt desktop explicitly switched off
+    H-->>W: browser_off
+  else app unavailable
+    H-->>W: unavailable
   else listening ON
     H->>A: forward frame over AF_UNIX
     A->>A: strict parse, Prepare, review (queued, one at a time)
@@ -778,17 +783,16 @@ sequenceDiagram
 
 - Each mode is its own process from the same file. The vault `flock` allows
   one owner, and the owner is the process that listens.
-- **On/off switch** = whether the owner listens on the socket. Off: the relay
-  replies "StealthVault is not accepting requests" at once and never starts the
-  app.
+- **Browser wallet** starts On when a desktop vault is unlocked on this computer for the first time. The desktop registers the current executable with Chrome and opens the local socket. An explicit Off survives lock and restart. While the running desktop holds the Off marker, the relay replies `browser_off`. Once the app exits, the relay replies `unavailable`. Neither path launches the desktop.
 - The extension submits; only the user approves. Requests are queued and
   reviewed one at a time. Record before release is unchanged.
 - AF_UNIX works on all three OSes (Windows 10 1803+) through Go's `net`; no
   named-pipe library.
-- Same-user processes can submit requests over the socket. Signing and account
-  disclosure require local approval.
-- `ping`/`getAccounts` (M3) answer only while unlocked and listening;
-  `getAccounts` asks the user once per session (it reveals addresses).
+- Browser payment discovery is a separate opt-in for each registered, enrolled account. Chrome shows the checkbox under **Registered** and checks the finalized Sepolia registry against the desktop’s public receiving profile. The user compares the pairing code in both windows and approves once locally. The desktop encrypts only the viewing scalar to the extension worker’s temporary RSA recipient. Account sharing, registration and check-ins cannot release this key. The extension stores it encrypted with the wallet vault key and binds the ciphertext to the account and profile. The account and stealth spending keys stay in the vault.
+- A one-minute Chrome alarm checks opted-in accounts while the master wallet session is unlocked and Sepolia is enabled. Each account has its own seven-day scan cursor and finalized checkpoint. Matching verifies the full derived address. The extension keeps an unfinished pairing in worker memory for up to five minutes. Receive and Scan can reopen its public code or cancel the pending desktop request. Pausing preserves progress and stops scheduled and foreground checks. The UI shows the last successful check separately from a failed attempt. A changed registration stops the scan. Turning the option off, even with Sepolia disabled, removes the extension’s stored key and cursor. Addresses already discovered stay in activity. Desktop lock or Browser wallet Off stops future pairing requests. A previously approved extension can continue scanning independently. The desktop’s Find private payments page shows the most recent reported block and directs the user to the extension for Check now. Its secondary action accepts a pasted scan request. The extension only offers terminal request/response fields when its local Settings → Security → StealthVault terminal mode preference is on. The default is off.
+- Same-user programs can submit requests while the socket is open. Chrome restricts the native host to its registered wallet extension, but the local socket does not authenticate the sender as Chrome.
+- The desktop asks once on this computer which accounts the browser wallet may see. Allow saves exactly the ticked accounts. A later `getAccounts` returns those ordinary public addresses while unlocked and On. New accounts start private. The user can change the same grants from Browser wallet or an account card. Not now declines the request. Chrome offers an explicit retry and remembers the decline for that browser session.
+- Preferences live in the user's configuration directory, separately from the vault file. Vault-keyed tags bind grants to the vault, registered extension ID and address. Re-pairing with another ID clears prior grants. The terminal retains its explicit listener and per-session consent.
 - **GUI click rules:** Approve is never the default or focused button (Enter
   and Space cannot approve). A trusted primary pointer can start a transaction
   countdown one second after the review is painted. During its 15 foreground
@@ -818,6 +822,14 @@ the response field for the existing verify, send or apply action. The client
 matches replies by ID, fails pending requests on disconnect and never replays
 a request automatically. Closing the review closes its port. Copy and paste
 remains available, including recovery of a previously signed transaction.
+
+A Chrome service-worker alarm checks readiness every 30 seconds after a
+StealthVault account has been added and native messaging permission granted.
+Each check sends `ping` and optionally reports the wallet’s saved ordinary StealthVault addresses with `walletAccounts` on the same short-lived port. The account card’s **Browser sharing: On/Off** button reflects its saved grant immediately. When a balance is missing, a wallet account list received in the last minute can tell the user to add the account or wait for its balance. Without a recent list, a shared account asks the user to open StealthVault Wallet. A ping alone cannot establish enrollment. The heartbeat continues with
+wallet tabs closed and retries when the vault starts listening again. Removing
+the last StealthVault account or revoking permission stops the check. The
+desktop shows **Browser wallet: On** after contact and **Open Chrome** after
+a minute without a request or heartbeat.
 
 On Unix the socket lives in an owner-only directory under
 `$XDG_RUNTIME_DIR`, or `/tmp/svault-<uid>` when it is unset. On Windows
@@ -881,14 +893,16 @@ release builds; a test asserts `internal/gui` never calls `net.Listen`,
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /api/status` | Minimum password length for creation, vault path and existence, locked or unlocked, account and pending counts, listening, last relay contact and session sharing consent |
+| `GET /api/status` | Minimum password length for creation, vault path and existence, locked or unlocked, account and pending counts, listener state, explicit Off, setup errors, last relay contact, shared and confirmed addresses, timestamped wallet balances and backup status while unlocked |
 | `POST /api/unlock`, `POST /api/lock` | New vaults require a password of at least 8 Unicode code points and a matching `confirm`. Existing vaults use their original password. Lock drops pending requests |
 | `GET`/`POST /api/accounts` | List accounts; create one |
 | `GET`/`POST /api/profiles` | List public stealth meta-addresses or create a profile for an existing account |
+| `POST /api/backup/folder`, `/api/backup/save`, `/api/backup/automatic` | Choose a destination through the native folder picker, save an encrypted copy or set automatic updates. A failed folder change keeps the previous destination. |
 | `POST /api/appearance` | Save auto, light or dark on this computer, independently of the selected vault |
 | `POST /api/receive` | Return an owned public address and a locally encoded QR matrix for the same address |
+| `POST /api/sharing` | Change the grant for one account on this computer |
 | `POST /api/sharing/reset` | Ask again on the next browser account request |
-| `POST /api/listening` | Enable or disable the unlocked session’s local browser relay |
+| `POST /api/listening` | Save the browser wallet switch and start, repair or stop the local relay |
 | `GET`/`POST /api/requests` | List or submit requests. The queue holds up to 32. A full queue returns 429 before preparation. |
 | `POST /api/approve` | `{id, digest}`; only the first pending request; transactions are recorded before the response is returned |
 | `POST /api/reject` | Drop a pending request |
@@ -954,9 +968,7 @@ complete address. The pinned Go encoder is used only by the desktop API.
 
 A waiting banner leaves the current screen and keyboard focus in place.
 Review opens the oldest request. Plain ETH transfers show decoded amount,
-sender, recipient, maximum fee, total and any warnings, with the canonical
-review available in full. Other operations open with the canonical review
-expanded. The request ID, rendered review digest and queue ticket bind a
+sender, recipient, maximum fee, total and any warnings, with full grouped addresses immediately visible, including for named accounts and contracts. **Show all details** includes fee arithmetic and the signing hash. The account-sharing request shows account ticks and keeps its technical details closed. Contract transactions show their decoded operation fields before approval. Messages and scans retain their full review. Browser approvals show a confirmation and the next step in Chrome. The manual route offers Copy reply. The request ID, rendered review digest and queue ticket bind a
 gesture and its countdown to the displayed request. A withdrawn or replaced
 request cannot inherit that gesture. Transactions are recorded before release.
 History shows locally approved transactions and their recoverable replies.
@@ -971,12 +983,15 @@ under the user configuration directory at `StealthVault/appearance`. The
 window reads it before first paint, including when locked. Receiving codes
 use black modules and a white quiet zone in either theme. Enabling Browser
 connection registers the current executable as Chrome's per-user native host
-for one wallet extension ID. The switch stays off if registration fails.
+for one wallet extension ID. If setup fails, the status button opens the local setup instructions.
 A source build knows the unpacked wallet ID for the same checkout. Users can
 enter a different ID shown by Chrome. Re-enabling preserves that choice and
 repairs the executable path after a move. Switching off or locking closes the
-listener and clears account-sharing consent. Registration persists for reuse. The wider UX proposal includes locked queuing, browser balance
-and delivery reports, backup management and real-money support. Those flows
+listener. The saved preference and sharing selection survive both operations. Home displays browser-reported balances for shared, enrolled ordinary Sepolia accounts. The account address, Copy, Receive and the two status buttons share a wrapping row. Each Sepolia account shows **$0.00 · Testnet** beneath its name. The reported token quantities appear separately. **More** lists assets with a positive reported amount at the main address or a private address, followed by known one-time private addresses. An all-zero report gets an empty state. Ordinary ETH and USDC amounts use the current wallet RPC report. Other tracked Sepolia tokens use the wallet’s dated portfolio, and private balances use its saved scan. Assets are identified by contract, with raw units for unknown precision. Totals count each reported one-time address once per account. Unknown balances stay unknown. Amounts are advisory and clear on lock, Off or withdrawal of the grant. A heartbeat returns the public private-receiving address for each eligible account with a profile. Registration on Sepolia requires a separate, locally approved transaction.
+
+Settings lists the backup folder name and save day, or the reason a backup needs attention. Its Backup row and the Home reminder open the same detail page. File details reveals the full path. Settings → Backup lets the user choose a folder on this computer, including a mounted drive or an OS-synced folder. Choosing it immediately copies the committed encrypted vault. Automatic updates start enabled, and Back up now also works in manual mode. The destination, last successful save and source/backup digests are local preferences bound to the source vault file. Atomic replacement checks the last backup’s digest. Changes made elsewhere to the destination stop replacement. Opening a source changed outside the desktop session starts a separate copy to preserve the prior backup. The desktop makes no network connection.
+
+The wider UX proposal includes locked queuing, delivery reports and real-money support. Those flows
 require additional vault, installer or protocol work.
 
 The frontend uses TypeScript 5.9.3 and esbuild 0.28.0. Run `make gui-bundle`

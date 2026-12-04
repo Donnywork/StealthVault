@@ -30,7 +30,9 @@ over native messaging later. The normative specification is
 | `signTransaction` | `chainId`, `from`, `tx` (unsigned EIP-1559 bytes, ≤ 8 KiB); optional `stealth {account, ephemeralPubKey}`, `payment` (2–3 steps), `recipientPublicKey` | `{signedTx, hash}` |
 | `personal_sign` | `chainId` (Sepolia), `from`, required `stealth {…}`, `message` (1–4096 bytes, hex) | `{signature}` |
 | `stealthScan` | `chainId` (Sepolia), `announcements` (≤ 150 × `{stealthAddress, ephemeralPubKey, viewTag}`) | `{matches: [{account, stealthAddress}]}` |
-| `ping`, `getAccounts` | Reserved for the native messaging link; refused today | |
+| `ping`, `getAccounts` | No parameters, native messaging | Readiness or the approved ordinary public addresses |
+| `walletAccounts` | `accounts` (saved ordinary StealthVault addresses), native messaging | Optional `shared` accounts and `profiles` with their public private-receiving addresses |
+| `walletBalances` | Sepolia chain ID, shared enrolled account, ETH wei and USDC base units (decimal strings), optional portfolio and private scan holdings when supported | `{}`. Updates the in-memory balance on Home |
 
 `chainId` and `from` are expectations the vault cross-checks, never trusted
 input. A rejection produces no output at all.
