@@ -1,4 +1,4 @@
-package gui
+package chromereg
 
 import (
 	"path/filepath"
@@ -12,7 +12,7 @@ func TestChromeRegistry(t *testing.T) {
 	name := `Software\StealthVault-Test-` + uuid.NewString()
 	t.Cleanup(func() { registry.DeleteKey(registry.CURRENT_USER, name) })
 	for _, dir := range []string{"first", "moved vault"} {
-		path := filepath.Join(t.TempDir(), dir, chromeHostName+".json")
+		path := filepath.Join(t.TempDir(), dir, HostName+".json")
 		if err := setChromeManifestKey(name, path); err != nil {
 			t.Fatal(err)
 		}

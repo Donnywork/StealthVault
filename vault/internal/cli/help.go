@@ -18,6 +18,7 @@ type cliCommand struct {
 func commands() []cliCommand {
 	return []cliCommand{
 		{"tui", "", "Start an interactive vault session.", cmdTUI},
+		{"browser", "install [EXTENSION_ID]", "Register this executable with Chrome for the current user.", cmdBrowser},
 		{"native-host", "", "Relay framed browser requests to the listening vault.", cmdNativeHost},
 		{"new", "", "Generate a key and save it in the vault. Creates the vault on first use.", cmdNew},
 		{"accounts", "", "List public addresses in the vault.", cmdAccounts},

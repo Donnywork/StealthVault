@@ -39,7 +39,9 @@ release: release-gui release-nogui ## Build both release binaries for the host p
 
 release-gui release-nogui: override OUT_DIR := $(value OUT_DIR)
 release-gui release-nogui: export VERSION ?= $(shell git describe --tags --match 'vault-v*' --always --dirty)
-release_flags = -trimpath -buildvcs=true -ldflags "$(strip $(release_platform_ldflags) -s -w) -X main.version=$${VERSION:?missing release version}"
+release_vcs := true
+release-nogui: release_vcs := false
+release_flags = -trimpath -buildvcs=$(release_vcs) -ldflags "$(strip $(release_platform_ldflags) -s -w) -X main.version=$${VERSION:?missing release version}"
 release_dir = $${OUT_DIR:-dist}/$$(go env GOOS)-$$(go env GOARCH)
 
 ifeq ($(or $(GOOS),$(shell go env GOOS)),windows)
@@ -52,6 +54,15 @@ endif
 
 release-nogui: ## Build the terminal binary (supports GOOS and GOARCH)
 	CGO_ENABLED=0 go build -tags nogui $(release_flags) -o "$(release_dir)/svault-nogui$$(go env GOEXE)" .
+
+.PHONY: package package-signed
+package package-signed: export VERSION := $(value VERSION)
+package package-signed: override OUT_DIR := $(value OUT_DIR)
+package: ## Package the native desktop candidate (VERSION=X.Y.Z)
+	python3 scripts/package.py
+
+package-signed: ## Package and verify a signed release on its native OS (VERSION=X.Y.Z)
+	python3 scripts/package.py --signed
 
 check: fmt-check lint test ## Run the same checks as CI
 

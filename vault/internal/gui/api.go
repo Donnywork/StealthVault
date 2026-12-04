@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Donnywork/localvault/internal/chromereg"
 	"github.com/Donnywork/localvault/internal/config"
 	"github.com/Donnywork/localvault/internal/core"
 	"github.com/Donnywork/localvault/internal/envelope"
@@ -94,7 +95,7 @@ func requestOf(kind string, a interface {
 
 // New returns the API for a session whose Store names the vault file.
 func New(s *core.Session) *API {
-	a := &API{session: s, mux: http.NewServeMux(), appearanceFile: computerAppearanceFile(), registerChrome: registerChrome, listen: ipc.Listen}
+	a := &API{session: s, mux: http.NewServeMux(), appearanceFile: computerAppearanceFile(), registerChrome: chromereg.Register, listen: ipc.Listen}
 	routes := map[string]func(*http.Request) (any, error){
 		"POST /api/backup/folder":    a.selectBackupFolder,
 		"POST /api/backup/save":      a.saveBackup,
@@ -165,7 +166,7 @@ func statusOf(err error) int {
 	switch {
 	case errors.Is(err, errLocked), errors.Is(err, errNotQueued), errors.Is(err, errNotFirst):
 		return http.StatusConflict
-	case errors.Is(err, errBadInput), errors.Is(err, keystore.ErrWrongPassword), errors.Is(err, signer.ErrInvalid):
+	case errors.Is(err, errBadInput), errors.Is(err, chromereg.ErrExtensionID), errors.Is(err, keystore.ErrWrongPassword), errors.Is(err, signer.ErrInvalid):
 		return http.StatusBadRequest
 	case errors.Is(err, core.ErrRejected), errors.Is(err, core.ErrNotApproved), errors.Is(err, core.ErrQuoteExpired), errors.Is(err, signer.ErrUnsupported):
 		return http.StatusUnprocessableEntity

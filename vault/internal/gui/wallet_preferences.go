@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+
+	"github.com/Donnywork/localvault/internal/chromereg"
 )
 
 // Stored separately on each computer. Grants are bound to the vault, the
@@ -38,7 +40,7 @@ func (a *API) loadWallet() {
 		}
 		err = json.Unmarshal(data, &saved)
 		if err == nil {
-			if saved.SwitchOff == nil || (saved.Wallet != "" && !chromeExtensionID.MatchString(saved.Wallet)) {
+			if saved.SwitchOff == nil || (saved.Wallet != "" && !chromereg.ValidID(saved.Wallet)) {
 				err = errors.New("invalid browser wallet settings")
 			} else {
 				a.prefs = saved.walletPreferences

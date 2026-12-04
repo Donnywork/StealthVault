@@ -17,6 +17,8 @@ broadcasts the result.
 > the vault-file variable is `SVAULT_FILE` (formerly `LOCALVAULT_FILE`, which
 > is now refused with a hint). Vault files and key exports are unchanged.
 
+For desktop packages, platform signatures, checksum verification and Chrome registration, see the [installation and packaging guide](docs/PACKAGING.md).
+
 ## Build
 
 From the `vault/` directory on macOS or Linux, use Make and Go 1.27.3+
@@ -100,6 +102,7 @@ LocalVault can send a Sepolia stealth payment to a meta-address and scan for pay
 | Command | What it does |
 | --- | --- |
 | `svault tui` | Open a persistent terminal menu. Unlock once, then review and approve each signing request. |
+| `svault browser install [EXTENSION_ID]` | Register this executable as the Chrome native messaging host for the current user. Lock the vault or stop browser listening first. |
 | `svault new` | Generate a key from OS randomness and add it to the vault (creating the vault on first use). Prints the address. |
 | `svault stealth init ADDRESS` / `stealth show ADDRESS` | Create or display an account’s public ERC-5564 meta-address. Both actions require the vault password. The unlocked TUI provides them under `stealth`. |
 | `svault accounts` | List vault addresses. Asks for the vault password, because the addresses are encrypted. |

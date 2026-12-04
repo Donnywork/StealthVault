@@ -1,4 +1,4 @@
-package gui
+package chromereg
 
 import (
 	"encoding/json"
@@ -10,25 +10,15 @@ import (
 
 const testWalletID = "abcdefghijklmnopabcdefghijklmnop"
 
-func testRegistration(path string) func(string) (string, error) {
-	return func(selected string) (string, error) {
-		exe, err := os.Executable()
-		if err != nil {
-			return "", err
-		}
-		return installChromeManifest(path, exe, testWalletID, selected)
-	}
-}
-
 func TestChromeManifest(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "NativeMessagingHosts", chromeHostName+".json")
+	path := filepath.Join(dir, "NativeMessagingHosts", HostName+".json")
 	exe := filepath.Join(dir, "Vault App", "svault")
 	const other = "pppppppppppppppppppppppppppppppp"
 
 	check := func(binary, override, wantID string) {
 		t.Helper()
-		gotID, err := installChromeManifest(path, binary, testWalletID, override)
+		gotID, err := WriteManifest(path, binary, testWalletID, override)
 		if err != nil || gotID != wantID {
 			t.Fatal(gotID, err)
 		}
@@ -40,7 +30,7 @@ func TestChromeManifest(t *testing.T) {
 		if err := json.Unmarshal(data, &got); err != nil {
 			t.Fatal(err)
 		}
-		if got.Name != chromeHostName || got.Type != "stdio" || got.Path != binary || got.Description == "" ||
+		if got.Name != HostName || got.Type != "stdio" || got.Path != binary || got.Description == "" ||
 			!reflect.DeepEqual(got.Origins, []string{"chrome-extension://" + wantID + "/"}) {
 			t.Fatalf("wrong registration: %+v", got)
 		}
@@ -57,7 +47,7 @@ func TestChromeManifest(t *testing.T) {
 	}
 
 	for _, invalid := range []string{"*", "chrome-extension://" + other + "/", testWalletID[:31], testWalletID + "a"} {
-		if _, err := installChromeManifest(path, exe, testWalletID, invalid); err == nil {
+		if _, err := WriteManifest(path, exe, testWalletID, invalid); err == nil {
 			t.Fatal("accepted invalid ID", invalid)
 		}
 	}
@@ -67,12 +57,12 @@ func TestChromeManifest(t *testing.T) {
 	if err := os.WriteFile(path, []byte("invalid registration"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := installChromeManifest(path, exe, testWalletID, ""); err == nil {
+	if _, err := WriteManifest(path, exe, testWalletID, ""); err == nil {
 		t.Fatal("replaced an unrecognized registration without a selection")
 	}
 	check(exe, other, other)
-	fresh := filepath.Join(dir, "another", chromeHostName+".json")
-	if _, err := installChromeManifest(fresh, exe, "", ""); err == nil {
+	fresh := filepath.Join(dir, "another", HostName+".json")
+	if _, err := WriteManifest(fresh, exe, "", ""); err == nil {
 		t.Fatal("registered without an extension ID")
 	}
 }

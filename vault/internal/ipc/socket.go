@@ -70,7 +70,19 @@ func ensureDirectory(dir string) error {
 	}
 	return checkDirectory(dir)
 }
-func listenIn(dir string, handle Handler) (*Server, error) {
+
+// ReserveRegistration holds the same exclusive lock as a browser listener.
+// A CLI re-pair cannot switch Chrome origins while an unlocked session is
+// still serving accounts shared with the previous wallet.
+func ReserveRegistration() (*os.File, error) {
+	dir, err := runtimeDir()
+	if err != nil {
+		return nil, err
+	}
+	return reserveOwner(dir)
+}
+
+func reserveOwner(dir string) (*os.File, error) {
 	if err := ensureDirectory(dir); err != nil {
 		return nil, err
 	}
@@ -78,7 +90,19 @@ func listenIn(dir string, handle Handler) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	listener, err := bind(dir, owner)
+	if err := lockOwner(owner); err != nil {
+		owner.Close()
+		return nil, fmt.Errorf("cannot claim browser listener (lock the vault or turn off browser listening first): %w", err)
+	}
+	return owner, nil
+}
+
+func listenIn(dir string, handle Handler) (*Server, error) {
+	owner, err := reserveOwner(dir)
+	if err != nil {
+		return nil, err
+	}
+	listener, err := bind(dir)
 	if err != nil {
 		owner.Close()
 		return nil, err
@@ -89,10 +113,7 @@ func listenIn(dir string, handle Handler) (*Server, error) {
 	return s, nil
 }
 
-func bind(dir string, owner *os.File) (*net.UnixListener, error) {
-	if err := lockOwner(owner); err != nil {
-		return nil, fmt.Errorf("cannot claim browser listener (another vault may be listening): %w", err)
-	}
+func bind(dir string) (*net.UnixListener, error) {
 	path := filepath.Join(dir, "link")
 	info, err := os.Lstat(path)
 	switch {
