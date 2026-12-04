@@ -62,7 +62,7 @@ def ip_sockets(pids):
         for row in run("netstat", "-ano").splitlines():
             cols = row.split()
             if cols and cols[0] in ("TCP", "UDP") and cols[-1].isdigit() and int(cols[-1]) in pids:
-                hits.append(f"{cols[0]} PID {cols[-1]}")
+                hits.append(" ".join(cols))
         return hits
     if sys.platform.startswith("linux"):
         hits = []
@@ -99,7 +99,10 @@ def watch(args):
                 targets.add(child.pid)
                 hits = ip_sockets(targets)
                 if hits:
-                    raise RuntimeError("Observed IP socket: " + ", ".join(hits))
+                    owners = ", ".join(
+                        f"{pid}={new.get(pid, executable.name)}" for pid in sorted(targets)
+                    )
+                    raise RuntimeError(f"Observed IP socket: {', '.join(hits)} (watching {owners})")
                 if webviews:
                     samples += 1
                 time.sleep(0.25)

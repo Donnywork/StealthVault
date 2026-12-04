@@ -52,7 +52,12 @@ func runWindow(api *API, local http.Handler, instance string) error {
 			// including when Wails adds its own runtime asset handlers.
 			Middleware: func(http.Handler) http.Handler { return local },
 		},
-		Windows: application.WindowsOptions{AdditionalBrowserArgs: []string{"--disable-background-networking", "--disable-component-update", "--disable-sync", "--no-first-run"}},
+		Windows: application.WindowsOptions{AdditionalBrowserArgs: []string{
+			"--disable-background-networking", "--disable-component-update", "--disable-sync", "--no-first-run",
+			// Wails serves wails.localhost in-process. No request from this
+			// webview requires DNS resolution or a system proxy.
+			`--host-resolver-rules="MAP * ^NOTFOUND"`, "--no-proxy-server",
+		}},
 	})
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title: "StealthVault", Width: 960, Height: 740, MinWidth: 420, MinHeight: 460,
