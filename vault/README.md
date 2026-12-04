@@ -43,8 +43,7 @@ make release-nogui GOOS=linux GOARCH=amd64
 
 Both targets accept `OUT_DIR` and `VERSION`. By default, `svault version`
 in a release reports the Git description based on `vault-v*` tags, or the
-commit ID, with a `-dirty` suffix for tracked changes. The desktop build
-points to `svault tui` until the Wails window is available. With no
+commit ID, with a `-dirty` suffix for tracked changes. Run `svault` with no arguments to open the desktop window. Use `svault tui` for terminal review. With no
 arguments the terminal build prints command help and exits with status 2.
 
 For a Windows release, run `make release GOOS=windows GOARCH=amd64` from
@@ -54,8 +53,17 @@ folder and run it once to create `svault.com` alongside it. In PowerShell,
 run `.\svault.com tui` to start a terminal session, or use
 `.\svault-nogui.exe tui` for the standalone console build.
 
-The vault has no network code. `go test` checks both build variants for
-dependencies on HTTP, TLS, RPC, p2p and process-spawning packages.
+The desktop window serves embedded assets and its JSON API in-process. Settings
+can enable the local WalletChan socket while the vault is unlocked. Use
+Requests to review an incoming or pasted request, Accounts to manage public
+addresses and stealth profiles, and History to recover signed transactions.
+The terminal-only build has a dependency test for HTTP, TLS, RPC, p2p and
+process-spawning packages.
+
+Linux desktop builds require GTK 3 and WebKitGTK 4.1 development packages
+(`libgtk-3-dev libwebkit2gtk-4.1-dev` on Ubuntu). For raw Go commands and
+`make check` on Linux, set `GOFLAGS=-tags=gtk3`. The desktop build and
+release targets select these tags automatically.
 
 ### Development checks
 
@@ -305,8 +313,8 @@ nonet ./svault sign -o resp.json req.json   # unlock, review and type the code
 ```text
 main.go                 version and executable entry point
 internal/cli/           command dispatch and help, terminal menus and approval prompts
-internal/core/          signing session shared by CLI, TUI and later GUI
-internal/gui/           desktop app JSON API over internal/core
+internal/core/          signing session shared by CLI, TUI and GUI
+internal/gui/           Wails window, embedded UI and local JSON API over internal/core
 internal/envelope/      v1 request/response format, strict parsing
 internal/signer/        tx decoding, M0 policy, review, signing, response verification
 internal/keystore/      encrypted vault (scrypt + AES-256-GCM), export/import

@@ -1,14 +1,26 @@
-//go:build !nogui
+//go:build !nogui && !server
 
 package cli
 
 import (
 	"fmt"
 	"os"
+
+	"github.com/Donnywork/localvault/internal/envelope"
+	"github.com/Donnywork/localvault/internal/gui"
+	"github.com/Donnywork/localvault/internal/keystore"
 )
 
-// P10 will open the Wails window here.
 func launchDefault() int {
-	fmt.Fprintln(os.Stderr, "The desktop window is not available yet. Run 'svault tui' for the terminal interface.")
-	return exitError
+	store, _, err := commonFlags("svault", nil, nil)
+	if err == nil {
+		err = gui.Run(store, func(v *keystore.Vault, r *envelope.ScanRequest) ([]envelope.Match, error) {
+			return matchScanRequest(v, r)
+		})
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "svault:", err)
+		return exitError
+	}
+	return exitOK
 }

@@ -38,6 +38,25 @@ jobs:
         with:
           go-version-file: vault/go.mod
           cache-dependency-path: vault/go.sum
+      - name: Install the Linux system webview
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev xvfb xauth dbus-x11
+          echo 'GOFLAGS=-tags=gtk3' >> "$GITHUB_ENV"
+      - name: Verify the embedded TypeScript interface
+        if: runner.os == 'Linux'
+        run: make gui-check
+      - name: Exercise the native desktop window
+        shell: bash
+        env:
+          SVAULT_TEST_WINDOW: "1"
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -a dbus-run-session -- go test -tags production,gtk3 -count=1 -run '^TestNativeWindow$' ./internal/gui
+          else
+            go test -tags production -count=1 -run '^TestNativeWindow$' ./internal/gui
+          fi
       # Password derivation in the Go race suite can starve the timed PTY tests.
       - if: runner.os != 'Windows'
         run: make check

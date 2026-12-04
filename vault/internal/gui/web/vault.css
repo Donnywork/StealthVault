@@ -1,0 +1,38 @@
+* { box-sizing: border-box }
+:root { color-scheme: light; font: 16px/1.55 "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #172c27; background: #f4f6f1 }
+body { margin: 0 }
+[hidden] { display: none !important }
+header { display: flex; align-items: center; gap: 14px; padding: 15px clamp(20px, 6vw, 72px); background: #142e28; color: #f2f9ef }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 680; letter-spacing: -.035em }
+.mark { display: grid; place-items: center; width: 30px; height: 32px; border: 2px solid #b1dbac; border-radius: 8px 8px 11px 11px; color: #cbebba; font-size: 19px }
+#network { margin-left: auto; color: #d8e8d7; font-size: 13px }
+main { max-width: 990px; margin: auto; padding: 30px clamp(18px, 5vw, 66px) 64px }
+.entry { max-width: 450px; margin: clamp(38px, 9vh, 100px) auto }
+h1 { margin: 22px 0 8px; font-size: clamp(30px, 4vw, 43px); letter-spacing: -.055em; line-height: 1.14 }
+h2 { font-size: 19px; margin: 0 0 8px; letter-spacing: -.025em }
+p, small { color: #495e54 }
+.path, pre, code { overflow-wrap: anywhere; white-space: pre-wrap; font: 14px/1.6 ui-monospace, "SFMono-Regular", Consolas, monospace }
+nav { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #c8d2c8; padding-bottom: 10px }
+nav button { border-color: transparent; background: transparent }
+nav [aria-current="page"] { background: #dbe8d8; color: #133e31 }
+#count { margin-left: 4px; font-variant-numeric: tabular-nums }
+button, input, textarea { font: inherit; border: 1px solid #a5b7ac; border-radius: 6px }
+button { cursor: pointer; background: #fff; padding: 7px 14px; color: #274938; font-weight: 590 }
+button:hover:enabled { border-color: #38624c }
+button:disabled { opacity: .48; cursor: default }
+button.primary { background: #24573e; border-color: #24573e; color: white }
+:focus-visible { outline: 3px solid #537ac4; outline-offset: 3px }
+input, textarea { width: 100%; padding: 9px 11px; background: #fff; color: #172c27 }
+textarea { min-height: 110px; font-family: monospace }
+label { display: block; font-weight: 620; margin: 12px 0 4px }
+article, .panel { margin: 16px 0; background: #fff; border: 1px solid #c8d2c8; border-radius: 9px; padding: clamp(14px, 3vw, 24px) }
+article p { margin-top: 4px }
+summary { cursor: pointer; font-weight: 600 }
+form > button, form details { margin-top: 15px }
+#review, #response, .history-review { padding: 14px; background: #f2f5ee; color: #152920; border-radius: 5px; user-select: text; direction: ltr; unicode-bidi: plaintext }
+.actions, .row { display: flex; gap: 9px }
+.actions { justify-content: flex-end }
+.row button { flex: none }
+#error { border-left: 4px solid #a84c32; color: #6e2a1d; background: #fff2eb; padding: 9px 14px; white-space: pre-wrap }
+code { display: block; margin: 8px 0 }
+@media (max-width: 480px) { nav button { padding: 6px 8px } .row { flex-wrap: wrap } }

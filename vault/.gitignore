@@ -17,3 +17,5 @@ history.sqlite*
 *.key
 req*.json
 resp*.json
+
+/internal/gui/web/node_modules/

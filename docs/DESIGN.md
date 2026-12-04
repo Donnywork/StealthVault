@@ -153,7 +153,7 @@ localvault/
   cmd/lvtool/          dev helper: build envelopes, verify responses (not shipped)
   internal/
     core/       UI-free session: unlock/lock, prepare, approve (review digest), sign, record
-    gui/        JSON API over core for the desktop app (no Wails yet)
+    gui/        embedded desktop window and in-process JSON API over core
     envelope/   v1 wire format: strict parse/encode
     signer/     tx decoding, policy, review, operation decoders, Sign, VerifyResponse
     stealth/    ERC-5564 scheme-1 profile, match, key derivation
@@ -676,9 +676,7 @@ Ordered by value for effort; none adds a layer.
 
 ## 17. Target architecture: desktop GUI, CLI and native messaging
 
-**Status:** agreed 2026-12-03. `internal/core` (P1) and the GUI JSON API
-(P9) are implemented; the
-rest is tracked in `docs/ROADMAP.md`.
+**Status:** The signing core, local browser relay, extension client and desktop window are implemented. Release enforcement and packaging are tracked in `docs/ROADMAP.md`.
 
 | Decision | Choice |
 | --- | --- |
@@ -847,8 +845,7 @@ Not adopted: `magpie web` (serves the handler on TCP), its dependency set
 checksum-verified).
 
 P2 routes an argument-free launch through the build-tagged files in
-`internal/cli`. Until P10 supplies the window, the desktop build directs the
-user to `svault tui` and exits with status 1. The `nogui` build prints CLI
+`internal/cli`. The desktop build opens the local Wails window. The `nogui` build prints CLI
 usage and exits with status 2. Explicit commands share the same dispatcher.
 From `vault/`, `make release` builds the native desktop and cgo-free terminal
 binaries. `make release-nogui GOOS=linux GOARCH=amd64`, for example,
@@ -860,7 +857,7 @@ cross-compiles the latter. Both use the version stamp and flags in §16.1.
 cross-compiles), WKWebView on macOS and WebKitGTK 4.1 on Linux (cgo, built
 natively).
 
-**Pin `github.com/wailsapp/wails/v3 v3.1.0`** (latest stable, 2026-11-01;
+**Pinned `github.com/wailsapp/wails/v3 v3.1.0`** (latest stable, 2026-11-01;
 v3.0.0 GA 2026-10-26; checked on proxy.golang.org 2026-12-03).
 - Exact version only, never `-nightly`/`-beta`; upgrades are their own PRs
   and re-run the network check below.
@@ -881,6 +878,8 @@ release builds; a test asserts `internal/gui` never calls `net.Listen`,
 | `GET /api/status` | Vault path, locked or unlocked, account and pending counts |
 | `POST /api/unlock`, `POST /api/lock` | Unlock (`confirm` needed to create a vault); lock drops pending requests |
 | `GET`/`POST /api/accounts` | List accounts; create one |
+| `GET`/`POST /api/profiles` | List public stealth meta-addresses or create a profile for an existing account |
+| `POST /api/listening` | Enable or disable the unlocked session’s local browser relay |
 | `GET`/`POST /api/requests` | List or submit requests. The queue holds up to 32. A full queue returns 429 before preparation. |
 | `POST /api/approve` | `{id, digest}`; only the first pending request; transactions are recorded before the response is returned |
 | `POST /api/reject` | Drop a pending request |
@@ -937,8 +936,25 @@ and injected script could read it. Required:
 - The built bundle is committed and embedded (`//go:embed`), so `go build`
   needs only Go; CI rebuilds and fails on any difference.
 
-Screens: unlock, request queue with review/approve, history, accounts and
-stealth, settings (limits, listening switch, Connect to WalletChan).
+The desktop opens locked at the configured vault path. Requests displays the
+oldest pending review, including its source. A pointer click becomes eligible
+one second after the review is painted. Switching pages, hiding the window or
+replacing the request resets approval. The UI returns the queue entry's ticket
+alongside the request ID and digest, so reusing an ID cannot reuse a click.
+Signed transactions remain available from History.
+
+Accounts creates ordinary accounts and stealth profiles and shows public
+meta-addresses. Settings edits the signing limits and controls WalletChan
+listening. Browser and pasted requests share the queue. Account disclosure
+requires session consent and each stealth scan requires a local review.
+Locking closes the socket and clears the displayed vault data. The host must
+already be registered for WalletChan to connect (installer work is P12).
+
+The frontend uses TypeScript 5.9.3 and esbuild 0.28.0. Run `make gui-bundle`
+from `vault/` after editing TypeScript. `make gui-check` type-checks and
+compares the embedded bundle with Git. The window serves exactly one document,
+its script and stylesheet, and the local API. The native window test runs the
+embedded UI against a disposable vault using each platform's webview.
 
 ### 17.5 Packaging
 

@@ -31,7 +31,7 @@ release-gui: ## Build the desktop binary with its console launcher
 	python3 scripts/build_windows.py "$(release_dir)/svault.exe"
 else
 release-gui: ## Build the native desktop binary
-	CGO_ENABLED=1 go build -tags production $(release_flags) -o "$(release_dir)/svault" .
+	CGO_ENABLED=1 go build -tags production,gtk3 $(release_flags) -o "$(release_dir)/svault" .
 endif
 
 release-nogui: ## Build the terminal binary (supports GOOS and GOARCH)
@@ -64,3 +64,11 @@ test-pty:
 
 $(RUFF):
 	python3 -m pip install --only-binary=:all: --target $(TOOL_DIR) ruff==$(RUFF_VERSION)
+
+.PHONY: gui-bundle gui-check
+gui-bundle: ## Rebuild the embedded desktop script
+	cd internal/gui/web && go run github.com/evanw/esbuild/cmd/esbuild@v0.28.0 app.ts --bundle --target=es2020 --outfile=app.js
+
+gui-check: gui-bundle ## Verify the TypeScript and committed desktop bundle
+	cd internal/gui/web && npm ci --ignore-scripts && npm run typecheck
+	git diff --exit-code -- internal/gui/web/app.js
