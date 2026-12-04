@@ -7,9 +7,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -191,26 +189,5 @@ func TestPostRequiresJSON(t *testing.T) {
 	c.api.ServeHTTP(w, r)
 	if w.Code != http.StatusUnsupportedMediaType {
 		t.Fatal(w.Code)
-	}
-}
-
-// The handler is served in-process by the webview, never on a socket.
-func TestNeverListens(t *testing.T) {
-	names, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	forbidden := regexp.MustCompile(`net\.Listen|ListenAndServe|http\.Server\b|net\.Dial|http\.Client|http\.Get|http\.Post`)
-	for _, name := range names {
-		if strings.HasSuffix(name, "_test.go") {
-			continue
-		}
-		src, err := os.ReadFile(name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if m := forbidden.Find(src); m != nil {
-			t.Errorf("%s uses %s", name, m)
-		}
 	}
 }

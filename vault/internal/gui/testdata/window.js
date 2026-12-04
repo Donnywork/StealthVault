@@ -31,6 +31,30 @@
   let report = "ok"
   try {
     await until("Open screen", () => !el("locked").hidden)
+    // data: has no network side effects. Require an actual CSP violation,
+    // independently of the Go policy constants or ordinary fetch failures.
+    async function blocked(doc, directive, action) {
+      let violation = false
+      const listener = event => { if (event.effectiveDirective === directive) violation = true }
+      doc.addEventListener("securitypolicyviolation", listener)
+      try {
+        await action()
+        await until("CSP " + directive, () => violation)
+      } finally { doc.removeEventListener("securitypolicyviolation", listener) }
+    }
+    await blocked(document, "connect-src", async () => {
+      try { await fetch("data:text/plain,offline-test") } catch { return }
+      throw new Error("External fetch succeeded")
+    })
+    if (window === window.top || !window.frameElement?.hasAttribute("sandbox")) throw new Error("Missing navigation sandbox")
+    if (window.open("about:blank") !== null) throw new Error("Unexpected popup")
+    const frame = parent.document.createElement("iframe")
+    try {
+      await blocked(parent.document, "frame-src", () => {
+        frame.src = "data:text/html,offline-test"
+        parent.document.body.append(frame)
+      })
+    } finally { frame.remove() }
     const root = document.documentElement
     if (await (await fetch("/test-phase")).text() === "reopen") {
       if (root.dataset.appearance !== "dark" || getComputedStyle(root).colorScheme !== "dark") throw new Error("Appearance did not survive native process restart")

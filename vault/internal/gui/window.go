@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"runtime"
 
 	"github.com/Donnywork/localvault/internal/core"
 	"github.com/Donnywork/localvault/internal/envelope"
@@ -18,6 +19,20 @@ import (
 func Run(store *keystore.Store, scan func(*keystore.Vault, *envelope.ScanRequest) ([]envelope.Match, error)) error {
 	if os.Getenv("FRONTEND_DEVSERVER_URL") != "" || os.Getenv("WAILS_INTERNAL_DEV_READY_TOKEN") != "" {
 		return errors.New("external Wails development servers are disabled in StealthVault")
+	}
+	// Both engines accept environment overrides before window creation. A
+	// remote inspector can open an IP listener even with production assets.
+	var overrides []string
+	switch runtime.GOOS {
+	case "windows":
+		overrides = []string{"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"}
+	case "linux":
+		overrides = []string{"WEBKIT_INSPECTOR_SERVER", "WEBKIT_INSPECTOR_HTTP_SERVER"}
+	}
+	for _, key := range overrides {
+		if os.Getenv(key) != "" {
+			return errors.New("unset " + key + " before starting the offline desktop window")
+		}
 	}
 	api := New(&core.Session{Store: store})
 	api.scan = scan

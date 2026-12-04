@@ -47,7 +47,7 @@ Found during migration (2026-12-03); both also fail on the original
 | P8 ✓ | Extension side: `connectNative`, request queue, error handling | `walletchan/` (new files + hooks) | P6 | D |
 | P9 ✓ | JSON API over core, tested with `httptest` | `vault/internal/gui` (no Wails yet) | P1 | B |
 | P10 ✓ | Wails v3.1.0 shell + TypeScript UI (unlock, queue, review/approve, history, settings) and Chrome registration from the connection switch | `vault/internal/gui`, `vault/internal/gui/web` | P9 | B |
-| P11 | No-internet enforcement: source test, CSP, release network check | `vault/` | P10 | B |
+| P11 ✓ | No-internet enforcement: source test, CSP, release network check | `vault/` | P10 | B |
 | P12 | Packaging and signing per OS; `svault browser install` CLI (GUI registration shipped in P10) | `vault/`, `.github/` | P5, P10 | A |
 
 Acceptance for every P task: component checks pass; behaviour matches the

@@ -295,7 +295,13 @@ svault tui -vault 'recovery copy.lvault'
 
 Use the original password. In the copy, unlock, open `history`, select the transaction by ID and choose `save`. Compare the recovered bytes with the delivered response using `cmp`, then use `lvtool verify REQUEST_FILE RESPONSE_FILE` to check the transaction and sender. Clearing history on one copy affects that file alone.
 
-## Offline check (networking disabled)
+## Offline checks
+
+The [desktop release check](docs/OFFLINE_RELEASE.md) observes the native window,
+its webview helpers and the local browser relay while you unlock, approve a
+request and open History and Settings.
+
+### Terminal signing with networking disabled
 
 `sandbox-exec` (macOS) runs the vault with all network access denied by
 the OS. For this standalone check, `lvtool` builds the request and verifies

@@ -7,18 +7,24 @@ import (
 	"strings"
 )
 
-// Only the shipped document, stylesheet and compiled script are addressable.
+// The script-free outer document constrains navigation in the app frame.
 //
-//go:embed web/index.html web/vault.css web/app.js
+//go:embed web/shell.html web/index.html web/vault.css web/app.js
 var assets embed.FS
 
-const pagePolicy = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+const shellPolicy = "default-src 'none'; style-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+const pagePolicy = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'self'; base-uri 'none'"
 
 func desktopHandler(api *API) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Security-Policy", pagePolicy)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Cache-Control", "no-store")
+		if r.Host != "localhost" && r.Host != "wails.localhost" {
+			http.Error(w, "Unexpected host", http.StatusForbidden)
+			return
+		}
 		if origin := r.Header.Get("Origin"); origin != "" && origin != "wails://localhost" && origin != "http://wails.localhost" {
 			http.Error(w, "Unexpected origin", http.StatusForbidden)
 			return
@@ -29,7 +35,10 @@ func desktopHandler(api *API) http.Handler {
 		}
 		var name, mime string
 		switch r.URL.Path {
-		case "/", "/index.html":
+		case "/":
+			w.Header().Set("Content-Security-Policy", shellPolicy)
+			name, mime = "shell.html", "text/html; charset=utf-8"
+		case "/index.html":
 			name, mime = "index.html", "text/html; charset=utf-8"
 		case "/vault.css":
 			name, mime = "vault.css", "text/css; charset=utf-8"

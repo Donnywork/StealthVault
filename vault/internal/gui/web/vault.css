@@ -272,3 +272,5 @@ dialog .option { width: 100%; text-align: left; margin: 4px 0 }
 .holdings { display:grid; gap:.25rem; margin-block:.65rem }
 .holdings small { color:var(--muted) }
 #total-assets { display:block; margin-top:.35rem }
+
+.app-frame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0 }

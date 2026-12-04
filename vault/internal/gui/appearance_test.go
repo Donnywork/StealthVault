@@ -15,7 +15,7 @@ func TestComputerAppearance(t *testing.T) {
 	page := func(want string) {
 		t.Helper()
 		w := httptest.NewRecorder()
-		desktopHandler(c.api).ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+		desktopHandler(c.api).ServeHTTP(w, httptest.NewRequest("GET", "wails://localhost/index.html", nil))
 		if !strings.Contains(w.Body.String(), `<html lang="en" data-appearance="`+want+`">`) {
 			t.Fatalf("expected initial document theme %s", want)
 		}

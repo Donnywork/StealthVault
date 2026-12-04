@@ -79,10 +79,11 @@ Invariants enforced in code:
 3. **Approval only from the terminal.** Passwords and approval codes come from
    `/dev/tty`, never argv, env or stdin. Each approval needs a fresh random
    4-character code; pending input is flushed before every prompt.
-4. **No internet access.** `TestNoNetworkingPackages` fails if the binary links
-   `net/http`, `crypto/tls`, `net/rpc`, `net/smtp`, `os/exec` or geth
-   `rpc`/`ethclient`/`p2p`. In the imported version, base `net` came from
-   `google/uuid`. P7 also uses it for the local AF_UNIX socket in §17.2.
+4. **No internet access.** The source check covers production Go files for
+   every supported OS. Only the local AF_UNIX relay may dial or listen.
+   The GUI uses HTTP handler types to serve embedded assets in-process.
+   The terminal binary also excludes network client dependencies. The
+   native webview and release checks are described in §17.4.
 5. **Record before release.** Request, exact response bytes, time and
    effective policy are durably saved *before* the response is printed or
    written, so a failed delivery is recoverable from history.
@@ -923,9 +924,9 @@ link-based test holds only for `nogui`:
 
 | Layer | Enforcement |
 | --- | --- |
-| Our Go code | Source test: no TCP/UDP dial or listen and no HTTP client in our packages; `internal/ipc` is the only `Listen`/`Dial` caller, `"unix"` only. `nogui` keeps `TestNoNetworkingPackages` (`net` allowed for `internal/ipc`). Dependency allowlist |
-| Webview | CSP `default-src 'self'; connect-src 'self'`; navigation outside embedded assets blocked; fonts embedded; Wails production tag; WebView2 SmartScreen and WKWebView fraudulent-site lookups off |
-| Release check | Run unlock, sign via WalletChan, history and settings under `lsof -i`/`nettop` (macOS), `ss -p` (Linux), Resource Monitor (Windows): no TCP/UDP sockets from StealthVault or its webview processes; record in the release checklist |
+| Our Go code | `TestOfflineSource` parses production files across OS/build tags, restricts direct third-party imports, permits handler-only HTTP symbols under `internal/gui` and literal Unix socket calls under `internal/ipc`. `TestNoNetworkingPackages` checks the terminal dependency graph. The full transitive dependency audit remains in §16. |
+| Webview | The window loads a script-free shell whose CSP permits framing only its own embedded assets. The wallet frame allows local scripts and form events, with popups and top navigation disabled. Its CSP permits same-origin scripts, styles and API calls. Both documents reject form actions. The asset handler validates the Wails host and request origin. Release builds use the production tag and the pinned engine defaults that disable SmartScreen and fraudulent-site lookups. |
+| Release check | The native CI target samples the vault and newly launched webview helpers for TCP/UDP sockets, including loopback and UDP listeners. Repeat on each release artifact through a browser-wallet signature, History, Settings and lock. Record the build, OS and result using the [offline release check](../vault/docs/OFFLINE_RELEASE.md). |
 
 Outside our control: OS updates of the webview engine (WebView2 Evergreen,
 macOS/Linux system updates).
@@ -934,8 +935,9 @@ macOS/Linux system updates).
 `/api/approve`. An API token would not help: there are no outside callers,
 and injected script could read it. Required:
 - CSP `default-src 'self'; script-src 'self'; connect-src 'self'; object-src
-  'none'; base-uri 'none'; frame-ancestors 'none'`; no inline script or
-  `eval`.
+  'none'; base-uri 'none'` or stricter. The outer document forbids ancestors;
+  the wallet document permits its own origin as an ancestor. No inline script
+  or `eval`.
 - Untrusted text (envelope `id`, addresses, amounts, `personal_sign`
   messages, errors) rendered with `textContent`, never `innerHTML`; the
   review uses only core-decoded fields.
