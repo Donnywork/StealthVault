@@ -84,6 +84,7 @@ export function Receive({
     <EnvelopeExchange
       key={current.id + (current.uncertainHash ?? "")}
       envelope={current.envelope}
+      allowDesktop={!current.uncertainHash}
       busy={wallet.busy}
       instruction={
         current.uncertainHash

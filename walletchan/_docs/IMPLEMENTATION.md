@@ -1206,6 +1206,13 @@ trusted `confirmSignatureRequest` route.
 
 ### LocalVault Architecture
 
+The wallet tab and side panel can open a native messaging port to the desktop
+vault on a user gesture. The browser action popup offers to open a wallet tab
+for this flow. `chrome/localVault/nativeClient.ts` matches v1 replies by request
+ID. Add Account uses `ping` and `getAccounts`. Transaction, message and scan
+screens put the desktop reply in the same response field used by copy and paste.
+The existing submit action verifies it. Closing the review disconnects the port.
+
 A `localVault` account stores only the public address of a key held by the
 separate LocalVault program (envelope spec: LocalVault `docs/ENVELOPE.md`).
 It is **not** a direct signer (`directSigner: false`) and every row in

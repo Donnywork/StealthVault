@@ -1,5 +1,6 @@
 import { Button, FormControl, FormLabel, Text, Textarea, useClipboard, VStack } from "@chakra-ui/react";
 import { useState } from "react";
+import { DesktopVaultAction } from "./DesktopVaultAction";
 
 export function EnvelopeExchange({
   envelope,
@@ -7,6 +8,7 @@ export function EnvelopeExchange({
   submitLabel,
   requestLabel = "Request for StealthVault",
   copyLabel = "Copy request",
+  allowDesktop = true,
   busy,
   submit,
 }: {
@@ -15,6 +17,7 @@ export function EnvelopeExchange({
   submitLabel: string;
   requestLabel?: string;
   copyLabel?: string;
+  allowDesktop?: boolean;
   busy: boolean;
   submit(response: string): void;
 }) {
@@ -22,6 +25,8 @@ export function EnvelopeExchange({
   const { hasCopied, onCopy } = useClipboard(envelope);
   return (
     <VStack align="stretch" spacing={3}>
+      {allowDesktop && <DesktopVaultAction key={envelope} label="Review in desktop vault"
+        disabled={busy || !!response.trim()} request={(client) => client.exchange(envelope)} onResult={setResponse} />}
       <Text fontSize="sm">{instruction}</Text>
       <FormControl>
         <FormLabel>{requestLabel}</FormLabel>

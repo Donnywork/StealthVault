@@ -1,0 +1,144 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { connectNativeVault, NativeVaultClient } from "../../src/chrome/localVault/nativeClient";
+
+function fixture(name: string) {
+  return JSON.parse(readFileSync(new URL(`../../../../../fixtures/envelope/${name}.json`, import.meta.url), "utf8"));
+}
+
+function mockPort() {
+  const sent: { id: string; method: string }[] = [];
+  let reply: (message: unknown) => void;
+  let disconnected: () => void;
+  let closed = 0;
+  const port = {
+    onMessage: { addListener(fn: typeof reply) { reply = fn; } },
+    onDisconnect: { addListener(fn: typeof disconnected) { disconnected = fn; } },
+    postMessage(message: (typeof sent)[number]) { sent.push(message); },
+    disconnect() { closed++; },
+  };
+  const client = new NativeVaultClient(port as unknown as chrome.runtime.Port);
+  return { client, port, sent, reply: (message: unknown) => reply(message),
+    disconnect: () => disconnected(), closed: () => closed };
+}
+const ping = fixture("ping.request");
+const accounts = fixture("getAccounts.request");
+const send = (client: NativeVaultClient, request: object) => client.exchange(JSON.stringify(request));
+
+test("matches concurrent replies by ID and transports the shared envelopes as objects", async () => {
+  const { client, reply, sent } = mockPort();
+  const a = send(client, ping);
+  const b = send(client, accounts);
+  assert.deepEqual(sent, [ping, accounts]);
+  reply(fixture("getAccounts.response"));
+  reply(fixture("ping.response"));
+  assert.deepEqual(JSON.parse(await a), fixture("ping.response"));
+  assert.deepEqual(JSON.parse(await b), fixture("getAccounts.response"));
+});
+
+test("reports protocol error codes per request and leaves other requests pending", async () => {
+  const { client, reply } = mockPort();
+  const waiting = send(client, { ...ping, id: "still_waiting" });
+  for (const code of ["unavailable", "locked", "rejected", "refused", "invalid", "busy", "internal", "future"]) {
+    const error = code === "future" ? { ...ping, error: { code, message: "Future error" } } : fixture(`error-${code}.response`);
+    const request = send(client, { ...ping, id: error.id });
+    reply({ v: 1, id: error.id, error: error.error });
+    await assert.rejects(request, new RegExp(code));
+  }
+  reply({ ...fixture("ping.response"), id: "still_waiting" });
+  await waiting;
+});
+
+test("rejects duplicate IDs, oversized input and overflow before sending", async () => {
+  const { client, sent } = mockPort();
+  const pending = Array.from({ length: 32 }, (_, i) => send(client, { ...ping, id: String(i) }));
+  await assert.rejects(send(client, { ...ping, id: "0" }), /already pending/);
+  await assert.rejects(send(client, ping), /Too many/);
+  await assert.rejects(send(client, { ...ping, extra: "é".repeat(16400) }), /32 KiB/);
+  await assert.rejects(send(client, { ...ping, id: "bad id" }), /Invalid/);
+  assert.equal(sent.length, 32);
+  client.close();
+  for (const request of pending) await assert.rejects(request, /closed/);
+});
+
+test("an invalid response or unexpected ID closes the port and fails every pending request", async () => {
+  for (const message of [
+    null, { ...fixture("ping.response"), v: 2 }, { ...fixture("ping.response"), id: "unknown" },
+    { ...fixture("ping.response"), error: {} }, { ...fixture("ping.response"), result: "bad" },
+    { v: 1, id: ping.id, error: { code: "invalid" } },
+    { ...fixture("ping.response"), result: { bytes: "é".repeat(16400) } },
+  ]) {
+    const { client, reply, closed } = mockPort();
+    const a = send(client, ping);
+    const b = send(client, accounts);
+    reply(message);
+    await assert.rejects(a);
+    await assert.rejects(b);
+    assert.equal(closed(), 1);
+  }
+});
+
+test("a disconnect or failed send terminates the port without replay", async (t) => {
+  t.after(() => Reflect.deleteProperty(globalThis, "chrome"));
+  Object.assign(globalThis, { chrome: { runtime: { lastError: { message: "Native host has exited" } } } });
+  const { client, disconnect, sent } = mockPort();
+  const a = send(client, ping);
+  const b = send(client, accounts);
+  disconnect();
+  await assert.rejects(a, /Native host has exited/);
+  await assert.rejects(b, /history/);
+  await assert.rejects(send(client, ping), /closed/);
+  assert.equal(sent.length, 2);
+  const next = mockPort();
+  next.port.postMessage = () => { throw new Error("closed"); };
+  await assert.rejects(send(next.client, ping), /deliver/);
+  assert.equal(next.closed(), 1);
+});
+
+test("account discovery checks readiness before requesting a checksummed account list", async () => {
+  for (const [list, valid] of [
+    [fixture("getAccounts.response").result.accounts, true], [[], true], [["bad"], false],
+    [[fixture("getAccounts.response").result.accounts[0].toLowerCase()], false],
+    [Array(2).fill(fixture("getAccounts.response").result.accounts[0]), false],
+  ] as const) {
+    const { client, sent, reply } = mockPort();
+    const addresses = client.accounts();
+    assert.equal(sent[0].method, "ping");
+    reply({ ...fixture("ping.response"), id: sent[0].id });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.equal(sent[1].method, "getAccounts");
+    assert.notEqual(sent[0].id, sent[1].id);
+    reply({ v: 1, id: sent[1].id, result: { accounts: list } });
+    if (valid) assert.deepEqual(await addresses, list);
+    else await assert.rejects(addresses, /invalid account list/);
+  }
+  const { client, sent, reply } = mockPort();
+  const pending = client.accounts();
+  reply({ v: 1, id: sent[0].id, result: { ready: false } });
+  await assert.rejects(pending, /readiness/);
+  assert.equal(sent.length, 1);
+});
+
+test("permission denial or leaving during the prompt never starts the host", async (t) => {
+  let allowed = false;
+  const hosts: string[] = [];
+  const { port } = mockPort();
+  t.after(() => Reflect.deleteProperty(globalThis, "chrome"));
+  Object.assign(globalThis, { chrome: {
+    permissions: { request: async (options: unknown) => {
+      assert.deepEqual(options, { permissions: ["nativeMessaging"] });
+      return allowed;
+    } },
+    runtime: { connectNative: (host: string) => { hosts.push(host); return port; } },
+  } });
+  const controller = new AbortController();
+  await assert.rejects(connectNativeVault(controller.signal), /Allow native messaging/);
+  allowed = true;
+  const opening = connectNativeVault(controller.signal);
+  controller.abort();
+  await assert.rejects(opening, /abort/i);
+  assert.deepEqual(hosts, []);
+  (await connectNativeVault(new AbortController().signal)).close();
+  assert.deepEqual(hosts, ["com.donnywork.stealthvault"]);
+});

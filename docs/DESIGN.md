@@ -807,6 +807,15 @@ Signing uses the same local review and approval code as a pasted request.
 Closing the browser port cancels its pending reviews. Lock, quit and
 `listen off` close the listener and discard waiting requests.
 
+P8 connects the wallet tab or side panel directly to `com.donnywork.stealthvault`
+when the user chooses desktop review. Chrome requests the optional native-messaging
+permission on first use. Add Account checks readiness, requests consent to share
+ordinary addresses and lets the user choose one. Signing and scan screens fill
+the response field for the existing verify, send or apply action. The client
+matches replies by ID, fails pending requests on disconnect and never replays
+a request automatically. Closing the review closes its port. Copy and paste
+remains available, including recovery of a previously signed transaction.
+
 On Unix the socket lives in an owner-only directory under
 `$XDG_RUNTIME_DIR`, or `/tmp/svault-<uid>` when it is unset. On Windows
 the directory under Local AppData has a protected current-user DACL inherited
