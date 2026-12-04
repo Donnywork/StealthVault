@@ -45,6 +45,14 @@ func TestNativeWindow(t *testing.T) {
 		t.Skip("needs a desktop session")
 	}
 	dir := t.TempDir()
+	if runtime.GOOS != "windows" {
+		runDir, err := os.MkdirTemp("/tmp", "sv-window-")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.RemoveAll(runDir) })
+		t.Setenv("XDG_RUNTIME_DIR", runDir)
+	}
 	fixture, err := os.ReadFile("../keystore/testdata/snapshot-v1.hex")
 	if err != nil {
 		t.Fatal(err)
@@ -80,6 +88,7 @@ func runProbe(dir string) error {
 	api := New(&core.Session{Store: &keystore.Store{File: filepath.Join(dir, file)}})
 	defer api.Close()
 	api.appearanceFile = filepath.Join(dir, "appearance")
+	api.registerChrome = testRegistration(filepath.Join(dir, chromeHostName+".json"))
 	local := desktopHandler(api)
 
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

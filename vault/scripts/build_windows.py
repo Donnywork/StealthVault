@@ -8,11 +8,13 @@ import tempfile
 from pathlib import Path
 
 
-def build(output):
+def build(output, wallet_id=""):
     root = Path(__file__).resolve().parents[1]
     env = {**os.environ, "GOOS": "windows", "CGO_ENABLED": "0"}
     version = env.get("VERSION")
     link = "-s -w -H windowsgui"
+    if wallet_id:
+        link += f" -X github.com/Donnywork/localvault/internal/gui.buildExtensionID={wallet_id}"
     if version:
         link += f" -X main.version={version}"
     with tempfile.TemporaryDirectory() as temp:
@@ -54,4 +56,4 @@ def build(output):
 
 
 if __name__ == "__main__":
-    build(Path(sys.argv[1]).resolve())
+    build(Path(sys.argv[1]).resolve(), *sys.argv[2:])

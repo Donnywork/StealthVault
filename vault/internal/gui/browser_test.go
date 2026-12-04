@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"runtime"
@@ -46,7 +47,22 @@ func TestBrowserReviewLifecycle(t *testing.T) {
 	c := newClient(t)
 	owner := c.unlocked()
 	t.Cleanup(c.api.Close)
-	c.call("POST", "/api/listening", map[string]bool{"enabled": true}, 200, nil)
+	manifest := filepath.Join(t.TempDir(), chromeHostName+".json")
+	c.api.registerChrome = testRegistration(manifest)
+	c.call("POST", "/api/listening", map[string]any{"enabled": true, "extensionId": "*"}, 400, nil)
+	var st Status
+	c.call("GET", "/api/status", nil, 200, &st)
+	if st.Listening || st.ExtensionID != "" {
+		t.Fatal("listening after registration failed")
+	}
+	if _, err := os.Stat(manifest); !os.IsNotExist(err) {
+		t.Fatal("created an invalid registration", err)
+	}
+	c.call("POST", "/api/listening", map[string]bool{"enabled": true}, 200, &st)
+	if !st.Listening || st.ExtensionID != testWalletID {
+		t.Fatal("missing active registration", st)
+	}
+
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	exchange := func(body []byte) <-chan string {
@@ -72,6 +88,14 @@ func TestBrowserReviewLifecycle(t *testing.T) {
 	if !strings.Contains(<-first, owner.Hex()) || !strings.Contains(<-exchange(accounts), owner.Hex()) {
 		t.Fatal("account consent not retained")
 	}
+	c.call("POST", "/api/listening", map[string]bool{"enabled": false}, 200, nil)
+	c.call("POST", "/api/listening", map[string]any{"enabled": true, "extensionId": "pppppppppppppppppppppppppppppppp"}, 200, nil)
+	second := exchange(accounts)
+	req = waitReview(t, c)
+	c.call("POST", "/api/reject", map[string]any{"id": req.ID, "ticket": req.Ticket}, 200, nil)
+	if !strings.Contains(<-second, `"rejected"`) {
+		t.Fatal("previous sharing consent carried over")
+	}
 	tx := exchange(txRequest(t, "signed", owner, 21000))
 	req = waitReview(t, c)
 	var signed Signed
@@ -91,7 +115,7 @@ func TestBrowserReviewLifecycle(t *testing.T) {
 	waitReview(t, c)
 	c.call("POST", "/api/lock", struct{}{}, 200, nil)
 	<-tx
-	var st Status
+	st = Status{}
 	c.call("GET", "/api/status", nil, 200, &st)
 	if st.Listening || st.Unlocked || st.Pending != 0 {
 		t.Fatalf("after lock: %+v", st)

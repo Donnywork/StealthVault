@@ -33,7 +33,7 @@ help: ## List available commands
 export OUT_DIR
 build: override OUT_DIR := $(value OUT_DIR)
 build: ## Build svault and lvtool (optional: OUT_DIR=path)
-	@sh scripts/build.sh $(macos_go_link)
+	@sh scripts/build.sh "$(macos_ldflags)"
 
 release: release-gui release-nogui ## Build both release binaries for the host platform
 

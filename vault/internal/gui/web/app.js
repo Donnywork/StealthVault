@@ -514,7 +514,10 @@
     text("location", s.vault);
     text("setting-connection", listening ? "On \u203A" : "Off \u203A");
     text("conn-title", connection);
-    text("conn-hint", !listening ? "Turn on to get requests from StealthVault Wallet in Chrome." : "Open StealthVault Wallet in Chrome and choose desktop review. You can also paste a request.");
+    text("conn-hint", !listening ? "Turn on to register this vault with Google Chrome and accept wallet requests." : "In StealthVault Wallet, choose Get addresses from desktop vault or Review in desktop vault.");
+    show("wallet-id-options", !listening);
+    show("registered-wallet", !!s.extensionId);
+    text("registered-wallet", s.extensionId ? "Registered wallet ID: " + s.extensionId : "");
     text("last-contact", last ? "Last check-in at " + last.toLocaleTimeString() : "");
     show("last-contact", !!last);
     show("share-status", s.sharing);
@@ -718,7 +721,10 @@
     text("fee-default", "Recommended " + s.recommendedMaxFeePerGasGwei + " gwei");
   }
   click("listen", async () => {
-    await api("listening", { enabled: !listening });
+    const extensionId = input("wallet-id").value.trim();
+    const status = await api("listening", { enabled: !listening, extensionId: listening ? "" : extensionId });
+    input("wallet-id").value = "";
+    updateStatus(status);
   });
   click("stop-sharing", async () => {
     await api("sharing/reset", {});

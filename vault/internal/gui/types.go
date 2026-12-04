@@ -14,6 +14,7 @@ type Status struct {
 	Accounts          int    `json:"accounts"`
 	Pending           int    `json:"pending"`
 	Listening         bool   `json:"listening"`
+	ExtensionID       string `json:"extensionId,omitempty"`
 	Missing           bool   `json:"missing"`
 	LastContact       string `json:"lastContact,omitempty"`
 	Sharing           bool   `json:"sharing"`

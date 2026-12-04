@@ -10,7 +10,7 @@ weight: 10
 | Browser | Google Chrome for the wallet extension. You can create the desktop account and display its receiving address offline. |
 | Git | Any recent version |
 | Go | 1.27.3 or newer, to build the vault |
-| Build tools | Make and a POSIX shell. On macOS, install the Xcode Command Line Tools for cgo. On Ubuntu, install `build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev`. On Windows, use Git Bash, GNU Make, and Python 3 available as `python3` to build the launcher. |
+| Build tools | Make, Python 3 and a POSIX shell. On macOS, install the Xcode Command Line Tools for cgo. On Ubuntu, install `build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev`. On Windows, use Git Bash, GNU Make, and Python 3 available as `python3` to build the launcher. |
 | Node.js and pnpm | Node 23 (see `walletchan/.nvmrc`) and pnpm 10.34.9 through Corepack, to build the extension |
 | Sepolia ETH | Only needed to broadcast a transfer. Fund the public receiving address with test ETH for the amount and fee. |
 

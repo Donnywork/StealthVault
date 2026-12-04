@@ -51,6 +51,12 @@
     el("password").value = "format vector" // Public snapshot fixture.
     el("unlock-form").requestSubmit()
     await until("Home with a private address", () => !el("home").hidden && el("addresses").textContent.includes("st:eth:0x"))
+    nav("connection")
+    await until("browser settings", () => !el("connection").hidden)
+    el("listen").click()
+    await until("registered wallet", () => el("listen").getAttribute("aria-checked") === "true" && el("registered-wallet").textContent.includes("abcdefghijklmnopabcdefghijklmnop"))
+    el("listen").click()
+    await until("stopped listening", () => el("listen").getAttribute("aria-checked") === "false")
     nav("settings")
     await until("appearance settings", () => !el("settings").hidden && !!el("gas").value)
     el("appearance").open = true

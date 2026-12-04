@@ -179,8 +179,8 @@ the browser disconnects during delivery.
 
 The first account-list request asks whether to share ordinary addresses for
 this unlocked session. Locking clears that decision. Use `listen off` to stop
-accepting requests while you keep working. Browser integration in WalletChan
-and automatic host registration are tracked separately as P8 and P12.
+accepting requests while you keep working. To register the relay with Google Chrome,
+open the desktop app and enable **Settings → Browser connection → Accept requests from my browser wallet** once. The TUI can then use that registration when it owns the local listener.
 
 ### Transaction history
 

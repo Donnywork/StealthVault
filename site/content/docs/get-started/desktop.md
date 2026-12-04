@@ -43,13 +43,19 @@ For private receiving, choose **Private address off → Create private address**
 4. Once the window says **Approved**, choose **Copy reply**. **In Chrome**, paste it into **Signed response**, then choose **Send signed transaction**. The extension verifies the reply and broadcasts the transfer. Check **Activity** in Chrome for delivery.
 5. **In StealthVault**, open **History** and expand the newest transaction. It contains the locally approved review, transaction hash and signed reply. If you lose the reply before pasting it, use **Copy signed reply** from this record. Choose **Lock** when you finish.
 
-If Chrome already has the StealthVault native host registered, you can also open **Settings → Browser connection** in StealthVault, enable **Accept requests from my browser wallet**, then choose **Review in desktop vault** in Chrome. The desktop window shows a waiting banner. Choose **Review** when ready. On a fresh installation, use the paste steps above. Automatic host registration is planned for packaging.
+## Connect Chrome to the desktop vault
+
+1. Unlock StealthVault and open **Settings → Browser connection**. Turn on **Accept requests from my browser wallet**. The app registers its current location with Google Chrome for your OS user and shows the registered wallet ID.
+2. In StealthVault Wallet, choose **Get addresses from desktop vault**. Allow Chrome’s native messaging permission if prompted. In the desktop window, open **Review** and approve sharing your public addresses. Pick your account in Chrome.
+3. For a transfer, choose **Review in desktop vault** in Chrome and review the request in StealthVault. Locking the vault or turning the switch off stops requests and clears account-sharing consent.
+
+A vault built with `make -C vault build` knows the unpacked wallet from the same checkout. If you loaded a wallet from a different folder or downloaded a standalone vault build, copy the **ID** for **StealthVault Wallet** from `chrome://extensions` (enable **Developer mode** to see it). With the connection off, enter the ID under **Wallet extension ID**, then turn the switch on. StealthVault remembers your selection. If you move the executable, turn the switch on from its new location to update Chrome.
 
 ## If you get stuck
 
 | What you see | What to do |
 | --- | --- |
 | **Welcome back** when you expected a new account | You opened an existing vault file. Use its password. To choose a separate file, set `SVAULT_FILE` to a new file path before launching the desktop app. |
-| **Waiting for Chrome** | Keep StealthVault unlocked. For an unregistered host, use **Copy StealthVault request** in Chrome and **Paste a request** on Home. |
+| **Waiting for Chrome** | Keep StealthVault unlocked and click **Get addresses from desktop vault** in Chrome. If Chrome reports the host is forbidden, compare the registered wallet ID with the ID in `chrome://extensions`. |
 | **This request was stopped** | Read the reason. Check the network and fees in Chrome and prepare a fresh request. |
 | **Approved** in the desktop app, but no transfer in Chrome | Recover the reply from History and check Chrome’s Activity before starting another transfer. The desktop records the signature before the browser sends it. |

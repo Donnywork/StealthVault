@@ -58,6 +58,8 @@
       <section id="connection" hidden>
         <h1>Browser connection</h1>
         <div class="card"><h2 id="conn-title"></h2><p id="conn-hint"></p><p id="last-contact" hidden></p>
+          <details id="wallet-id-options"><summary>Wallet extension ID</summary><label for="wallet-id">ID from StealthVault Wallet in chrome://extensions</label><input id="wallet-id" spellcheck="false" autocomplete="off" autocapitalize="none" maxlength="32"><p>For a wallet loaded from another folder, enter its ID before turning on the connection.</p></details>
+          <p id="registered-wallet" hidden></p>
           <button id="listen" class="switch" role="switch" aria-checked="false"><span>Accept requests from my browser wallet</span><span class="toggle" aria-hidden="true"></span></button>
         </div>
         <div id="share-status" class="card" hidden><h2>Account sharing</h2><p>Your browser wallet can ask for your account addresses during this session.</p><button id="stop-sharing">Ask me again next time</button></div>

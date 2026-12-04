@@ -41,6 +41,8 @@ func (a *API) stopListening() {
 		return
 	}
 	a.server = nil
+	a.extensionID = ""
+	a.accountsAllowed = nil
 	a.lastContact = time.Time{}
 	a.queue = slices.DeleteFunc(a.queue, func(p *pending) bool { return p.ctx != nil })
 	done := make(chan struct{})
@@ -53,7 +55,8 @@ func (a *API) setListening(r *http.Request) (any, error) {
 		return nil, err
 	}
 	var in struct {
-		Enabled *bool `json:"enabled"`
+		Enabled     *bool  `json:"enabled"`
+		ExtensionID string `json:"extensionId,omitempty"`
 	}
 	if err := decode(r, &in); err != nil {
 		return nil, err
@@ -76,6 +79,12 @@ func (a *API) setListening(r *http.Request) (any, error) {
 			return nil, err
 		}
 		a.server = server
+		id, err := a.registerChrome(in.ExtensionID)
+		if err != nil {
+			a.stopListening()
+			return nil, fmt.Errorf("Chrome registration failed: %w", err)
+		}
+		a.extensionID = id
 		a.burst = 0
 	}
 	return a.status(r)

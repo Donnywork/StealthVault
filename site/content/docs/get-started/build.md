@@ -46,7 +46,7 @@ Check the [platform requirements](requirements.md) before starting.
 
 1. Load it in Chrome. Open `chrome://extensions`, turn on **Developer mode**,
    choose **Load unpacked** and select `walletchan/apps/extension/build`.
-   After a rebuild, click the extension's **Reload** icon instead.
+   After a rebuild, click the extension's **Reload** icon instead. The desktop build uses Python 3 to derive this checkout’s unpacked Chrome extension ID. It embeds only the ID. In the running vault, enable **Settings → Browser connection → Accept requests from my browser wallet** to register the installed executable. [Connect Chrome to the desktop vault](desktop.md#connect-chrome-to-the-desktop-vault)
 
 1. Open the extension and finish onboarding. The wallet it creates is
    separate from the vault; you will add a vault account to it next.

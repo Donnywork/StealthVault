@@ -969,8 +969,13 @@ QR and review data from the window. Appearance follows the computer by
 default. An explicit light or dark choice applies immediately and persists
 under the user configuration directory at `StealthVault/appearance`. The
 window reads it before first paint, including when locked. Receiving codes
-use black modules and a white quiet zone in either theme. Connecting requires a registered native
-host (P12). The wider UX proposal includes locked queuing, browser balance
+use black modules and a white quiet zone in either theme. Enabling Browser
+connection registers the current executable as Chrome's per-user native host
+for one wallet extension ID. The switch stays off if registration fails.
+A source build knows the unpacked wallet ID for the same checkout. Users can
+enter a different ID shown by Chrome. Re-enabling preserves that choice and
+repairs the executable path after a move. Switching off or locking closes the
+listener and clears account-sharing consent. Registration persists for reuse. The wider UX proposal includes locked queuing, browser balance
 and delivery reports, backup management and real-money support. Those flows
 require additional vault, installer or protocol work.
 
@@ -996,8 +1001,8 @@ sign …` run in the terminal; Chrome runs `svault native-host`.
   AppImage alternative: re-registers the manifest from `$APPIMAGE` on start;
   may need FUSE. The GUI binary needs WebKitGTK even for `tui`; for SSH-only
   servers, the static `nogui` binary is an optional extra download.
-- **Chrome registration:** `svault browser install` (or "Connect to
-  WalletChan") writes the per-user manifest. Windows: default value of
+- **Chrome registration:** `svault browser install` (planned CLI) and the desktop Browser
+  connection switch (implemented) install the per-user manifest. Windows: default value of
   `HKCU\Software\Google\Chrome\NativeMessagingHosts\<host name>` → manifest
   path. macOS: `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/`.
   Linux: `~/.config/google-chrome/NativeMessagingHosts/`.

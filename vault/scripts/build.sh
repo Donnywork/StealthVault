@@ -16,10 +16,11 @@ esac
 
 mkdir -p -- "$dir"
 dir=$(CDPATH= cd -P -- "$dir" && pwd -P)
+wallet_id=$(python3 scripts/local_wallet_id.py)
 if [ "$(go env GOOS)" = windows ]; then
-    python3 scripts/build_windows.py "$dir/svault.exe"
+    python3 scripts/build_windows.py "$dir/svault.exe" "$wallet_id"
 else
-    go build "$@" -tags production,gtk3 -o "$dir/svault" .
+    go build -ldflags="${1:-} -X github.com/Donnywork/localvault/internal/gui.buildExtensionID=$wallet_id" -tags production,gtk3 -o "$dir/svault" .
 fi
-go build "$@" -o "$dir/" ./cmd/lvtool
+go build -ldflags="${1:-}" -o "$dir/" ./cmd/lvtool
 printf 'Built svault and lvtool in %s\n' "$dir"

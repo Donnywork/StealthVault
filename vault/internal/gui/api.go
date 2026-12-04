@@ -52,6 +52,8 @@ type API struct {
 	accountsAllowed *bool
 	scan            func(*keystore.Vault, *envelope.ScanRequest) ([]envelope.Match, error)
 	notify          func()
+	registerChrome  func(string) (string, error)
+	extensionID     string
 	appearanceFile  string
 	lastContact     time.Time
 	nextArrival     time.Time
@@ -81,7 +83,7 @@ func requestOf(kind string, a interface {
 
 // New returns the API for a session whose Store names the vault file.
 func New(s *core.Session) *API {
-	a := &API{session: s, mux: http.NewServeMux(), appearanceFile: computerAppearanceFile()}
+	a := &API{session: s, mux: http.NewServeMux(), appearanceFile: computerAppearanceFile(), registerChrome: registerChrome}
 	routes := map[string]func(*http.Request) (any, error){
 		"POST /api/appearance":    a.setAppearance,
 		"GET /api/status":         a.status,
@@ -190,6 +192,7 @@ func (a *API) status(*http.Request) (any, error) {
 		Unlocked:          a.session.Vault != nil,
 		Pending:           len(a.queue),
 		Listening:         a.server != nil,
+		ExtensionID:       a.extensionID,
 	}
 	if s.Unlocked {
 		s.Accounts = len(a.session.Vault.Accounts())
