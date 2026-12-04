@@ -1,6 +1,6 @@
 # Package and install StealthVault
 
-The Vault workflow builds a desktop candidate on macOS, Windows and Ubuntu for each relevant PR and each `vault-vX.Y.Z` tag. The workflow artifacts include the package and its SHA-256 checksum. A candidate lets testers exercise installation. Production distribution additionally requires the release signatures below.
+The Vault workflow builds a desktop candidate on macOS, Windows and Ubuntu for each relevant PR and each `vault-vX.Y.Z` tag. The workflow artifacts include the package and its SHA-256 checksum. Packages include the vault license and a link to their exact source revision. A candidate lets testers exercise installation. Production distribution additionally requires the release signatures below.
 
 ## Install a desktop package
 
@@ -9,7 +9,7 @@ The Vault workflow builds a desktop candidate on macOS, Windows and Ubuntu for e
 | macOS 13 or newer | `StealthVault-X.Y.Z-darwin-ARCH.zip` | Extract and move **StealthVault.app** to Applications before opening it or pairing Chrome. Choose **Tools → Install command-line tool** to create `~/.local/bin/svault`. Include that directory in your shell’s PATH to run `svault` by name. |
 | Windows with WebView2 | `StealthVault-X.Y.Z-windows-ARCH.zip` | Extract the ZIP to an empty, permanent folder writable by your user. For an upgrade, use a fresh folder so the new release creates its matching launcher. Run `svault.exe` once. It creates `svault.com` alongside it. Use `.\svault.com tui` in PowerShell. |
 | Debian or Ubuntu with GTK 3 and WebKitGTK 4.1 | `StealthVault-X.Y.Z-linux-ARCH.deb` | Run `sudo apt install ./StealthVault-X.Y.Z-linux-ARCH.deb`. Open **StealthVault** in the applications menu or run `/usr/bin/svault`. APT checks the runtime library versions required by that build. |
-| Linux terminal | `svault-nogui-X.Y.Z-linux-ARCH` | After verification, make the file executable and run it with `tui`. This cgo-free build also runs on machines without WebKitGTK. |
+| Linux terminal | `svault-nogui-X.Y.Z-linux-ARCH.tar.gz` | After verification, extract the archive and run `./svault-nogui tui`. This cgo-free build also runs on machines without WebKitGTK. |
 
 Match the architecture in the filename to your computer. CI tests the native architecture of each runner. macOS CI candidates carry a local ad-hoc signature and Windows CI candidates have no publisher signature. Until the project has production certificates, users who require a trusted publisher can [build from source](../README.md#build).
 

@@ -111,7 +111,11 @@ jobs:
               desktop-file-validate /usr/share/applications/com.donnywork.stealthvault.desktop
               python3 tests/packaged_browser.py /usr/bin/svault "$version"
               make release-nogui VERSION="$version" OUT_DIR="$RUNNER_TEMP/rebuild"
-              cmp "$dir"/svault-nogui-* "$RUNNER_TEMP/rebuild/linux-$(go env GOARCH)/svault-nogui"
+              mkdir "$RUNNER_TEMP/terminal"
+              tar -xzf "$dir"/svault-nogui-*.tar.gz -C "$RUNNER_TEMP/terminal"
+              test -x "$RUNNER_TEMP/terminal/svault-nogui"
+              cmp "$RUNNER_TEMP/terminal/LICENSE.txt" LICENSE
+              cmp "$RUNNER_TEMP/terminal/svault-nogui" "$RUNNER_TEMP/rebuild/linux-$(go env GOARCH)/svault-nogui"
               ;;
           esac
       - name: Verify Linux release signing with a disposable key

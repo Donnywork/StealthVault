@@ -8,6 +8,7 @@ import plistlib
 import re
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import zipfile
 from pathlib import Path
@@ -33,7 +34,11 @@ def setting(name):
 def mac_package(binary, work, dest, version, signed):
     app = work / "StealthVault.app"
     contents = app / "Contents"
-    (contents / "MacOS").mkdir(parents=True)
+    resources = contents / "Resources"
+    resources.mkdir(parents=True)
+    shutil.copy2(ROOT / "LICENSE", resources / "LICENSE.txt")
+    shutil.copy2(work / "NOTICE.txt", resources / "NOTICE.txt")
+    (contents / "MacOS").mkdir()
     shutil.copy2(binary, contents / "MacOS/svault")
     plist = {
         "CFBundleIdentifier": APP_ID,
@@ -81,10 +86,14 @@ def linux_package(binary, work, dest, version, arch):
         "DEBIAN",
         "usr/bin",
         "usr/share/applications",
+        "usr/share/doc/stealthvault",
         "usr/share/icons/hicolor/scalable/apps",
     ]:
         (tree / directory).mkdir(parents=True)
     shutil.copy2(binary, tree / "usr/bin/svault")
+    documentation = tree / "usr/share/doc/stealthvault"
+    copyright_text = (work / "NOTICE.txt").read_bytes() + b"\n" + (ROOT / "LICENSE").read_bytes()
+    (documentation / "copyright").write_bytes(copyright_text)
     shutil.copy2(ROOT / "packaging" / f"{APP_ID}.desktop", tree / "usr/share/applications")
     shutil.copy2(
         ROOT.parent / "site/static/favicon.svg",
@@ -118,6 +127,14 @@ def package(version, signed, work, output):
         raise SystemExit("Run packaging on the target OS and architecture.")
     stage = work / "assets"
     stage.mkdir()
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    (work / "NOTICE.txt").write_text(
+        "StealthVault is distributed under GNU GPL version 3. See the included license.\n"
+        f"Source: https://github.com/Donnywork/StealthVault/tree/{revision}\n"
+        "Linux desktop icon: StealthVault website contributors, CC BY 4.0.\n"
+        "https://creativecommons.org/licenses/by/4.0/\n",
+        encoding="utf-8",
+    )
     stem = f"StealthVault-{version}-{platform}-{arch}"
     binary_dir = work / f"{platform}-{arch}"
     options = [f"VERSION={version}", f"OUT_DIR={work}"]
@@ -133,6 +150,8 @@ def package(version, signed, work, output):
             sign_windows(binary, thumbprint)
         with zipfile.ZipFile(stage / f"{stem}.zip", "w", zipfile.ZIP_DEFLATED) as archive:
             archive.write(binary, "svault.exe")
+            archive.write(ROOT / "LICENSE", "LICENSE.txt")
+            archive.write(work / "NOTICE.txt", "NOTICE.txt")
     else:
         run("make", "release-gui", *options, cwd=ROOT)
         binary = binary_dir / "svault"
@@ -141,9 +160,12 @@ def package(version, signed, work, output):
         else:
             linux_package(binary, work, stage / f"{stem}.deb", version, arch)
             run("make", "release-nogui", *options, cwd=ROOT)
-            shutil.copy2(
-                binary_dir / "svault-nogui", stage / f"svault-nogui-{version}-linux-{arch}"
-            )
+            with tarfile.open(
+                stage / f"svault-nogui-{version}-linux-{arch}.tar.gz", "w:gz"
+            ) as archive:
+                archive.add(binary_dir / "svault-nogui", arcname="svault-nogui")
+                archive.add(ROOT / "LICENSE", arcname="LICENSE.txt")
+                archive.add(work / "NOTICE.txt", arcname="NOTICE.txt")
     sums = stage / "SHA256SUMS"
     sums.write_bytes(
         "".join(
