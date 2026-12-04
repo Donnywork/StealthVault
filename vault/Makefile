@@ -10,8 +10,10 @@ endif
 # Go 1.27 requires macOS 13. Match cgo objects and the final Wails link.
 ifeq ($(or $(GOOS),$(shell go env GOOS)),darwin)
 macos_min_flag := -mmacosx-version-min=13.0
-build release-gui: export CGO_CFLAGS := $(or $(CGO_CFLAGS),$(shell go env CGO_CFLAGS)) $(macos_min_flag)
-build release-gui: macos_ldflags := -extldflags=$(macos_min_flag)
+build release-gui test-go test-window: export CGO_CFLAGS := $(or $(CGO_CFLAGS),$(shell go env CGO_CFLAGS)) $(macos_min_flag)
+macos_ldflags := -extldflags=$(macos_min_flag)
+macos_go_link := -ldflags=$(macos_ldflags)
+release-gui: release_platform_ldflags := $(macos_ldflags)
 endif
 
 RUFF_VERSION := 0.16.2
@@ -21,7 +23,7 @@ RUFF := $(TOOL_DIR)/bin/ruff
 # Include platform-specific Go files on either OS.
 GO_FILES = find . -type d \( -name .git -o -name .tools -o -name vendor \) -prune -o -type f -name '*.go'
 
-.PHONY: help check build release release-gui release-nogui fmt fmt-check lint test test-go test-pty
+.PHONY: help check build release release-gui release-nogui fmt fmt-check lint test test-go test-pty test-window
 
 help: ## List available commands
 	@printf 'Usage: make <command>\n\n'
@@ -31,13 +33,13 @@ help: ## List available commands
 export OUT_DIR
 build: override OUT_DIR := $(value OUT_DIR)
 build: ## Build svault and lvtool (optional: OUT_DIR=path)
-	@sh scripts/build.sh $(if $(macos_ldflags),-ldflags=$(macos_ldflags))
+	@sh scripts/build.sh $(macos_go_link)
 
 release: release-gui release-nogui ## Build both release binaries for the host platform
 
 release-gui release-nogui: override OUT_DIR := $(value OUT_DIR)
 release-gui release-nogui: export VERSION ?= $(shell git describe --tags --match 'vault-v*' --always --dirty)
-release_flags = -trimpath -buildvcs=true -ldflags "$(strip $(macos_ldflags) -s -w) -X main.version=$${VERSION:?missing release version}"
+release_flags = -trimpath -buildvcs=true -ldflags "$(strip $(release_platform_ldflags) -s -w) -X main.version=$${VERSION:?missing release version}"
 release_dir = $${OUT_DIR:-dist}/$$(go env GOOS)-$$(go env GOARCH)
 
 ifeq ($(or $(GOOS),$(shell go env GOOS)),windows)
@@ -71,7 +73,10 @@ lint: $(RUFF) ## Run Go and Python lint checks and verify module metadata
 test: test-go test-pty ## Run Go race tests and interactive terminal tests
 
 test-go:
-	go test -race ./...
+	go test $(macos_go_link) -race ./...
+
+test-window: ## Exercise the native window and browser relay in a desktop session
+	SVAULT_TEST_WINDOW=1 go test $(macos_go_link) -tags production,gtk3 -count=1 -run '^(TestNativeWindow|TestBrowserReviewLifecycle)$$' ./internal/gui
 
 test-pty:
 	python3 tests/tui_pty.py

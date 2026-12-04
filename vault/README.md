@@ -84,6 +84,7 @@ or lint check installs the pinned Ruff release under `.tools/`.
 make fmt      # format Go and Python, including Python imports
 make lint     # run go vet, check module metadata, and lint Python
 make check    # check formatting, run lint, then run Go race and terminal tests
+make test-window  # native window and browser relay tests in a desktop session
 ```
 
 GitHub Actions runs `make check` on Linux and macOS for pull requests and

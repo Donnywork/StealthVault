@@ -58,7 +58,7 @@ Check the [platform requirements](requirements.md) before starting.
 
 ## macOS build settings
 
-The standard `make -C vault build` command applies the macOS settings automatically. It builds both `svault` and `lvtool`. The native release target, `make -C vault release-gui`, uses the same settings.
+The standard `make -C vault build` command applies the macOS settings automatically. It builds both `svault` and `lvtool`. The native release target, `make -C vault release-gui`, uses the same settings, as do the race suite in `make vault` and the native UI check in `make -C vault test-window`. Direct `go build` and `go test` invocations bypass these Makefile settings.
 
 | Setting | Value and purpose |
 | --- | --- |
