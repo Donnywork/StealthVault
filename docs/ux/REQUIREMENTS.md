@@ -129,7 +129,7 @@ opened: full address, when received, spent or not, how to spend it.
 | ID | Screen | Requirements |
 | --- | --- | --- |
 | 1.1 | Welcome | "Start fresh" and "I've used StealthVault before" (→ 1.7); says the Chrome extension is also needed |
-| 1.2 | Password | Rule shown first (≥ 12 chars or 4 random words), strength meter, typed twice, "Write it down"; weak passwords cannot continue |
+| 1.2 | Password | Rule shown first (≥ 8 characters, four random words suggested), strength meter, typed twice, "Write it down". Both entries must match and meet the minimum |
 | 1.3 | First account | Created automatically and named |
 | 1.4 | Connect to Chrome | One button writes the native-messaging manifest; light goes green |
 | 1.5 | Browser wallet missing | Numbered steps to add StealthVault Wallet in Chrome; Try again; app never opens a web page |

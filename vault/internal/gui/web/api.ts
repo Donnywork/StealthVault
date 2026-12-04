@@ -1,4 +1,4 @@
-export interface Status { vault: string; unlocked: boolean; accounts: number; pending: number; listening: boolean; missing: boolean; lastContact?: string; sharing: boolean }
+export interface Status { minPasswordLength: number; vault: string; unlocked: boolean; accounts: number; pending: number; listening: boolean; missing: boolean; lastContact?: string; sharing: boolean }
 export interface Request { ticket: number; browser: boolean; id: string; kind: string; review: string; digest: string; transfer?: Transfer }
 export interface Transfer { amount: string; from: string; to: string; fee: string; total: string; warnings?: string[] }
 export interface ReceiveCode { address: string; rows: string[] }

@@ -8,14 +8,15 @@ type Error struct {
 }
 
 type Status struct {
-	Vault       string `json:"vault"`
-	Unlocked    bool   `json:"unlocked"`
-	Accounts    int    `json:"accounts"`
-	Pending     int    `json:"pending"`
-	Listening   bool   `json:"listening"`
-	Missing     bool   `json:"missing"`
-	LastContact string `json:"lastContact,omitempty"`
-	Sharing     bool   `json:"sharing"`
+	MinPasswordLength int    `json:"minPasswordLength"`
+	Vault             string `json:"vault"`
+	Unlocked          bool   `json:"unlocked"`
+	Accounts          int    `json:"accounts"`
+	Pending           int    `json:"pending"`
+	Listening         bool   `json:"listening"`
+	Missing           bool   `json:"missing"`
+	LastContact       string `json:"lastContact,omitempty"`
+	Sharing           bool   `json:"sharing"`
 }
 
 // Unlock opens the vault. Confirm is required only to create a new vault.

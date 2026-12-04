@@ -867,6 +867,7 @@ v3.0.0 GA 2026-10-26; checked on proxy.golang.org 2026-12-03).
 - Exact version only, never `-nightly`/`-beta`; upgrades are their own PRs
   and re-run the network check below.
 - Needs Go ≥ 1.26 (we use 1.27.3).
+- Native macOS builds target macOS 13.0 for both cgo compilation and the final external link, matching the Go 1.27 minimum.
 - No `wails3` CLI (no bindings, no packaging); the Makefile uses `go build`.
   Wails' `go.mod` lists CLI tooling, but only imported packages link; record
   the GUI build's `go list -deps` in the allowlist (§16 item 5).
@@ -880,8 +881,8 @@ release builds; a test asserts `internal/gui` never calls `net.Listen`,
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /api/status` | Vault path and existence, locked or unlocked, account and pending counts, listening, last relay contact and session sharing consent |
-| `POST /api/unlock`, `POST /api/lock` | Unlock (`confirm` needed to create a vault); lock drops pending requests |
+| `GET /api/status` | Minimum password length for creation, vault path and existence, locked or unlocked, account and pending counts, listening, last relay contact and session sharing consent |
+| `POST /api/unlock`, `POST /api/lock` | New vaults require a password of at least 8 Unicode code points and a matching `confirm`. Existing vaults use their original password. Lock drops pending requests |
 | `GET`/`POST /api/accounts` | List accounts; create one |
 | `GET`/`POST /api/profiles` | List public stealth meta-addresses or create a profile for an existing account |
 | `POST /api/appearance` | Save auto, light or dark on this computer, independently of the selected vault |

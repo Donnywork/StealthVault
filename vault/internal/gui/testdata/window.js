@@ -34,6 +34,16 @@
     const root = document.documentElement
     if (await (await fetch("/test-phase")).text() === "reopen") {
       if (root.dataset.appearance !== "dark" || getComputedStyle(root).colorScheme !== "dark") throw new Error("Appearance did not survive native process restart")
+      if (el("password").minLength !== 8 || !el("rule").textContent.includes("at least 8 characters")) throw new Error("Wrong first-run password minimum")
+      const eight = "fixture8"
+      el("password").value = el("confirm").value = eight
+      el("unlock-form").requestSubmit()
+      await until("first account with eight characters", () => !el("home").hidden && el("account-count").textContent === "1 account")
+      el("lock").click()
+      await until("existing vault", () => !el("locked").hidden && el("rule").hidden && el("password").minLength === 0)
+      el("password").value = eight
+      el("unlock-form").requestSubmit()
+      await until("reopened account", () => !el("home").hidden && el("account-count").textContent === "1 account")
       await fetch("/test-result", { method: "POST", body: "ok" })
       return
     }

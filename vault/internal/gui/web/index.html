@@ -37,7 +37,7 @@
       <h1 id="greeting">Welcome back</h1>
       <p id="welcome-copy" hidden>Create your first account to use with StealthVault Wallet in Chrome.</p>
       <form id="unlock-form">
-        <p id="rule" hidden>Choose at least 12 characters. Four random words are easy to write down.</p>
+        <p id="rule" hidden>Choose at least <span id="password-minimum"></span> characters. Four random words are easy to write down.</p>
         <label for="password">Password</label>
         <div class="password"><input id="password" type="password" required autocomplete="off"><button id="reveal" type="button" aria-pressed="false">Show</button></div>
         <div id="create" hidden><label for="confirm">Type your password again</label><input id="confirm" type="password" autocomplete="off"><p>Write it down and keep it somewhere safe.</p></div>

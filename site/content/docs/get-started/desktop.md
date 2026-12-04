@@ -20,7 +20,7 @@ On Windows, double-click **svault.exe** in that folder. The window opens with an
 
 ## Create an account and save a backup
 
-1. On **Welcome to StealthVault**, enter a new password of at least 12 characters, enter it again, then choose **Create my first account**. Enter passwords directly in the window.
+1. On **Welcome to StealthVault**, enter a new password of at least 8 characters, enter it again, then choose **Create my first account**. Enter passwords directly in the window.
 2. On **Home**, find **My main account**. Open **More** for its full public address. **Copy** copies that address.
 3. Open **Settings → File location and backup** and note the file path. Choose **Lock**, then use Finder, File Explorer or your Linux file manager to copy the `.lvault` file to a backup location you control. Keep the password somewhere you can recover it.
 4. Enter your password and choose **Open**. The same account should appear. Make a fresh backup whenever you add an account or create a private address. [History and backups](../guides/history-and-backups.md)

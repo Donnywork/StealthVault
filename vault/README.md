@@ -19,7 +19,7 @@ broadcasts the result.
 
 ## Build
 
-From the LocalVault repository on macOS or Linux, use Make and Go 1.27.3+
+From the `vault/` directory on macOS or Linux, use Make and Go 1.27.3+
 to build the `svault` signer and the `lvtool` request and verification helper.
 Run `make` or `make help` to list the available commands.
 
@@ -31,7 +31,9 @@ At the prompt, enter a relative or absolute directory, or press Enter to
 use the displayed current directory. The build creates the directory if needed
 and prints its full path when both tools are ready. To choose the directory
 in the command itself, run `make build OUT_DIR="$HOME/lv-m2"`. Without an
-interactive terminal, the default output directory is the repository root.
+interactive terminal, the default output directory is `vault/`.
+
+On macOS, use macOS 13 Ventura or later and install the Xcode Command Line Tools. Both `make build` and `make release-gui` apply the macOS 13.0 target automatically. The [macOS build guide](../site/content/docs/get-started/build.md#macos-build-settings) explains the Go and Wails versions, compiler and linker flags, and how to inspect either binary.
 
 From `vault/`, run `make release` to build both variants under
 `dist/<os>-<arch>/`. Use `make release-gui` for the native `svault` or

@@ -6,7 +6,7 @@ weight: 10
 
 | Need | Version or note |
 | --- | --- |
-| Desktop | macOS with WKWebView, Linux with GTK 3 and WebKitGTK 4.1, or Windows with the WebView2 Runtime. Use a graphical session to open the window. |
+| Desktop | macOS 13 Ventura or later with WKWebView, Linux with GTK 3 and WebKitGTK 4.1, or Windows with the WebView2 Runtime. Use a graphical session to open the window. |
 | Browser | Google Chrome for the wallet extension. You can create the desktop account and display its receiving address offline. |
 | Git | Any recent version |
 | Go | 1.27.3 or newer, to build the vault |

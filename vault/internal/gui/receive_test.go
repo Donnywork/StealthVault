@@ -9,10 +9,13 @@ func TestFirstAccountCreatedOnlyForNewFile(t *testing.T) {
 	c := newClient(t)
 	var s Status
 	c.call("GET", "/api/status", nil, 200, &s)
-	if !s.Missing {
+	if !s.Missing || s.MinPasswordLength != 8 {
 		t.Fatal("new file should show the setup form")
 	}
-	in := Unlock{Password: password, Confirm: password, FirstAccount: true}
+	short := strings.Repeat("é", 7)
+	c.call("POST", "/api/unlock", Unlock{Password: short, Confirm: short, FirstAccount: true}, 400, nil)
+	eight := short + "🔑"
+	in := Unlock{Password: eight, Confirm: eight, FirstAccount: true}
 	c.call("POST", "/api/unlock", in, 200, &s)
 	if s.Missing || s.Accounts != 1 {
 		t.Fatal(s)

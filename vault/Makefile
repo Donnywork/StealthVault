@@ -7,6 +7,13 @@ export GOFLAGS := $(strip $(GOFLAGS) -tags=gtk3)
 endif
 endif
 
+# Go 1.27 requires macOS 13. Match cgo objects and the final Wails link.
+ifeq ($(or $(GOOS),$(shell go env GOOS)),darwin)
+macos_min_flag := -mmacosx-version-min=13.0
+build release-gui: export CGO_CFLAGS := $(or $(CGO_CFLAGS),$(shell go env CGO_CFLAGS)) $(macos_min_flag)
+build release-gui: macos_ldflags := -extldflags=$(macos_min_flag)
+endif
+
 RUFF_VERSION := 0.16.2
 TOOL_DIR := .tools/ruff-$(RUFF_VERSION)
 RUFF := $(TOOL_DIR)/bin/ruff
@@ -24,13 +31,13 @@ help: ## List available commands
 export OUT_DIR
 build: override OUT_DIR := $(value OUT_DIR)
 build: ## Build svault and lvtool (optional: OUT_DIR=path)
-	@sh scripts/build.sh
+	@sh scripts/build.sh $(if $(macos_ldflags),-ldflags=$(macos_ldflags))
 
 release: release-gui release-nogui ## Build both release binaries for the host platform
 
 release-gui release-nogui: override OUT_DIR := $(value OUT_DIR)
 release-gui release-nogui: export VERSION ?= $(shell git describe --tags --match 'vault-v*' --always --dirty)
-release_flags = -trimpath -buildvcs=true -ldflags "-s -w -X main.version=$${VERSION:?missing release version}"
+release_flags = -trimpath -buildvcs=true -ldflags "$(strip $(macos_ldflags) -s -w) -X main.version=$${VERSION:?missing release version}"
 release_dir = $${OUT_DIR:-dist}/$$(go env GOOS)-$$(go env GOARCH)
 
 ifeq ($(or $(GOOS),$(shell go env GOOS)),windows)

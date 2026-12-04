@@ -506,7 +506,8 @@
       for (const id of ["create", "welcome-copy", "rule"]) show(id, missing);
       show("forgot", !missing);
       input("confirm").required = missing;
-      input("password").minLength = missing ? 12 : 0;
+      input("password").minLength = missing ? s.minPasswordLength : 0;
+      if (missing) text("password-minimum", String(s.minPasswordLength));
       if (wasOpen) input("password").focus();
       return;
     }
@@ -591,7 +592,11 @@
     const password = input("password").value;
     const confirm = input("confirm").value;
     try {
-      if (missing && (Array.from(password).length < 12 || password !== confirm)) throw new Error("Choose at least 12 characters and type the same password twice.");
+      if (missing) {
+        const minimum = input("password").minLength;
+        if (Array.from(password).length < minimum) throw new Error(`Choose at least ${minimum} characters.`);
+        if (password !== confirm) throw new Error("Type the same password in both fields.");
+      }
       await api("unlock", { password, confirm: missing ? confirm : "", firstAccount: missing });
     } catch (err) {
       input("password").focus();

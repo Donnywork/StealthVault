@@ -73,7 +73,11 @@ func TestNativeWindow(t *testing.T) {
 }
 
 func runProbe(dir string) error {
-	api := New(&core.Session{Store: &keystore.Store{File: filepath.Join(dir, "test.lvault")}})
+	file := "test.lvault"
+	if os.Getenv("SVAULT_WINDOW_TEST_PHASE") == "reopen" {
+		file = "new.lvault"
+	}
+	api := New(&core.Session{Store: &keystore.Store{File: filepath.Join(dir, file)}})
 	defer api.Close()
 	api.appearanceFile = filepath.Join(dir, "appearance")
 	local := desktopHandler(api)

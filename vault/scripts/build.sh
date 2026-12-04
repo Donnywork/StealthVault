@@ -19,7 +19,7 @@ dir=$(CDPATH= cd -P -- "$dir" && pwd -P)
 if [ "$(go env GOOS)" = windows ]; then
     python3 scripts/build_windows.py "$dir/svault.exe"
 else
-    go build -tags production,gtk3 -o "$dir/svault" .
+    go build "$@" -tags production,gtk3 -o "$dir/svault" .
 fi
-go build -o "$dir/" ./cmd/lvtool
+go build "$@" -o "$dir/" ./cmd/lvtool
 printf 'Built svault and lvtool in %s\n' "$dir"

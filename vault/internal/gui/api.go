@@ -184,7 +184,13 @@ func (a *API) lockSession() {
 }
 
 func (a *API) status(*http.Request) (any, error) {
-	s := Status{Vault: a.session.Store.File, Unlocked: a.session.Vault != nil, Pending: len(a.queue), Listening: a.server != nil}
+	s := Status{
+		MinPasswordLength: keystore.MinPasswordLength,
+		Vault:             a.session.Store.File,
+		Unlocked:          a.session.Vault != nil,
+		Pending:           len(a.queue),
+		Listening:         a.server != nil,
+	}
 	if s.Unlocked {
 		s.Accounts = len(a.session.Vault.Accounts())
 		s.Sharing = a.accountsAllowed != nil && *a.accountsAllowed
@@ -205,7 +211,7 @@ func (a *API) unlock(r *http.Request) (any, error) {
 	}
 	err := a.session.Unlock(func(l *keystore.Locked) (*keystore.Vault, error) {
 		if !l.Exists() {
-			if len(in.Password) < keystore.MinPasswordLength {
+			if !keystore.ValidPasswordLength(in.Password) {
 				return nil, fmt.Errorf("%w: password must be at least %d characters", errBadInput, keystore.MinPasswordLength)
 			}
 			if in.Confirm != in.Password {
