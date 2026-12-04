@@ -92,7 +92,7 @@ function updateStatus(s: Status) {
   text("lock-label", unlocked ? "Lock" : "Locked")
   const last = s.lastContact ? new Date(s.lastContact) : undefined
   const recent = last && Date.now() - last.getTime() < 60000
-  const connection = !unlocked ? "Locked" : !listening ? "Browser requests off" : recent ? "Browser wallet checked in" : "Waiting for Chrome"
+  const connection = !unlocked ? "Locked" : !listening ? "Browser requests off" : recent ? "Connected" : "Waiting for Chrome"
   text("connection-label", connection)
   button("connection-light").className = "pill" + (listening ? (recent ? " on" : " wait") : "")
   if (!unlocked) {

@@ -204,6 +204,31 @@
     });
   }
 
+  // countdown.mjs
+  var ForegroundCountdown = class {
+    constructor() {
+      __publicField(this, "remaining", 15e3);
+      /** @type {number | undefined} */
+      __publicField(this, "previous");
+    }
+    pause() {
+      this.previous = void 0;
+    }
+    /** @param {number} now @param {boolean} foreground */
+    tick(now, foreground) {
+      if (!foreground) {
+        this.pause();
+        return this.remaining;
+      }
+      if (this.previous !== void 0) {
+        const elapsed = now - this.previous;
+        if (elapsed > 0 && elapsed < 1e3) this.remaining = Math.max(0, this.remaining - elapsed);
+      }
+      this.previous = now;
+      return this.remaining;
+    }
+  };
+
   // review.ts
   var labels = {
     transaction: ["Review transaction", "Approve\u2026", "Don\u2019t approve"],
@@ -221,19 +246,17 @@
       __publicField(this, "current");
       __publicField(this, "armTimer", 0);
       __publicField(this, "frame", 0);
-      __publicField(this, "remaining", 0);
-      __publicField(this, "lastFrame", 0);
-      __publicField(this, "counting", false);
+      __publicField(this, "clock");
       this.pointer("approve", (r) => r.kind === "transaction" ? this.count(r) : this.finish(r));
       this.pointer("send-now", (r) => this.finish(r));
       for (const id of ["reject", "cancel"]) button(id).onclick = () => this.decline();
       document.addEventListener("keydown", (e) => {
-        if (!this.counting || e.key !== "Escape" && e.key !== "Enter") return;
+        if (!this.clock || e.key !== "Escape" && e.key !== "Enter") return;
         e.preventDefault();
         this.decline();
       });
       const focusChanged = () => {
-        this.lastFrame = 0;
+        this.clock?.pause();
         this.disarm();
         if (!this.current || document.hidden || !document.hasFocus()) return;
         this.arm(this.current);
@@ -264,12 +287,12 @@
       button("send-now").disabled = true;
     }
     arm(r) {
-      const id = this.counting ? "send-now" : "approve";
+      const id = this.clock ? "send-now" : "approve";
       requestAnimationFrame(() => requestAnimationFrame(() => {
-        if (this.current !== r || document.hidden || id === "send-now" !== this.counting) return;
+        if (this.current !== r || document.hidden || id === "send-now" !== !!this.clock) return;
         clearTimeout(this.armTimer);
         this.armTimer = window.setTimeout(() => {
-          if (this.current === r && !document.hidden && id === "send-now" === this.counting) button(id).disabled = false;
+          if (this.current === r && !document.hidden && id === "send-now" === !!this.clock) button(id).disabled = false;
         }, 1e3);
       }));
     }
@@ -277,8 +300,7 @@
       this.disarm();
       cancelAnimationFrame(this.frame);
       this.current = void 0;
-      this.counting = false;
-      this.lastFrame = 0;
+      this.clock = void 0;
       for (const id of ["transfer", "review", "count-hint", "review-source"]) text(id, "");
       show("review-card", false);
       show("countdown", false);
@@ -332,9 +354,7 @@
     }
     count(r) {
       this.disarm();
-      this.counting = true;
-      this.remaining = 15e3;
-      this.lastFrame = 0;
+      this.clock = new ForegroundCountdown();
       show("review-card", false);
       show("countdown", true);
       text("count-title", r.transfer ? "Send " + r.transfer.amount + "?" : "Approve this transaction?");
@@ -345,18 +365,14 @@
       button("cancel").focus();
       this.arm(r);
       const tick = (now) => {
-        if (!this.counting || this.current !== r) return;
-        if (document.hidden || !document.hasFocus()) this.lastFrame = 0;
-        else {
-          if (this.lastFrame && now - this.lastFrame < 1e3) this.remaining -= now - this.lastFrame;
-          this.lastFrame = now;
-          if (this.remaining <= 0) {
-            this.finish(r);
-            return;
-          }
+        if (!this.clock || this.current !== r) return;
+        const left = this.clock.tick(now, !document.hidden && document.hasFocus());
+        if (left === 0) {
+          this.finish(r);
+          return;
         }
-        text("seconds", String(Math.ceil(this.remaining / 1e3)));
-        el("arc").setAttribute("stroke-dashoffset", String(100 * (1 - this.remaining / 15e3)));
+        text("seconds", String(Math.ceil(left / 1e3)));
+        el("arc").setAttribute("stroke-dashoffset", String(100 * (1 - left / 15e3)));
         this.frame = requestAnimationFrame(tick);
       };
       this.frame = requestAnimationFrame(tick);
@@ -452,7 +468,7 @@
     text("lock-label", unlocked ? "Lock" : "Locked");
     const last = s.lastContact ? new Date(s.lastContact) : void 0;
     const recent = last && Date.now() - last.getTime() < 6e4;
-    const connection = !unlocked ? "Locked" : !listening ? "Browser requests off" : recent ? "Browser wallet checked in" : "Waiting for Chrome";
+    const connection = !unlocked ? "Locked" : !listening ? "Browser requests off" : recent ? "Connected" : "Waiting for Chrome";
     text("connection-label", connection);
     button("connection-light").className = "pill" + (listening ? recent ? " on" : " wait" : "");
     if (!unlocked) {

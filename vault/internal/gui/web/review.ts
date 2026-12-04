@@ -1,3 +1,4 @@
+import { ForegroundCountdown } from "./countdown.mjs"
 import type { Request } from "./api"
 import { avatar, button, el, grouped, node, show, text } from "./dom"
 
@@ -17,20 +18,18 @@ export class Review {
   current?: Request
   private armTimer = 0
   private frame = 0
-  private remaining = 0
-  private lastFrame = 0
-  private counting = false
+  private clock?: ForegroundCountdown
   constructor(private accept: (r: Request) => void, private refuse: (r: Request) => void) {
     this.pointer("approve", r => r.kind === "transaction" ? this.count(r) : this.finish(r))
     this.pointer("send-now", r => this.finish(r))
     for (const id of ["reject", "cancel"]) button(id).onclick = () => this.decline()
     document.addEventListener("keydown", e => {
-      if (!this.counting || (e.key !== "Escape" && e.key !== "Enter")) return
+      if (!this.clock || (e.key !== "Escape" && e.key !== "Enter")) return
       e.preventDefault()
       this.decline()
     })
     const focusChanged = () => {
-      this.lastFrame = 0
+      this.clock?.pause()
       this.disarm()
       if (!this.current || document.hidden || !document.hasFocus()) return
       this.arm(this.current)
@@ -59,12 +58,12 @@ export class Review {
     button("send-now").disabled = true
   }
   private arm(r: Request) {
-    const id = this.counting ? "send-now" : "approve"
+    const id = this.clock ? "send-now" : "approve"
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (this.current !== r || document.hidden || (id === "send-now") !== this.counting) return
+      if (this.current !== r || document.hidden || (id === "send-now") !== !!this.clock) return
       clearTimeout(this.armTimer)
       this.armTimer = window.setTimeout(() => {
-        if (this.current === r && !document.hidden && (id === "send-now") === this.counting) button(id).disabled = false
+        if (this.current === r && !document.hidden && (id === "send-now") === !!this.clock) button(id).disabled = false
       }, 1000)
     }))
   }
@@ -72,8 +71,7 @@ export class Review {
     this.disarm()
     cancelAnimationFrame(this.frame)
     this.current = undefined
-    this.counting = false
-    this.lastFrame = 0
+    this.clock = undefined
     for (const id of ["transfer", "review", "count-hint", "review-source"]) text(id, "")
     show("review-card", false)
     show("countdown", false)
@@ -124,9 +122,7 @@ export class Review {
   }
   private count(r: Request) {
     this.disarm()
-    this.counting = true
-    this.remaining = 15000
-    this.lastFrame = 0
+    this.clock = new ForegroundCountdown()
     show("review-card", false)
     show("countdown", true)
     text("count-title", r.transfer ? "Send " + r.transfer.amount + "?" : "Approve this transaction?")
@@ -137,16 +133,11 @@ export class Review {
     button("cancel").focus()
     this.arm(r)
     const tick = (now: number) => {
-      if (!this.counting || this.current !== r) return
-      if (document.hidden || !document.hasFocus()) this.lastFrame = 0
-      else {
-        // A suspended window may skip blur/visibility events on system sleep.
-        if (this.lastFrame && now - this.lastFrame < 1000) this.remaining -= now - this.lastFrame
-        this.lastFrame = now
-        if (this.remaining <= 0) { this.finish(r); return }
-      }
-      text("seconds", String(Math.ceil(this.remaining / 1000)))
-      el("arc").setAttribute("stroke-dashoffset", String(100 * (1 - this.remaining / 15000)))
+      if (!this.clock || this.current !== r) return
+      const left = this.clock.tick(now, !document.hidden && document.hasFocus())
+      if (left === 0) { this.finish(r); return }
+      text("seconds", String(Math.ceil(left / 1000)))
+      el("arc").setAttribute("stroke-dashoffset", String(100 * (1 - left / 15000)))
       this.frame = requestAnimationFrame(tick)
     }
     this.frame = requestAnimationFrame(tick)

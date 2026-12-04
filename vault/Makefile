@@ -78,4 +78,5 @@ gui-bundle: ## Rebuild the embedded desktop script
 
 gui-check: gui-bundle ## Verify the TypeScript and committed desktop bundle
 	cd internal/gui/web && npm ci --ignore-scripts && npm run typecheck
+	node --test internal/gui/testdata/countdown.test.mjs
 	git diff --exit-code -- internal/gui/web/app.js

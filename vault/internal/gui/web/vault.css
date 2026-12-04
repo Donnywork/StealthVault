@@ -27,7 +27,7 @@
 [hidden], .symbols { display: none !important }
 body { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column }
 header, nav { flex: none }
-main { flex: 1; overflow: auto; padding: clamp(20px, 4vw, 40px) max(calc((100vw - 760px) / 2), clamp(16px, 4vw, 38px)) }
+main { flex: 1; overflow: auto; padding: clamp(18px, 3vw, 26px) max(calc((100vw - 760px) / 2), clamp(16px, 4vw, 38px)) }
 h1, h2, p { margin: 0 0 14px }
 h1 { font-size: clamp(25px, 3vw, 32px); letter-spacing: -.035em; line-height: 1.2 }
 h2 { font-size: 21px; letter-spacing: -.015em }
@@ -51,15 +51,15 @@ pre { padding: 12px; border-radius: 8px; background: var(--soft); direction: ltr
 .icon { width: 21px; height: 21px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round }
 .network { text-align: center; color: var(--warn); background: var(--warn-bg); font-weight: 680; padding: 5px }
 .bar, nav { background: var(--soft); border-bottom: 1px solid var(--line) }
-.bar-inner { max-width: 980px; margin: auto; padding: 8px clamp(12px, 4vw, 34px); display: flex; align-items: center; flex-wrap: wrap; gap: 8px }
+.bar-inner { max-width: 980px; margin: auto; padding: 8px clamp(12px, 4vw, 34px); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px }
 .brand, .lock, .pill, .wide, .icon-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px }
 .brand { margin-right: auto; font-size: 20px; letter-spacing: -.035em }
 .brand .icon { color: var(--go); width: 24px; height: 24px }
 .lock, .pill { border-radius: 30px; padding: 6px 13px }
 .lock:disabled { opacity: 1; color: var(--muted); background: transparent; border-color: transparent }
-.pill { border: none; color: var(--muted); background: var(--grey-bg) }
+.pill { justify-self: end; max-width: 100%; border: none; color: var(--muted); background: var(--grey-bg) }
 .pill:disabled { opacity: 1 }
-.pill::before { content: ""; width: 10px; height: 10px; box-sizing: border-box; border: 2px solid currentColor; border-radius: 50% }
+.pill::before { content: ""; flex: none; width: 10px; height: 10px; box-sizing: border-box; border: 2px solid currentColor; border-radius: 50% }
 .pill.wait, .amber, .banner.warn { color: var(--warn); background: var(--warn-bg) }
 .pill.on, .good, .chip.on { color: var(--go); background: var(--green-bg) }
 .pill.wait::before, .pill.on::before { background: currentColor }
@@ -115,7 +115,7 @@ nav [aria-current="page"] { color: var(--go); box-shadow: inset 0 3px var(--go) 
 #review-card { margin-top: 12px }
 .source { margin-bottom: 4px; font-weight: 600 }
 .amount { margin: 10px 0 16px; font-size: clamp(30px, 4vw, 42px); line-height: 1.1; letter-spacing: -.035em; overflow-wrap: anywhere }
-.who, .money-row { padding: 10px 0; border-top: 1px solid var(--line) }
+.who, .money-row { padding: 8px 0; border-top: 1px solid var(--line) }
 .who { justify-content: flex-start; flex-wrap: wrap }
 .who > span:first-child { min-width: 3em; color: var(--muted) }
 .who code { color: var(--ink) }
