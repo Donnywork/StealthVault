@@ -169,25 +169,10 @@ func (a *API) queueBrowser(ctx context.Context, h nmhost.Header, body []byte) (*
 	switch h.Method {
 	case "getAccounts":
 		p = consentRequest(h.ID, "accounts", "Share ordinary account addresses with WalletChan for this unlocked session?\nRequest id: "+h.ID)
-	case envelope.MethodStealthScan:
-		scan, err := envelope.ParseScanRequest(body)
-		if err != nil {
-			return nil, nmhost.Error(h.ID, "invalid", err.Error())
-		}
-		if a.scan == nil {
-			return nil, nmhost.Error(h.ID, "unavailable", "Stealth scanning is unavailable")
-		}
-		var review strings.Builder
-		fmt.Fprintf(&review, "Scan %d announcements and share matching public addresses with WalletChan?\nRequest id: %s", len(scan.Announcements), h.ID)
-		for _, ann := range scan.Announcements {
-			fmt.Fprintf(&review, "\n%s  %x  tag %02x", ann.StealthAddress, []byte(ann.EphemeralPubKey), ann.ViewTag)
-		}
-		p = consentRequest(h.ID, "scan", review.String())
-		p.scan = scan
 	default:
 		var reason string
 		var err error
-		p, reason, err = a.prepare(a.session.Vault, body)
+		p, reason, err = a.prepare(a.session.Vault, body, h.Method)
 		if err != nil {
 			if core.ForcesLock(err) {
 				a.lockSession()
@@ -206,5 +191,24 @@ func (a *API) queueBrowser(ctx context.Context, h nmhost.Header, body []byte) (*
 	if len(a.queue) == 1 && a.notify != nil {
 		a.notify()
 	}
+	return p, nil
+}
+
+func (a *API) prepareScan(body []byte) (*pending, error) {
+	scan, err := envelope.ParseScanRequest(body)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", errBadInput, err)
+	}
+	if a.scan == nil {
+		return nil, errors.New("stealth scanning is unavailable")
+	}
+	var review strings.Builder
+	fmt.Fprintf(&review, "Scan %d announcements and share matching public addresses with WalletChan?\nRequest id: %s", len(scan.Announcements), scan.ID)
+	for _, ann := range scan.Announcements {
+		fmt.Fprintf(&review, "\n%s  %x  tag %02x", ann.StealthAddress, []byte(ann.EphemeralPubKey), ann.ViewTag)
+	}
+	p := consentRequest(scan.ID, "scan", review.String())
+	p.scan = scan
+
 	return p, nil
 }

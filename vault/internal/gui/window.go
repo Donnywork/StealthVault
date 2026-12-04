@@ -43,6 +43,6 @@ func runWindow(api *API, local http.Handler, instance string) error {
 		Title: "StealthVault", Width: 960, Height: 740, MinWidth: 420, MinHeight: 460,
 		URL: "/", DefaultContextMenuDisabled: true,
 	})
-	api.notify = func() { application.InvokeAsync(func() { window.Flash(true) }) }
+	api.notify = func() { application.InvokeAsync(func() { requestAttention(window) }) }
 	return app.Run()
 }

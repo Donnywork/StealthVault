@@ -247,7 +247,7 @@ func (a *API) requests(*http.Request) (any, error) {
 	return out, nil
 }
 
-// submit queues a pasted signTransaction or personal_sign envelope. A request
+// submit queues a pasted signing or scan envelope. A request
 // the vault refuses is answered with its review and the reason, and not queued.
 func (a *API) submit(r *http.Request) (any, error) {
 	v, err := a.vault()
@@ -261,7 +261,13 @@ func (a *API) submit(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", errBadInput, err)
 	}
-	p, refused, err := a.prepare(v, data)
+	var header struct {
+		Method string `json:"method"`
+	}
+	if err := json.Unmarshal(data, &header); err != nil {
+		return nil, fmt.Errorf("%w: %v", errBadInput, err)
+	}
+	p, refused, err := a.prepare(v, data, header.Method)
 	if err != nil {
 		return nil, err
 	}
@@ -284,7 +290,11 @@ func (a *API) enqueue(p *pending) error {
 	return nil
 }
 
-func (a *API) prepare(v *keystore.Vault, data []byte) (*pending, string, error) {
+func (a *API) prepare(v *keystore.Vault, data []byte, method string) (*pending, string, error) {
+	if method == envelope.MethodStealthScan {
+		p, err := a.prepareScan(data)
+		return p, "", err
+	}
 	req, msg, err := envelope.ParseSigningInput(data)
 	if err != nil {
 		return nil, "", fmt.Errorf("%w: %v", signer.ErrInvalid, err)
@@ -371,7 +381,7 @@ func (a *API) complete(p *pending, in Approve, digest [32]byte) (Signed, error) 
 	if p.scan != nil {
 		matches, err := a.scan(a.session.Vault, p.scan)
 		if err != nil {
-			return Signed{}, err
+			return Signed{}, fmt.Errorf("%w: %w", core.ErrRejected, err)
 		}
 		out, err := envelope.EncodeScanResult(in.ID, matches)
 		return Signed{Response: string(out)}, err

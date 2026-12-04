@@ -1,5 +1,12 @@
 .DEFAULT_GOAL := help
 
+# Use the same system webview for checks, PTY subprocesses and desktop builds.
+ifeq ($(shell go env GOHOSTOS),linux)
+ifeq ($(filter -tags%,$(GOFLAGS)),)
+export GOFLAGS := $(strip $(GOFLAGS) -tags=gtk3)
+endif
+endif
+
 RUFF_VERSION := 0.16.2
 TOOL_DIR := .tools/ruff-$(RUFF_VERSION)
 RUFF := $(TOOL_DIR)/bin/ruff

@@ -13,7 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Donnywork/localvault/internal/envelope"
 	"github.com/Donnywork/localvault/internal/ipc"
+	"github.com/Donnywork/localvault/internal/keystore"
 )
 
 func waitReview(t *testing.T, c *client) Request {
@@ -166,5 +168,33 @@ func tsType(t reflect.Type) string {
 		return t.Name()
 	default:
 		return "number"
+	}
+}
+
+func TestPastedScanRequiresItsOwnReview(t *testing.T) {
+	c := newClient(t)
+	c.unlocked()
+	scanned := false
+	c.api.scan = func(_ *keystore.Vault, req *envelope.ScanRequest) ([]envelope.Match, error) {
+		scanned = true
+		if len(req.Announcements) != 0 || req.ID != "scan" {
+			t.Fatal("unexpected scan", req.ID)
+		}
+		return nil, nil
+	}
+	raw := []byte(`{"v":1,"id":"scan","method":"stealthScan","params":{"chainId":11155111,"announcements":[]}}`)
+	var sub Submitted
+	c.call("POST", "/api/requests", raw, 200, &sub)
+	if sub.Request.Kind != "scan" || sub.Request.Browser || !strings.Contains(sub.Request.Review, "0 announcements") {
+		t.Fatal(sub)
+	}
+	c.call("POST", "/api/approve", Approve{ID: "scan", Digest: strings.Repeat("0", 64)}, 422, nil)
+	if scanned {
+		t.Fatal("scanned before local consent")
+	}
+	var out Signed
+	c.call("POST", "/api/approve", Approve{ID: "scan", Digest: sub.Request.Digest, Ticket: sub.Request.Ticket}, 200, &out)
+	if !scanned || !strings.Contains(out.Response, `"matches":[]`) {
+		t.Fatal(out)
 	}
 }

@@ -945,7 +945,7 @@ Signed transactions remain available from History.
 
 Accounts creates ordinary accounts and stealth profiles and shows public
 meta-addresses. Settings edits the signing limits and controls WalletChan
-listening. Browser and pasted requests share the queue. Account disclosure
+listening. Browser and pasted requests share the signing and stealth-scan queue. Account disclosure
 requires session consent and each stealth scan requires a local review.
 Locking closes the socket and clears the displayed vault data. The host must
 already be registered for WalletChan to connect (installer work is P12).

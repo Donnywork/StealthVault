@@ -61,9 +61,8 @@ The terminal-only build has a dependency test for HTTP, TLS, RPC, p2p and
 process-spawning packages.
 
 Linux desktop builds require GTK 3 and WebKitGTK 4.1 development packages
-(`libgtk-3-dev libwebkit2gtk-4.1-dev` on Ubuntu). For raw Go commands and
-`make check` on Linux, set `GOFLAGS=-tags=gtk3`. The desktop build and
-release targets select these tags automatically.
+(`libgtk-3-dev libwebkit2gtk-4.1-dev` on Ubuntu). The Makefile selects the GTK 3 build tag. For raw Go commands on Linux,
+set `GOFLAGS=-tags=gtk3`.
 
 ### Development checks
 
