@@ -53,10 +53,17 @@ folder and run it once to create `svault.com` alongside it. In PowerShell,
 run `.\svault.com tui` to start a terminal session, or use
 `.\svault-nogui.exe tui` for the standalone console build.
 
-The desktop window serves embedded assets and its JSON API in-process. Settings
-can enable the local WalletChan socket while the vault is unlocked. Use
-Requests to review an incoming or pasted request, Accounts to manage public
-addresses and stealth profiles, and History to recover signed transactions.
+The desktop window serves embedded assets and its JSON API in-process. Home
+shows your accounts and their receiving addresses. Choose **Receive** to show
+a locally generated QR code, or **Paste a request** to review a request from
+your browser wallet. For incoming requests, choose **Review** on the waiting
+banner. Sending starts a 15-second countdown. **Cancel**, Enter or Escape
+refuses the transaction. History keeps the signed transaction and its reply.
+
+Open **Settings → Browser connection** to accept requests while unlocked.
+Under **Settings → Appearance**, choose **Match this computer**, **Light** or
+**Dark**. The choice applies immediately and is remembered when you next open
+StealthVault.
 The terminal-only build has a dependency test for HTTP, TLS, RPC, p2p and
 process-spawning packages.
 
