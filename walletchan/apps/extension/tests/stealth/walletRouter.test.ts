@@ -131,7 +131,7 @@ test("wallet-only route, RPC opt-in, deployment checks, explicit lookup and disa
   assert.equal(found.data.metaAddress, `st:eth:${meta}`);
   const registered = await route("registration", { recipient: REGISTRY });
   assert.equal(registered.data, `st:eth:${meta}`);
-  assert.deepEqual(registryBlockTags, ["latest", "finalized"]);
+  assert.deepEqual(registryBlockTags, ["latest", "latest"]);
   registeredKeys = "0x";
   assert.deepEqual(await route("registration"), { success: true, data: null });
   assert.equal((await route("lookup", { recipient: account.address })).success, false);
@@ -252,4 +252,168 @@ test("opt a matched address into the dapp picker, reject revoked prompts and del
   assert.deepEqual((local["sigResult:s1"] as any).result,{success:true,signature});
   assert.deepEqual(local.pendingSignatureRequests,[]);
   assert.equal((await route("submitDappMessage",{...fields,response})).success,false);
+});
+
+test("a registered account pairs once, discovers a private payment with the desktop closed, and deletes its key on disable", async (t) => {
+  const { setCachedVaultKey } = await import("../../src/chrome/sessionCache");
+  const { bytesToHex, encodeEventTopics, hexToBytes, numberToHex } = await import("viem");
+  const { announcerAbi, ANNOUNCER } = await import("../../src/chrome/stealth/deployment");
+  const { viewingCode } = await import("../../src/chrome/stealth/viewingKey");
+  const vector = vectors.vectors[0];
+  const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  setCachedPasswordType("master");
+  setCurrentSessionId("browser-scan-test");
+  setCachedVaultKey(key);
+  const head = ANNOUNCER_START_BLOCK + 10;
+  const hash = "0x" + "ac".repeat(32);
+  local.accounts = [account];
+  local.stealthV1 = { ...decodeStealthState(undefined), enabled: true, rpcUrl: endpoint, networkId: "scan" };
+  let registered = false;
+  let pairingCode = "", ports = 0, requests = 0, disconnected = 0;
+  let rpcFailure = false;
+  let onPairRequest: (() => void) | undefined;
+  let holdRegistry: (() => Promise<void>) | undefined;
+  const secret = hexToBytes(vector.viewingPrivateKey as Hex);
+  t.mock.method(globalThis, "fetch", async (url: URL, init: RequestInit) => {
+    assert.equal(String(url), endpoint);
+    requests++;
+    if (rpcFailure) throw new TypeError("Failed to fetch");
+    assert.ok(!String(init.body).includes(vector.viewingPrivateKey.slice(2)));
+    const { method, id, params } = JSON.parse(String(init.body));
+    if (method === "eth_call" && holdRegistry) await holdRegistry();
+    let result: unknown;
+    switch (method) {
+      case "eth_chainId": result = "0xaa36a7"; break;
+      case "eth_getCode": result = params[0].toLowerCase() === REGISTRY.toLowerCase() ? runtimes.registry : runtimes.announcer; break;
+      case "eth_call": result = params[0].to.toLowerCase() === REGISTRY.toLowerCase()
+        ? encodeAbiParameters([{ type: "bytes" }], [registered ? meta : "0x"])
+        : encodeAbiParameters([{ type: "uint256" }], [0n]); break;
+      case "eth_getBlockByNumber": {
+        const n = params[0].startsWith("0x") ? Number(BigInt(params[0])) : head;
+        result = { number: numberToHex(n), timestamp: numberToHex(n * 12), hash, transactions: [] };
+        break;
+      }
+      case "eth_blockNumber": result = numberToHex(head); break;
+      case "eth_getBalance": result = "0x4"; break;
+      case "eth_getLogs":
+        result = [{ address: ANNOUNCER, blockHash: hash, blockNumber: numberToHex(head),
+          transactionHash: hash, logIndex: "0x0", removed: false,
+          topics: encodeEventTopics({ abi: announcerAbi, eventName: "Announcement", args: {
+            schemeId: 1n, stealthAddress: vector.stealthAddress as Hex, caller: account.address as Hex } }),
+          data: encodeAbiParameters([{ type: "bytes" }, { type: "bytes" }], [vector.ephemeralPublicKey as Hex, vector.viewTag as Hex]) }];
+        break;
+      default: throw new Error("Unexpected RPC " + method);
+    }
+    return Response.json({ jsonrpc: "2.0", id, result });
+  });
+  let receiver: (message: unknown) => void;
+  Object.assign(chrome.runtime, { connectNative: () => {
+    ports++;
+    return { onMessage: { addListener: (f: typeof receiver) => { receiver = f; } }, onDisconnect: { addListener() {} }, disconnect() { disconnected++; },
+      postMessage: async (request: { id: string; method: string; params: { recipient: string } }) => {
+        const profile = "st:eth:" + meta.toLowerCase();
+        let result;
+        if (request.method === "walletAccounts") result = { shared: [account.address], profiles: { [account.address]: profile } };
+        else {
+          assert.equal(request.method, "pairViewingKey");
+          if (onPairRequest) { onPairRequest(); return; }
+          const der = Uint8Array.from(atob(request.params.recipient), c => c.charCodeAt(0));
+          assert.equal(viewingCode(await crypto.subtle.digest("SHA-256", der)), pairingCode);
+          const pub = await crypto.subtle.importKey("spki", der, { name: "RSA-OAEP", hash: "SHA-256" }, false, ["encrypt"]);
+          const label = new TextEncoder().encode(`stealthvault/viewing/v1/${request.id}/${account.address}/${profile}`);
+          const ciphertext = await crypto.subtle.encrypt({ name: "RSA-OAEP", label }, pub, new Uint8Array(secret));
+          result = { metaAddress: profile, ciphertext: Buffer.from(ciphertext).toString("base64") };
+        }
+        receiver({ v: 1, id: request.id, result });
+      } };
+  } });
+  assert.equal((await route("prepareWalletScan", {}, false)).error, "Unauthorized");
+  assert.equal((await route("prepareWalletScan")).success, false);
+  registered = true;
+  const initial = (await route("prepareWalletScan")).data;
+  const waiting = new Promise<void>(resolve => { onPairRequest = resolve; });
+  const transfer = route("enableWalletScan", { code: initial.code });
+  await waiting;
+  const pending = (await route("state")).data.pairing;
+  assert.deepEqual(pending, { code: initial.code, expires: initial.expires, waitingForDesktop: true });
+  assert.equal((await route("cancelWalletScanPairing", { code: initial.code })).success, true);
+  assert.equal((await transfer).success, true);
+  assert.equal(disconnected, 1);
+  assert.equal((await route("state")).data.pairing, undefined);
+  assert.equal((await route("enableWalletScan", { code: initial.code })).success, false);
+  onPairRequest = undefined;
+  const preparation = await route("prepareWalletScan");
+  assert.equal(preparation.success, true, preparation.error);
+  pairingCode = preparation.data.code;
+  assert.equal((await route("enableWalletScan", { code: "wrong" })).success, false);
+  const enabled = await route("enableWalletScan", { code: pairingCode });
+  assert.equal(enabled.success, true, enabled.error);
+  const view = (await route("state")).data;
+  assert.ok(view.walletScan && !JSON.stringify(view).includes("ciphertext"));
+  assert.ok(!JSON.stringify(local.stealthV1).includes(bytesToHex(secret).slice(2)));
+  const { registerBrowserScans } = await import("../../src/chrome/stealth/browserScanAlarm");
+  let onAlarm!: (alarm: { name: string }) => Promise<void>;
+  let created!: (name: string) => void;
+  const scheduled = new Promise<string>(resolve => { created = resolve; });
+  Object.assign(chrome, { alarms: {
+    onAlarm: { addListener: (f: typeof onAlarm) => { onAlarm = f; } },
+    get: async () => undefined,
+    create: async (name: string, options: { periodInMinutes: number }) => {
+      assert.equal(options.periodInMinutes, 1);
+      created(name);
+    },
+  } });
+  registerBrowserScans();
+  const alarm = { name: await scheduled };
+  setCachedPasswordType("agent");
+  await onAlarm(alarm);
+  assert.equal((local.stealthV1 as { matches: unknown[] }).matches.length, 0);
+  setCachedPasswordType("master");
+  await onAlarm(alarm);
+  const scanned = (await route("state")).data;
+  assert.equal(scanned.matches.length, 1);
+  assert.equal(scanned.matches[0].stealthAddress.toLowerCase(), vector.stealthAddress.toLowerCase());
+  assert.equal(scanned.walletScan.checkpoint, head);
+  assert.equal(ports, 2);
+  assert.equal((await route("scanInWallet")).data.done, true);
+  const checkedAt = (await route("state")).data.walletScan.checkedAt;
+  rpcFailure = true;
+  await onAlarm(alarm);
+  const failed = (await route("state")).data.walletScan;
+  assert.equal(failed.issue, "check");
+  assert.equal(failed.checkedAt, checkedAt);
+  rpcFailure = false;
+  await onAlarm(alarm);
+  assert.equal((await route("state")).data.walletScan.issue, undefined);
+  registered = false;
+  await onAlarm(alarm);
+  assert.equal((await route("state")).data.walletScan.issue, "registration");
+  registered = true;
+  let release!: () => void;
+  const blocked = new Promise<void>(resolve => { release = resolve; });
+  let entered!: () => void;
+  const started = new Promise<void>(resolve => { entered = resolve; });
+  holdRegistry = () => { entered(); return blocked; };
+  const active = route("scanInWallet");
+  await started;
+  assert.equal((await route("pauseWalletScan")).success, true);
+  release();
+  assert.equal((await active).success, false);
+  const paused = (await route("state")).data.walletScan;
+  assert.equal(paused.paused, true);
+  assert.equal(paused.checkpoint, head);
+  const before = requests;
+  await onAlarm(alarm);
+  assert.equal(requests, before);
+  holdRegistry = undefined;
+  assert.equal((await route("resumeWalletScan")).success, true);
+  await onAlarm(alarm);
+  assert.equal((await route("state")).data.walletScan.issue, undefined);
+  assert.equal((await route("configure", { enabled: false })).success, true);
+  const offline = requests;
+  assert.equal((await route("disableWalletScan")).success, true);
+  assert.equal((await route("scanInWallet")).success, false);
+  assert.equal(requests, offline);
+  assert.deepEqual((local.stealthV1 as { viewingScanners: unknown[] }).viewingScanners, []);
+  assert.equal((await route("state")).data.matches.length, 1);
 });

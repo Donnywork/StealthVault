@@ -91,7 +91,11 @@ function fixture() {
               ? "0xef0100" + delegate.slice(2)
               : undefined
             : "0x1234",
-    getBlock: async () => ({ baseFeePerGas: 100n, gasLimit: 1000000n, gasUsed: 500000n }),
+    getBlock: async ({ blockNumber, blockTag }: { blockNumber?: bigint; blockTag?: string } = {}) => {
+      assert.notEqual(blockTag, "finalized", "private sends settle on inclusion");
+      const number = blockNumber ?? 120n;
+      return { number, hash: numberToHex(number, { size: 32 }), baseFeePerGas: 100n, gasLimit: 1000000n, gasUsed: 500000n };
+    },
     call: async () => ({ data: numberToHex(1n, { size: 32 }) }),
     estimateMaxPriorityFeePerGas: async () => 5n,
     estimateGas: async () => 30000n,
@@ -130,6 +134,7 @@ function fixture() {
       const r = {
         transactionHash: hash,
         blockNumber: BigInt(120 + payloads.length),
+        blockHash: numberToHex(120 + payloads.length, { size: 32 }),
         gasUsed: 21000n,
         effectiveGasPrice: 100n,
         from: signer.address,
@@ -141,7 +146,10 @@ function fixture() {
       if (options.interruptOnce === payloads.length - 1) throw Error("response lost");
       return hash;
     },
-    waitForTransactionReceipt: async ({ hash }: { hash: Hex }) => receipts.get(hash),
+    waitForTransactionReceipt: async ({ hash, confirmations }: { hash: Hex; confirmations: number }) => {
+      assert.equal(confirmations, 1);
+      return receipts.get(hash);
+    },
   };
   const client = api as unknown as StealthClient;
   const effects = {
@@ -189,6 +197,23 @@ test("ordered send journals each leg, stops on revert, and only retries the fail
     [draft.stealthAddress, token, token, ANNOUNCER].map((s) => s.toLowerCase()),
   );
 });
+test("a receipt from a replaced block does not advance a payment or repost the funded step", async () => {
+  const f = fixture(), draft = await f.prepare();
+  const getBlock = f.api.getBlock;
+  f.api.getBlock = async args => {
+    const block = await getBlock(args);
+    return args?.blockNumber === undefined ? block : { ...block, hash: numberToHex(0, { size: 32 }) };
+  };
+  const pending = await runSend(f.client, draft, f.effects);
+  assert.equal(pending.steps[0].status, "pending");
+  assert.equal(f.payloads.length, 1);
+  f.api.getBlock = getBlock;
+  const done = await runSend(f.client, pending, f.effects);
+  assert.equal(done.status, "confirmed");
+  assert.equal(f.payloads.length, draft.steps.length);
+  assert.equal(f.payloads.filter(p => p.to.toLowerCase() === draft.stealthAddress.toLowerCase()).length, 1);
+});
+
 test("accepted POST with lost response and crash before dispatch both resume without duplicate funding", async () => {
   for (const before of [true, false]) {
     const f = fixture(),

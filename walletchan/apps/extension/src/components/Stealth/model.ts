@@ -26,7 +26,7 @@ export type VaultRequest = {
   uncertainHash?: string;
 };
 export type ScanResult =
-  { done: true; throughBlock: number } | { more: true; throughBlock: number } | { id: string; envelope: string; throughBlock: number };
+  { done: true; throughBlock: number; fromBlock?: number } | { more: true; throughBlock: number } | { id: string; envelope: string; throughBlock: number };
 export function completedScanMessage(finalizedBlock: number, firstBlock: number | null, appliedResponse: boolean) {
   const end = finalizedBlock.toLocaleString();
   if (appliedResponse) return `StealthVault response applied. Scan finished through finalized Sepolia block ${end}.`;

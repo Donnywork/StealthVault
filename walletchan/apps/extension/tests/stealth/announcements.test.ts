@@ -22,13 +22,12 @@ import {
   ANNOUNCER,
   ANNOUNCER_START_BLOCK as START,
   PINNED_TOKEN,
-  REGISTRY,
   announcerAbi,
 } from "../../src/chrome/stealth/deployment";
 import type { StealthClient } from "../../src/chrome/stealth/rpc";
 import { RpcResponseError } from "../../src/chrome/network/rpcClient";
 
-import { firstScanBlock, scanAction } from "../../src/chrome/stealth/scanActions";
+import { scanAction } from "../../src/chrome/stealth/scanActions";
 import { decodeStealthState } from "../../src/chrome/stealth/repository";
 import type { StealthSession } from "../../src/chrome/stealth/session";
 
@@ -79,8 +78,9 @@ function fixture(initialLogs: ReturnType<typeof event>[], head = START + 10) {
     getCode: async ({ address }: { address: Address }) =>
       address === ANNOUNCER ? runtime.announcer : runtime.registry,
     getChainId: async () => 11155111,
-    getBlock: async ({ blockNumber }: { blockNumber?: bigint }) => ({
+    getBlock: async ({ blockNumber }: { blockNumber?: bigint; blockTag?: string }) => ({
       number: blockNumber ?? BigInt(head),
+      timestamp: (blockNumber ?? BigInt(head)) * 12n,
       hash: blockHash,
     }),
     getBlockNumber: async () => BigInt(head),
@@ -176,6 +176,7 @@ test("split repeated addresses without skipping later logs from the same block, 
   assert.equal(match.metadata, metadata(unknown));
   f.raw.getBlock = async ({ blockNumber }) => ({
     number: blockNumber ?? BigInt(START + 100),
+    timestamp: 1n,
     hash: blockHash,
   });
   const second = pending(await prepareScanBatch(f.client, START, first.nextCursor));
@@ -233,6 +234,7 @@ test("reject unrelated, duplicate, malformed or stale results before balance RPC
   assert.throws(() => assertPendingScan({ ...p, rows: [{ ...p.rows[0], viewTag: 134 }] }));
   f.raw.getBlock = async () => ({
     number: BigInt(p.endBlock),
+    timestamp: 1n,
     hash: ("0x" + "11".repeat(32)) as Hex,
   });
   await assert.rejects(finishScanBatch(f.client, p, reply(p), [account]), /snapshot changed/);
@@ -316,25 +318,81 @@ test("store only tag and digest of oversized announcements until the vault ident
   );
 });
 
-test("a new scan starts at the earliest confirmed local registration, with full history for restored accounts", async () => {
-  const first = numberToHex(1n, { size: 32 }),
-    second = numberToHex(2n, { size: 32 });
-  const client = {
-    getTransactionReceipt: async ({ hash }: { hash: Hex }) => ({
-      from: hash === first ? account : unknown,
-      to: REGISTRY,
-      status: "success",
-      transactionHash: hash,
-      blockNumber: BigInt(START + (hash === first ? 300 : 200)),
-    }),
-  } as unknown as StealthClient;
-  const rows = [
-    { account, from: account, hash: first, kind: "register", status: "confirmed", nonce: 1 },
-    { account: unknown, from: unknown, hash: second, kind: "register", status: "confirmed", nonce: 0 },
-  ] as const;
-  assert.equal(await firstScanBlock(client, [account, unknown], [...rows]), START + 200);
-  assert.equal(await firstScanBlock(client, [account, unknown], [rows[0]]), START);
-  assert.equal(await firstScanBlock(client, [account], [{ ...rows[0], status: "reverted" }]), START);
+test("default scan reads the chain tip first and stops at the exact 7-day boundary", async () => {
+  const head = START + 500_000, floor = head - 50_400;
+  const finalized = head - 10;
+  const f = fixture([event(head - 3, 0), event(head - 20, 1), event(head - 30, 2, unknown),
+    event(floor, 0), event(floor - 1, 1)], head);
+  const tags: string[] = [];
+  f.raw.getBlock = async ({ blockNumber, blockTag }) => {
+    if (blockTag) tags.push(blockTag);
+    const n = blockNumber ?? BigInt(blockTag === "finalized" ? finalized : head);
+    return { number: n, hash: blockHash, timestamp: n * 12n };
+  };
+  const blocks: number[] = [];
+  let part = pending(await prepareScanBatch(f.client, null));
+  assert.equal(part.startCursor.recent?.floorBlock, floor);
+  for (;;) {
+    assertPendingScan(part);
+    blocks.push(...part.rows.map(r => r.blockNumber));
+    if (!part.nextCursor) break;
+    part = pending(await prepareScanBatch(f.client, null, part.nextCursor));
+  }
+  assert.deepEqual(tags, ["latest", "finalized"]);
+  assert.deepEqual(blocks, [head - 20, head - 30, floor]);
+  assert.equal(part.endBlock, finalized);
+  assert.equal(f.ranges[0][1], head);
+  assert.equal(f.ranges.at(-1)?.[0], floor);
+  f.ranges.slice(1).forEach((range, i) => assert.equal(range[1], f.ranges[i][0] - 1));
+  // The former unfinalized announcement is eligible on the next scan.
+  f.raw.getBlock = async ({ blockNumber }) => {
+    const n = blockNumber ?? BigInt(head);
+    return { number: n, hash: blockHash, timestamp: n * 12n };
+  };
+  const update = pending(await prepareScanBatch(f.client, null, null, finalized));
+  assert.deepEqual(update.rows.map(r => r.blockNumber), [head - 3]);
+});
+
+test("a skipped slot at the 7-day boundary excludes the last older block", async () => {
+  const head = START + 500_000, floor = head - 50_400 + 1;
+  const f = fixture([], head);
+  f.raw.getBlock = async ({ blockNumber }) => {
+    const n = blockNumber ?? BigInt(head);
+    return { number: n, hash: blockHash, timestamp: n * 12n + (n >= BigInt(floor) ? 24n : 0n) };
+  };
+  const batch = pending(await prepareScanBatch(f.client, null));
+  assert.equal(batch.startCursor.recent?.floorBlock, floor);
+});
+
+test("recent scan resumes duplicate addresses within one block with a restricted provider", async () => {
+  const head = START + 4000;
+  const f = fixture([event(head, 1), event(head, 2), event(head - 1, 1, unknown)], head);
+  f.limit(10);
+  const first = pending(await prepareScanBatch(f.client, null));
+  assertPendingScan(first);
+  assert.deepEqual(first.rows.map(r => r.logIndex), [1]);
+  assert.ok(first.nextCursor);
+  assert.ok(first.nextCursor.recent!.rangeSize <= 10);
+  const second = pending(await prepareScanBatch(f.client, null, first.nextCursor));
+  assertPendingScan(second);
+  assert.deepEqual(second.rows.map(r => [r.blockNumber, r.logIndex]), [[head, 2], [head - 1, 1]]);
+  assert.throws(() => assertPendingScan({ ...first, nextCursor: { ...first.nextCursor,
+    recent: { ...first.nextCursor!.recent, floorBlock: START + 1 } } }));
+});
+
+test("an old automatic deployment cursor starts a recent scan without advancing the checkpoint", async () => {
+  const head = START + 500_000;
+  const f = fixture([], head), state = decodeStealthState(undefined);
+  state.cursor = { nextBlock: START + 480, endBlock: head - 500, endHash: blockHash, afterLogIndex: -1 };
+  state.startBlock = START;
+  const session = { account: { type: "localVault" }, state, client: () => f.client,
+    current: async () => state, update: async (change: (s: typeof state) => void) => change(state) } as unknown as StealthSession;
+  const result = await scanAction(session, { action: "scan" });
+  assert.ok("more" in result);
+  assert.equal(f.ranges[0][1], head);
+  assert.equal(state.cursor?.recent?.floorBlock, head - 50_400);
+  assert.equal(state.checkpoint, null);
+  assert.equal(state.startBlock, null);
 });
 
 test("a full history search needs no block input and empty ranges advance without a StealthVault exchange", async () => {
@@ -363,6 +421,7 @@ test("large empty ranges persist a continuation and resume without rereading the
   const f = fixture([], head);
   const state = decodeStealthState(undefined);
   state.startBlock = START;
+  state.scanMode = "history";
   const session = {account: {type: "localVault"}, state, client: () => f.client, current: async () => state,
     update: async (change: (s: typeof state) => void) => change(state)} as unknown as StealthSession;
   const part = await scanAction(session, {action: "scan"});

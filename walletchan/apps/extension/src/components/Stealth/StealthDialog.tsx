@@ -224,7 +224,7 @@ export function StealthDialog({
                   </Button>
                 )}
                 {page === "Network" && <Network key={state.rpcUrl} state={state} wallet={wallet} />}
-                {page === "Scan" && state.enabled && <Scan wallet={wallet} state={state} />}
+                {page === "Scan" && (state.enabled || state.walletScan || state.pairing) && <Scan wallet={wallet} state={state} />}
                 {page === "Receive" && (
                   <Receive wallet={wallet} state={state} onlyRegistration owner={account.address} />
                 )}

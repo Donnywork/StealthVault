@@ -2,6 +2,7 @@ import { getAddress, parseTransaction, type Address } from "viem";
 import { getAccountById } from "../accountStorage";
 import { assertLocalAccountEffectBinding } from "../accounts/localEffectBoundary";
 import { captureLocalVaultSession } from "../localVault/authority";
+import { pendingViewingPair } from "./viewingPair";
 import { paymentProof } from "./paymentProof";
 import { publicSend } from "./send";
 import { publicScanBatch } from "./scanState";
@@ -40,7 +41,9 @@ export async function openStealthSession(accountId: unknown) {
 
 export type StealthSession = Awaited<ReturnType<typeof openStealthSession>>;
 
-export function walletStateView({ state, address, account, auth }: StealthSession) {
+export function walletStateView(session: StealthSession) {
+  const { state, address, account, auth } = session;
+  const scan = state.viewingScanners?.find(r => account.type === "localVault" && r.accountId === account.id && r.address === address);
   const sameOwner = (row: { account: string }) => row.account.toLowerCase() === address.toLowerCase();
   const draft = state.vaultDrafts.find(
     (d) =>
@@ -65,16 +68,21 @@ export function walletStateView({ state, address, account, auth }: StealthSessio
   );
   return {
     receivedProofs,
+    pairing: pendingViewingPair(session),
+    walletScan: scan ? {
+      meta: scan.meta, checkedAt: scan.checkedAt, paused: scan.paused, issue: scan.issue,
+      nextBlock: scan.cursor?.nextBlock, recent: scan.cursor?.recent, checkpoint: scan.checkpoint,
+    } : undefined,
     enabled: state.enabled,
     rpcUrl: state.rpcUrl,
-    startBlock: state.startBlock,
+    startBlock: state.scanMode === "history" ? state.startBlock : null,
     checkpoint: state.checkpoint,
     pendingScan:
       account.type === "localVault" && state.pendingScan ? publicScanBatch(state.pendingScan) : null,
-    hasMoreScanBlocks: account.type === "localVault" && !!state.cursor,
+    hasMoreScanBlocks: account.type === "localVault" && !!state.cursor && (state.scanMode === "history" || !!state.cursor.recent),
     scanProgress:
-      account.type === "localVault" && state.cursor
-        ? { nextBlock: state.cursor.nextBlock, endBlock: state.cursor.endBlock }
+      account.type === "localVault" && state.cursor && (state.scanMode === "history" || state.cursor.recent)
+        ? { nextBlock: state.cursor.nextBlock, endBlock: state.cursor.endBlock, recent: state.cursor.recent }
         : null,
     matches,
     pendingSends: state.pendingSends.filter((s) => s.accountId === account.id).map(publicSend),

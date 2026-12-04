@@ -14,6 +14,7 @@ import AppearanceSettings from "./AppearanceSettings";
 import AccountsSettings, { type AccountsSettingsProps } from "./AccountsSettings";
 import ClearChatHistoryDialog from "./ClearChatHistoryDialog";
 import SoundsSettings from "./SoundsSettings";
+import { TerminalModeSetting } from "./TerminalModeSetting";
 import ClearSigningSettings from "./ClearSigningSettings";
 import EnsBrowsingSettings from "./EnsBrowsingSettings";
 import SecuritySettings from "./SecuritySettings";
@@ -250,6 +251,8 @@ function Settings({
     body = <SoundsSettings onBack={() => setTab("main")} />;
   } else if (tab === "explorerEnhancements") {
     body = <ExplorerEnhancementsSettings onBack={() => setTab("main")} />;
+  } else if (tab === "terminalMode") {
+    body = <TerminalModeSetting onBack={() => returnFromLeaf("terminalMode")} />;
   } else if (tab === "clearSigning") {
     body = (
       <ClearSigningSettings

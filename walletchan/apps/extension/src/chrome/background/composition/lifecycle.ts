@@ -1,5 +1,7 @@
 import { registerIdentityPorts } from "../lifecycle/identityPorts";
 import { startBunkerReconciliation } from "../../safeBunker/reconciliation";
+import { registerBrowserScans } from "../../stealth/browserScanAlarm";
+import { registerVaultHeartbeat } from "../../localVault/heartbeat";
 import { registerStealthRegistrationTracking } from "../../stealth/registrationTracking";
 import { migrateTabAccountStorage } from "../../accounts/tabSelectionRepository";
 /** Chrome listener registration and immediate startup composition. */
@@ -96,6 +98,8 @@ export function registerBackgroundLifecycle(
   startSafeSync();
   startBunkerReconciliation();
   registerStealthRegistrationTracking();
+  registerVaultHeartbeat();
+  registerBrowserScans();
   registerStorageAuthLockLifecycle({
     storageOnChanged: chrome.storage.onChanged as any,
     autoLockStorageKey: AUTO_LOCK_STORAGE_KEY,

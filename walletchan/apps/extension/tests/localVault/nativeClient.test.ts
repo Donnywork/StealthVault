@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { connectNativeVault, NativeVaultClient } from "../../src/chrome/localVault/nativeClient";
+import { connectNativeVault, DesktopVaultError, NativeVaultClient } from "../../src/chrome/localVault/nativeClient";
 
 function fixture(name: string) {
   return JSON.parse(readFileSync(new URL(`../../../../../fixtures/envelope/${name}.json`, import.meta.url), "utf8"));
@@ -37,10 +37,23 @@ test("matches concurrent replies by ID and transports the shared envelopes as ob
   assert.deepEqual(JSON.parse(await b), fixture("getAccounts.response"));
 });
 
+test("a five-minute review timeout closes its port without resending", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { client, sent, closed } = mockPort();
+  const waiting = assert.rejects(client.review(c => c.ping()), (err: unknown) =>
+    err instanceof DesktopVaultError && err.code === "timeout");
+  t.mock.timers.tick(299999);
+  assert.equal(closed(), 0);
+  t.mock.timers.tick(1);
+  await waiting;
+  assert.equal(closed(), 1);
+  assert.equal(sent.length, 1);
+});
+
 test("reports protocol error codes per request and leaves other requests pending", async () => {
   const { client, reply } = mockPort();
   const waiting = send(client, { ...ping, id: "still_waiting" });
-  for (const code of ["unavailable", "locked", "rejected", "refused", "invalid", "busy", "internal", "future"]) {
+  for (const code of ["browser_off", "unavailable", "locked", "rejected", "refused", "invalid", "busy", "internal", "future"]) {
     const error = code === "future" ? { ...ping, error: { code, message: "Future error" } } : fixture(`error-${code}.response`);
     const request = send(client, { ...ping, id: error.id });
     reply({ v: 1, id: error.id, error: error.error });
@@ -141,4 +154,48 @@ test("permission denial or leaving during the prompt never starts the host", asy
   assert.deepEqual(hosts, []);
   (await connectNativeVault(new AbortController().signal)).close();
   assert.deepEqual(hosts, ["com.donnywork.stealthvault"]);
+});
+
+test("heartbeat accepts only enrolled public profiles and sends exact Sepolia base units", async () => {
+  const { client, sent, reply } = mockPort();
+  const balance = fixture("walletBalances.request");
+  const { account, ethWei, usdcUnits } = balance.params;
+  const meta = "st:eth:0x" +
+    "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798" +
+    "02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5";
+  const report = (result: object) => {
+    const promise = client.reportWalletAccounts([account]);
+    reply({ v: 1, id: sent.at(-1)!.id, result });
+    return promise;
+  };
+  assert.deepEqual(await report({}), { shared: [], profiles: {} });
+  assert.deepEqual(await report({ shared: [account], profiles: { [account]: meta } }), { shared: [account], profiles: { [account]: meta } });
+  await assert.rejects(report({ profiles: { [account]: meta } }), /Unexpected public profile/);
+  await assert.rejects(report({ shared: [account], profiles: { [account]: "private-key" } }), /public profile/);
+  const sentBalance = client.reportBalance(account, BigInt(ethWei), BigInt(usdcUnits));
+  assert.deepEqual(sent.at(-1), { ...balance, id: sent.at(-1)!.id });
+  reply({ v: 1, id: sent.at(-1)!.id, result: {} });
+  await sentBalance;
+});
+
+test("account holdings use the saved Sepolia portfolio and only this owner's distinct private addresses", async () => {
+  const { accountHoldings } = await import("../../src/chrome/localVault/holdings");
+  const { params, ...header } = fixture("walletBalances-holdings.request");
+  const { tokens, privateAddresses, scanBlock, portfolioAt } = params.holdings;
+  const [row] = tokens;
+  const [received] = privateAddresses;
+  const match = { account: params.account, stealthAddress: received.address, blockNumber: received.block,
+    balances: received.balances.map((b: { asset: string; units: string }) => ({ asset: b.asset, amount: b.units })) };
+  const state = { matches: [match, match, { ...match, account: received.address }], checkpoint: scanBlock };
+  const token = { contractAddress: row.asset, symbol: row.symbol, decimals: row.decimals, balance: "1.2345e2", chainId: 11155111,
+    name: "Test", balanceFormatted: "", priceUsd: 0, valueUsd: 0 };
+  const portfolio = { tokens: [token, { ...token, chainId: 1 }], timestamp: portfolioAt };
+  const report = accountHoldings(params.account, true, state, portfolio);
+  assert.deepEqual(report, params.holdings);
+  assert.equal(accountHoldings(params.account, false, state, portfolio).privateAddresses, undefined);
+  const { client, sent, reply } = mockPort();
+  const done = client.reportBalance(params.account, BigInt(params.ethWei), BigInt(params.usdcUnits), report);
+  assert.deepEqual(sent.at(-1), { ...header, id: sent.at(-1)!.id, params });
+  reply({ v: 1, id: sent.at(-1)!.id, result: {} });
+  await done;
 });

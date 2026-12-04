@@ -22,6 +22,9 @@ import { parseMetaAddress } from "./sdk";
 import { assertTokenTransferSimulation } from "./tokenPreflight";
 import { REGISTER_GAS_CEILING, STEALTH_WITHDRAW_GAS_CEILING } from "./gasPolicy";
 
+import { checkMinedReceipt, type VaultReceipt } from "./receipt";
+export type { VaultReceipt } from "./receipt";
+
 import { swapCall, type SwapIntent } from "./swap";
 
 export type StealthVaultIntent =
@@ -246,18 +249,7 @@ export async function verifyAndBroadcastStealthVaultRequest(
   throw new Error(`Submission outcome unknown. Check the saved transaction hash ${response.hash}.`);
 }
 
-export type VaultReceipt =
-  | { status: "confirmed" | "reverted" }
-  | { status: "pending"; receipt: "missing" | "noncanonical" }
-  | {
-      status: "pending";
-      receipt: "mined";
-      execution: "success" | "reverted";
-      blockNumber: string;
-      finalizedBlock: string;
-    };
-
-export async function stealthVaultReceipt(client: StealthClient, hash: Hex): Promise<VaultReceipt> {
+export async function stealthVaultReceipt(client: StealthClient, hash: Hex, kind: StealthVaultIntent["kind"]): Promise<VaultReceipt> {
   if ((await client.getChainId()) !== sepolia.id)
     throw new Error("The stealth RPC must serve Ethereum Sepolia");
   const receipt = await client.getTransactionReceipt({ hash }).catch((error) => {
@@ -267,35 +259,5 @@ export async function stealthVaultReceipt(client: StealthClient, hash: Hex): Pro
   if (!receipt) return { status: "pending", receipt: "missing" };
   if (receipt.transactionHash.toLowerCase() !== hash.toLowerCase())
     throw new Error("The RPC returned a receipt for another transaction");
-  if (
-    typeof receipt.blockNumber !== "bigint" ||
-    receipt.blockNumber < 0n ||
-    !/^0x[0-9a-f]{64}$/i.test(receipt.blockHash)
-  )
-    throw new Error("The RPC returned an invalid receipt block");
-  if (receipt.status !== "success" && receipt.status !== "reverted")
-    throw new Error("The RPC returned a receipt with an unknown status");
-
-  const finalized = await client.getBlock({ blockTag: "finalized" });
-  if (typeof finalized.number !== "bigint" || !finalized.hash)
-    throw new Error("Missing finalized Sepolia block");
-  if (receipt.blockNumber > finalized.number) {
-    return {
-      status: "pending",
-      receipt: "mined",
-      execution: receipt.status,
-      blockNumber: receipt.blockNumber.toString(),
-      finalizedBlock: finalized.number.toString(),
-    };
-  }
-  const canonical =
-    receipt.blockNumber === finalized.number
-      ? finalized
-      : await client.getBlock({ blockNumber: receipt.blockNumber });
-  if (
-    canonical.number !== receipt.blockNumber ||
-    canonical.hash?.toLowerCase() !== receipt.blockHash.toLowerCase()
-  )
-    return { status: "pending", receipt: "noncanonical" };
-  return { status: receipt.status === "success" ? "confirmed" : "reverted" };
+  return checkMinedReceipt(client, receipt, kind === "swap" || kind === "approve" ? "finalized" : "included");
 }

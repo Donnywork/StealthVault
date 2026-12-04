@@ -31,7 +31,8 @@ async function configure(s: StealthSession, m: Record<string, unknown>) {
     await assertStealthDeployments(client);
   }
   await s.update((next) => {
-    if (enabled && start !== next.startBlock) {
+    if (enabled && typeof m.startBlock === "number" && (start !== next.startBlock || next.scanMode !== "history")) {
+      next.scanMode = "history";
       next.startBlock = start;
       next.checkpoint = null;
       next.cursor = null;
@@ -55,7 +56,14 @@ export async function handleStealthWallet(message: Record<string, unknown>) {
     case "registration":
       if (session.account.type !== "localVault" || session.account.stealthParentId)
         throw new Error("Select the owning StealthVault account");
-      return lookupRegistration(session.client(), session.address, "finalized").catch(describeReadFailure);
+      return lookupRegistration(session.client(), session.address).catch(describeReadFailure);
+    case "pauseWalletScan":
+    case "resumeWalletScan":
+    case "cancelWalletScanPairing":
+    case "prepareWalletScan":
+    case "enableWalletScan":
+    case "disableWalletScan":
+      return (await import("./viewingPair")).viewingPair(session, message.action, message.code).catch(describeReadFailure);
     case "lookup":
       if (typeof message.recipient !== "string") throw new Error("Enter a recipient");
       return { metaAddress: await lookupRecipient(session.client(), message.recipient.trim()) };
@@ -75,6 +83,8 @@ export async function handleStealthWallet(message: Record<string, unknown>) {
     case "checkReceipt":
     case "cancelVault":
       return vaultAction(session, message).catch(describeReadFailure);
+    case "scanInWallet":
+      return (await import("./browserScan")).scanWithViewingKey(session, message.restart === true).catch(describeReadFailure);
     case "scan":
     case "finishScan":
     case "rescan":

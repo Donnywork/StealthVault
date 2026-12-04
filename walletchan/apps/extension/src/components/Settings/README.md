@@ -22,6 +22,7 @@
   with a single-line URL field, label-row copy action, nested per-endpoint
   developer setting, and sanitized provider-favicon presentation respectively.
 - `RpcEndpointRemoveDialog.tsx` owns the destructive endpoint-removal prompt.
+- `TerminalModeSetting.tsx` provides the navigable Security row and its dedicated preference page. The row shows the saved state. The page holds the switch and returns to Security. It defaults to off and is searchable by CLI or TUI.
 - `ImpersonatedTransactionSetting.tsx` presents the per-RPC developer opt-in
   for unsigned `eth_sendTransaction` requests from view-only accounts.
 - `AddChainAdvancedDetails.tsx` keeps explorer and native-token fields ahead of

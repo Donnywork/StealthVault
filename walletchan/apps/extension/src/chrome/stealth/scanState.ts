@@ -7,7 +7,11 @@ import {
 } from "../localVault/stealthScan";
 import { ANNOUNCER_START_BLOCK, PINNED_TOKEN } from "./deployment";
 
+export const RECENT_RANGE_SIZE = 2048;
+
 export interface ScanCursor {
+  // Present only on a newest-first scan. endBlock/endHash always identify finalized history.
+  recent?: { days?: 7; latestBlock: number; floorBlock: number; rangeSize: number };
   nextBlock: number;
   afterLogIndex: number;
   endBlock: number;
@@ -62,13 +66,23 @@ export function compressedKey(key: unknown): key is Hex {
   }
 }
 
+function validRange(value: Record<string, unknown>, nextBlock: number, endBlock: number) {
+  const recent = value.recent;
+  if (recent === undefined) return nextBlock <= endBlock;
+  return object(recent) && (recent.days === undefined || recent.days === 7) &&
+    validInt(recent.floorBlock) && recent.floorBlock >= ANNOUNCER_START_BLOCK &&
+    recent.floorBlock <= Math.min(nextBlock, endBlock) &&
+    validInt(recent.latestBlock) && recent.latestBlock >= Math.max(nextBlock, endBlock) &&
+    validInt(recent.rangeSize) && recent.rangeSize >= 1 && recent.rangeSize <= RECENT_RANGE_SIZE;
+}
+
 export function assertScanCursor(value: unknown): asserts value is ScanCursor {
   if (
     !object(value) ||
     !validInt(value.nextBlock) ||
     value.nextBlock < ANNOUNCER_START_BLOCK ||
     !validInt(value.endBlock) ||
-    value.endBlock < value.nextBlock ||
+    !validRange(value, value.nextBlock, value.endBlock) ||
     !validInt(value.afterLogIndex) ||
     value.afterLogIndex < -1 ||
     typeof value.endHash !== "string" ||
@@ -146,7 +160,7 @@ export function assertFundedMatch(value: unknown): asserts value is FundedMatch 
 
 export function after(pos: { blockNumber: number; logIndex: number }, cursor: ScanCursor) {
   return (
-    pos.blockNumber > cursor.nextBlock ||
+    (cursor.recent ? pos.blockNumber < cursor.nextBlock : pos.blockNumber > cursor.nextBlock) ||
     (pos.blockNumber === cursor.nextBlock && pos.logIndex > cursor.afterLogIndex)
   );
 }
@@ -170,9 +184,10 @@ export function assertPendingScan(value: unknown): asserts value is PendingScan 
     if (
       next.endBlock !== start.endBlock ||
       next.endHash !== start.endHash ||
-      next.nextBlock < start.nextBlock ||
-      (next.nextBlock === start.nextBlock && next.afterLogIndex <= start.afterLogIndex) ||
-      value.throughBlock !== next.nextBlock - 1
+      next.recent?.days !== start.recent?.days || next.recent?.floorBlock !== start.recent?.floorBlock ||
+      next.recent?.latestBlock !== start.recent?.latestBlock ||
+      !after({ blockNumber: next.nextBlock, logIndex: next.afterLogIndex }, start) ||
+      value.throughBlock !== next.nextBlock + (start.recent ? 1 : -1)
     ) {
       throw new Error("Invalid scan continuation");
     }
@@ -183,7 +198,7 @@ export function assertPendingScan(value: unknown): asserts value is PendingScan 
     if (
       !after(row, prev) ||
       row.metadata.length > 2 + INLINE_METADATA_BYTES * 2 ||
-      row.blockNumber > start.endBlock ||
+      row.blockNumber > start.endBlock || row.blockNumber < (start.recent?.floorBlock ?? start.nextBlock) ||
       (value.nextCursor && after(row, value.nextCursor))
     ) {
       throw new Error("Out-of-order or out-of-range saved announcement");

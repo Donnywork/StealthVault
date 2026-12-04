@@ -20,7 +20,7 @@ async function saveReceipt(
   observed: Awaited<ReturnType<typeof stealthVaultReceipt>>,
 ) {
   if (observed.status === "pending") {
-    // Finality can take several minutes. Publish only a change in the durable outcome.
+    // Keep the recovery draft while waiting for a canonical receipt.
     const state = await s.current();
     const row = state.submissions.find((r) => r.account === s.address && r.hash === hash);
     if (!row) throw new Error("Unknown stealth transaction hash");
@@ -29,7 +29,7 @@ async function saveReceipt(
   const { receipt, refreshAddress } = await s.update((state) => {
     const row = state.submissions.find((r) => r.account === s.address && r.hash === hash);
     if (!row) throw new Error("Unknown stealth transaction hash");
-    // Concurrent terminal reads preserve the first finalized outcome.
+    // Concurrent terminal reads preserve the first settled outcome.
     if (row.status === "pending") row.status = observed.status;
     if (row.kind === "register" && !row.metaAddress) {
       const draft = state.vaultDrafts.find((d) => d.uncertainHash === hash);
@@ -71,7 +71,7 @@ export async function vaultAction(s: StealthSession, msg: Record<string, unknown
   if (msg.action === "checkReceipt") {
     const row = s.state.submissions.find((r) => r.account === s.address && r.hash === msg.hash);
     if (!row) throw new Error("Unknown stealth transaction hash");
-    const status = await stealthVaultReceipt(client, row.hash);
+    const status = await stealthVaultReceipt(client, row.hash, row.kind);
     return saveReceipt(s, row.hash, status);
   }
   if (msg.action === "submitVault") {
@@ -129,7 +129,7 @@ export async function vaultAction(s: StealthSession, msg: Record<string, unknown
           });
         },
       );
-      const status = await stealthVaultReceipt(client, hash);
+      const status = await stealthVaultReceipt(client, hash, draft.request.intent.kind);
       return saveReceipt(s, hash, status);
     });
   }

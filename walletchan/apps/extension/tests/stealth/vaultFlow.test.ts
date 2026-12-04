@@ -191,18 +191,18 @@ test("journal verified hash before one raw broadcast and recover from a lost rep
     verifyAndBroadcastStealthVaultRequest(client, p, signed, record),
     /saved transaction hash/,
   );
-  assert.deepEqual(await stealthVaultReceipt(client, hash), { status: "confirmed" });
+  assert.deepEqual(await stealthVaultReceipt(client, hash, "swap"), { status: "confirmed" });
   mock.getTransactionReceipt = async () => {
     throw new TransactionReceiptNotFoundError({ hash });
   };
-  assert.deepEqual(await stealthVaultReceipt(client, hash), { status: "pending", receipt: "missing" });
+  assert.deepEqual(await stealthVaultReceipt(client, hash, "swap"), { status: "pending", receipt: "missing" });
   mock.getTransactionReceipt = async () => ({
     transactionHash: hash,
     status: "reverted",
     blockNumber: 7n,
     blockHash: numberToHex(7, { size: 32 }),
   });
-  assert.deepEqual(await stealthVaultReceipt(client, hash), { status: "reverted" });
+  assert.deepEqual(await stealthVaultReceipt(client, hash, "swap"), { status: "reverted" });
   assert.deepEqual(calls, ["record", "post", "record", "post"]);
 });
 
@@ -218,18 +218,25 @@ test("keep signed recovery through finality and canonical receipt block verifica
     blockHash: old,
   });
   mock.getBlock = async () => ({ number: 11n, hash: canonical });
-  assert.deepEqual(await stealthVaultReceipt(client, hash), {
+  assert.deepEqual(await stealthVaultReceipt(client, hash, "swap"), {
     status: "pending", receipt: "mined", execution: "success", blockNumber: "12", finalizedBlock: "11",
   });
   mock.getBlock = async ({ blockNumber }) => ({ number: blockNumber ?? 13n, hash: canonical });
-  assert.deepEqual(await stealthVaultReceipt(client, hash), { status: "pending", receipt: "noncanonical" });
+  assert.deepEqual(await stealthVaultReceipt(client, hash, "register"), { status: "pending", receipt: "noncanonical" });
+  assert.deepEqual(await stealthVaultReceipt(client, hash, "swap"), { status: "pending", receipt: "noncanonical" });
   mock.getTransactionReceipt = async () => ({
     transactionHash: hash,
     status: "success",
     blockNumber: 12n,
     blockHash: canonical,
   });
-  assert.deepEqual(await stealthVaultReceipt(client, hash), { status: "confirmed" });
+  assert.deepEqual(await stealthVaultReceipt(client, hash, "swap"), { status: "confirmed" });
+  mock.getBlock = async ({ blockNumber }) => {
+    assert.equal(blockNumber, 12n, "one confirmation reads only the receipt’s block height");
+    return { number: 12n, hash: canonical };
+  };
+  for (const kind of ["register", "withdraw"] as const)
+    assert.deepEqual(await stealthVaultReceipt(client, hash, kind), { status: "confirmed" });
 });
 
 test("reject response substitutions, stale nonce, changed intent, failed durable journal", async () => {

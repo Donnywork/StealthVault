@@ -229,24 +229,19 @@ test("a known submission remains recoverable after a failed or missing receipt r
   assert.equal(f.state().vaultDrafts.length, 0);
 });
 
-test("a saved registration reports its successful receipt before finality and settles without reposting", async () => {
+test("an included registration settles before finality without reposting after restart", async () => {
   const f = await journal();
   f.options.accepted = true;
   f.options.receipt = "success";
   f.options.finalized = 3n;
-  const mined = { hash: f.hash, status: "pending", receipt: "mined", execution: "success", blockNumber: "5" };
-  assert.deepEqual(await f.submit(), { ...mined, finalizedBlock: "3" });
+  assert.deepEqual(await f.submit(), { hash: f.hash, status: "confirmed" });
   f.restart();
-  f.options.finalized = 4n;
-  assert.deepEqual(await f.check(), { ...mined, finalizedBlock: "4" });
-  assert.equal(f.state().vaultDrafts[0].uncertainHash, f.hash);
-  f.options.finalized = 6n;
   assert.deepEqual(await f.check(), { hash: f.hash, status: "confirmed" });
   assert.equal(f.state().vaultDrafts.length, 0);
   assert.deepEqual(f.posts, [f.hash]);
 });
 
-test("the worker settles reopened registrations only after canonical finality, without another broadcast", async () => {
+test("the worker settles reopened registrations on the first canonical block, without another broadcast", async () => {
   for (const execution of ["success", "reverted"]) {
     const f = await journal();
     f.options.accepted = true;
@@ -257,9 +252,7 @@ test("the worker settles reopened registrations only after canonical finality, w
     await settle();
     f.options.receipt = execution;
     f.options.finalized = 3n;
-    await settle();
     assert.equal(f.state().submissions[0].status, "pending");
-    f.options.finalized = 6n;
     let sessionOpens = 0;
     await settleStealthRegistrations({ ...f.state(), enabled: false }, async () => {
       sessionOpens++;
