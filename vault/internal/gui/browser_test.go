@@ -239,10 +239,14 @@ func TestBrowserReviewLifecycle(t *testing.T) {
 
 func TestEmbeddedPageBoundary(t *testing.T) {
 	h := desktopHandler(newClient(t).api)
-	for _, path := range []string{"/", "/app.js", "/vault.css", "/api/status", "/app.ts", "/wails/runtime", "/web/index.html"} {
+	for _, path := range []string{"/", "/index.html", "/app.js", "/vault.css", "/api/status", "/app.ts", "/wails/runtime", "/web/index.html"} {
 		w := httptest.NewRecorder()
-		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
-		if w.Header().Get("Content-Security-Policy") != pagePolicy {
+		h.ServeHTTP(w, httptest.NewRequest("GET", "wails://localhost"+path, nil))
+		policy := pagePolicy
+		if path == "/" {
+			policy = shellPolicy
+		}
+		if w.Header().Get("Content-Security-Policy") != policy {
 			t.Fatal("missing CSP", path)
 		}
 		want := 200
@@ -253,13 +257,28 @@ func TestEmbeddedPageBoundary(t *testing.T) {
 			t.Fatal(path, w.Code)
 		}
 	}
-	r := httptest.NewRequest("POST", "/api/lock", strings.NewReader("{}"))
+	r := httptest.NewRequest("POST", "http://wails.localhost/api/lock", strings.NewReader("{}"))
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("Origin", "https://example.invalid")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	if w.Code != http.StatusForbidden {
 		t.Fatal(w.Code)
+	}
+}
+
+func TestDesktopRejectsForeignHost(t *testing.T) {
+	h := desktopHandler(newClient(t).api)
+	for _, host := range []string{"wails.localhost", "localhost", "wails.localhost.example", "other.invalid", "localhost:80"} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", "http://"+host+"/api/status", nil))
+		want := http.StatusForbidden
+		if host == "wails.localhost" || host == "localhost" {
+			want = http.StatusOK
+		}
+		if w.Code != want {
+			t.Errorf("host %q: got %d, want %d", host, w.Code, want)
+		}
 	}
 }
 

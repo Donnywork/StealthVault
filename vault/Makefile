@@ -76,7 +76,8 @@ test-go:
 	go test $(macos_go_link) -race ./...
 
 test-window: ## Exercise the native window and browser relay in a desktop session
-	SVAULT_TEST_WINDOW=1 go test $(macos_go_link) -tags production,gtk3 -count=1 -run '^(TestNativeWindow|TestBrowserReviewLifecycle)$$' ./internal/gui
+	go test $(macos_go_link) -tags production,gtk3 -c -o .tools/svault-window-check$(shell go env GOEXE) ./internal/gui
+	cd internal/gui && SVAULT_TEST_WINDOW=1 python3 ../../tests/offline_sockets.py ../../.tools/svault-window-check$(shell go env GOEXE) -test.v -test.count=1 -test.run '^(TestNativeWindow|TestBrowserReviewLifecycle)$$'
 
 test-pty:
 	python3 tests/tui_pty.py
