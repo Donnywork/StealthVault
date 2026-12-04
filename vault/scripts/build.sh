@@ -16,6 +16,10 @@ esac
 
 mkdir -p -- "$dir"
 dir=$(CDPATH= cd -P -- "$dir" && pwd -P)
-go build -o "$dir/svault" .
+if [ "$(go env GOOS)" = windows ]; then
+    python3 scripts/build_windows.py "$dir/svault.exe"
+else
+    go build -o "$dir/svault" .
+fi
 go build -o "$dir/" ./cmd/lvtool
 printf 'Built svault and lvtool in %s\n' "$dir"

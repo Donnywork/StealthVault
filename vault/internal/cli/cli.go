@@ -144,18 +144,22 @@ func commonFlags(name string, args []string, extra func(*flag.FlagSet)) (*keysto
 // openTTY opens the terminal and restores it if the process is interrupted
 // (for example Ctrl-C while echo is disabled for a password).
 func openTTY() (*tty.TTY, func() error, error) {
-	return openTerminal(interruptedMsg, nil, nil)
+	return openTerminal(interruptedMsg, nil, nil, false)
 }
 
 // For CLI signing, the signal handler and the publisher share one decision.
 // The winner owns the exit outcome through terminal cleanup.
-func openTerminal(interruptMessage string, transaction *atomic.Bool, claimOutcome func() bool, extraSignals ...os.Signal) (*tty.TTY, func() error, error) {
+func openTerminal(interruptMessage string, transaction *atomic.Bool, claimOutcome func() bool, watchSuspend bool) (*tty.TTY, func() error, error) {
 	t, err := tty.Open()
 	if err != nil {
 		return nil, nil, err
 	}
 	sigs := make(chan os.Signal, 1)
-	signal.Notify(sigs, append([]os.Signal{os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT}, extraSignals...)...)
+	stopSignals, err := notifyTerminalSignals(sigs, watchSuspend)
+	if err != nil {
+		t.Close()
+		return nil, nil, err
+	}
 	done := make(chan struct{})
 	stopped := make(chan struct{})
 	go func() {
@@ -176,7 +180,7 @@ func openTerminal(interruptMessage string, transaction *atomic.Bool, claimOutcom
 	}()
 	return t, func() error {
 		err := t.Close()
-		signal.Stop(sigs)
+		stopSignals()
 		close(done)
 		<-stopped
 		return err
@@ -396,7 +400,7 @@ func cmdSign(args []string) error {
 	defer l.Close()
 	var decided, transaction atomic.Bool
 	claimOutcome := func() bool { return decided.CompareAndSwap(false, true) }
-	t, closeTTY, err := openTerminal(interruptedMsg, &transaction, claimOutcome)
+	t, closeTTY, err := openTerminal(interruptedMsg, &transaction, claimOutcome, false)
 	if err != nil {
 		return err
 	}

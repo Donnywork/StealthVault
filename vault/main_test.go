@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -49,6 +50,9 @@ func TestBuildModes(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			bin := filepath.Join(t.TempDir(), "svault")
+			if runtime.GOOS == "windows" {
+				bin += ".exe"
+			}
 			build := exec.Command("go", "build", "-tags", tc.tags, "-ldflags", "-X main.version=p2-test", "-o", bin, ".")
 			if out, err := build.CombinedOutput(); err != nil {
 				t.Fatalf("build: %v\n%s", err, out)

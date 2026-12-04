@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -121,8 +122,15 @@ func TestSessionChecksBeforeFirstPrompt(t *testing.T) {
 }
 
 func TestDisplayedPathCanBePastedBack(t *testing.T) {
-	for _, name := range []string{"backup file.lvbackup", "café.lvbackup", "a\"b\\c", "space at the end ", "\tfile\n", "~/literal"} {
-		for _, format := range []string{"%q", "%+q"} {
+	names := []string{"backup file.lvbackup", "café.lvbackup", "a\"b\\c", "space at the end ", "\tfile\n", "~/literal"}
+	formats := []string{"%q", "%+q"}
+	if runtime.GOOS == "windows" {
+		// Windows receipts use %q and Windows disallows control bytes and double quotes in filenames.
+		names = []string{"backup file.lvbackup", "café.lvbackup", `C:\my vault\file.lvault`, `\\server\share\test`, "~/literal"}
+		formats = []string{"%q"}
+	}
+	for _, name := range names {
+		for _, format := range formats {
 			quoted := fmt.Sprintf(format, name)
 			path, err := parsePath(quoted)
 			if err != nil || path != name {
@@ -149,6 +157,16 @@ func TestFollowUpCommandPreservesSelectedVault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if runtime.GOOS == "windows" {
+		// Have PowerShell parse its own literals without invoking the vault.
+		script := strings.Replace(cmd, "& ", "& { $args } ", 1)
+		script = "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); " + script
+		out, err := exec.Command("powershell.exe", "-NoProfile", "-Command", script).CombinedOutput()
+		if want := strings.Join([]string{exe, "tui", "-vault", dir, ""}, "\r\n"); err != nil || string(out) != want {
+			t.Fatalf("command %q produced %q, %v; want %q", cmd, out, err, want)
+		}
+		return
+	}
 	// Read back the shell arguments without executing the proposed command.
 	out, err := exec.Command("sh", "-c", "set -- "+cmd+`; printf '%s\n' "$@"`).Output()
 	if want := strings.Join([]string{exe, "tui", "-vault", dir, ""}, "\n"); err != nil || string(out) != want {
@@ -157,6 +175,20 @@ func TestFollowUpCommandPreservesSelectedVault(t *testing.T) {
 }
 
 func TestShellStylePathInput(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		for input, want := range map[string]string{
+			`"backups\today.lvault"`:        `backups\today.lvault`,
+			`"\\server\temp\new"`:           `\\server\temp\new`,
+			"C:\\test folder\\a.lvault":     "C:\\test folder\\a.lvault",
+			"\"C:\\test folder\\a.lvault\"": "C:\\test folder\\a.lvault",
+			"'a''b'":                        "a'b",
+		} {
+			if got, err := parsePath(input); err != nil || got != want {
+				t.Errorf("parsePath(%q) = %q, %v", input, got, err)
+			}
+		}
+		return
+	}
 	for _, tc := range []struct{ input, want string }{
 		{"  nightly\\ ", "nightly "},
 		{"nightly\\  ", "nightly "},

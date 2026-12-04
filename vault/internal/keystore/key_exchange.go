@@ -15,7 +15,6 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/google/uuid"
-	"golang.org/x/sys/unix"
 )
 
 // Export formats for a single key.
@@ -68,7 +67,7 @@ type KeyFile struct {
 }
 
 func InspectKey(path string) (*KeyFile, error) {
-	f, err := os.OpenFile(path, os.O_RDONLY|unix.O_NONBLOCK, 0)
+	f, err := os.OpenFile(path, os.O_RDONLY|keyOpenFlags, 0)
 	if err != nil {
 		return nil, err
 	}

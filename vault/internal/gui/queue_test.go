@@ -52,10 +52,10 @@ func TestSubmitLocksSessionAfterVaultReplacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path+".replacement", data, 0600); err != nil {
+	if err := os.Rename(path, path+".original"); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Rename(path+".replacement", path); err != nil {
+	if err := os.WriteFile(path, data, 0600); err != nil {
 		t.Fatal(err)
 	}
 	c.call("POST", "/api/requests", txRequest(t, "second", from, 21000), http.StatusInternalServerError, nil)

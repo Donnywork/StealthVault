@@ -26,7 +26,14 @@ func vaultCommand(command, vault string) string {
 		vault = abs
 	}
 	launcher := shellPath(binary)
-	if goRunExecutable.MatchString(binary) {
+	if runtime.GOOS == "windows" {
+		companion := strings.TrimSuffix(binary, filepath.Ext(binary)) + ".com"
+		if info, err := os.Stat(companion); err == nil && info.Mode().IsRegular() {
+			launcher = shellPath(companion)
+		}
+		launcher = "& " + launcher
+	}
+	if goRunExecutable.MatchString(filepath.ToSlash(binary)) {
 		_, source, _, _ := runtime.Caller(0)
 		project := filepath.Join(filepath.Dir(source), "..", "..")
 		if !filepath.IsAbs(source) { // go run -trimpath . from the repository
@@ -38,6 +45,9 @@ func vaultCommand(command, vault string) string {
 }
 
 func shellPath(path string) string {
+	if runtime.GOOS == "windows" {
+		return "'" + strings.ReplaceAll(path, "'", "''") + "'"
+	}
 	if strings.IndexFunc(path, func(r rune) bool { return !unicode.IsPrint(r) }) >= 0 {
 		// Bash and zsh accept ANSI-C quoting. Keep control bytes off the terminal.
 		quoted := strconv.QuoteToASCII(path)

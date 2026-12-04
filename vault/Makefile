@@ -26,11 +26,16 @@ release-gui release-nogui: export VERSION ?= $(shell git describe --tags --match
 release_flags = -trimpath -buildvcs=true -ldflags "-s -w -X main.version=$${VERSION:?missing release version}"
 release_dir = $${OUT_DIR:-dist}/$$(go env GOOS)-$$(go env GOARCH)
 
+ifeq ($(or $(GOOS),$(shell go env GOOS)),windows)
+release-gui: ## Build the desktop binary with its console launcher
+	python3 scripts/build_windows.py "$(release_dir)/svault.exe"
+else
 release-gui: ## Build the native desktop binary
 	CGO_ENABLED=1 go build -tags production $(release_flags) -o "$(release_dir)/svault" .
+endif
 
 release-nogui: ## Build the terminal binary (supports GOOS and GOARCH)
-	CGO_ENABLED=0 go build -tags nogui $(release_flags) -o "$(release_dir)/svault-nogui" .
+	CGO_ENABLED=0 go build -tags nogui $(release_flags) -o "$(release_dir)/svault-nogui$$(go env GOEXE)" .
 
 check: fmt-check lint test ## Run the same checks as CI
 

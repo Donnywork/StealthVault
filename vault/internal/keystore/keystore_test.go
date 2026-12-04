@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"crypto/ecdsa"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -39,7 +41,13 @@ func TestWriteOutputThroughSymlinkParent(t *testing.T) {
 		t.Fatal(err)
 	}
 	data := []byte("signed response")
-	if _, err := vaultlock.WriteOutput(link+"/../receipts/response.json", data); err != nil {
+	// Win32 normalizes ".." before following directory links.
+	output := link + "/../receipts/response.json"
+	if runtime.GOOS == "windows" {
+		output = filepath.Join(link, "response.json")
+		receipts = child
+	}
+	if _, err := vaultlock.WriteOutput(output, data); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := os.ReadFile(filepath.Join(receipts, "response.json")); err != nil || !bytes.Equal(got, data) {
@@ -118,11 +126,7 @@ func savedAccounts(t *testing.T, s *Store) []common.Address {
 func TestCreateListUnlock(t *testing.T) {
 	s, addrs := newVault(t, 2)
 
-	for path, want := range map[string]os.FileMode{filepath.Dir(s.File): 0o700, s.File: 0o600} {
-		if fi, err := os.Stat(path); err != nil || fi.Mode().Perm() != want {
-			t.Fatalf("%s: mode %v, %v", path, fi.Mode().Perm(), err)
-		}
-	}
+	checkPrivateVault(t, s.File)
 	if accts := savedAccounts(t, s); len(accts) != 2 || accts[0] != addrs[0] || accts[1] != addrs[1] {
 		t.Fatalf("accounts %v", accts)
 	}
@@ -334,6 +338,7 @@ func TestDefaultFileRejectsRenamedEnv(t *testing.T) {
 func TestDefaultFileAfterUpgrade(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("AppData", home)
 	t.Setenv("XDG_CONFIG_HOME", home)
 	t.Setenv(EnvFile, "")
 	t.Setenv(legacyEnvFile, "")
@@ -349,7 +354,7 @@ func TestDefaultFileAfterUpgrade(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(oldDir, "vault.json"), []byte("old vault"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := DefaultFile(); err == nil || !strings.Contains(err.Error(), oldDir) || !strings.Contains(err.Error(), "-format v3") {
+	if _, err := DefaultFile(); err == nil || !strings.Contains(err.Error(), fmt.Sprintf("%q", filepath.Join(oldDir, "vault.json"))) || !strings.Contains(err.Error(), "-format v3") {
 		t.Fatalf("missing upgrade guidance: %v", err)
 	}
 	newPath := filepath.Join(base, "LocalVault", "personal.lvault")
@@ -360,7 +365,7 @@ func TestDefaultFileAfterUpgrade(t *testing.T) {
 		t.Fatalf("existing default: %q %v", path, err)
 	}
 	t.Setenv("LOCALVAULT_KEYSTORE", filepath.Join(home, "other"))
-	if _, err := DefaultFile(); err == nil || !strings.Contains(err.Error(), filepath.Join(home, "other", "vault.json")) {
+	if _, err := DefaultFile(); err == nil || !strings.Contains(err.Error(), fmt.Sprintf("%q", filepath.Join(home, "other", "vault.json"))) {
 		t.Fatalf("ignored previous override: %v", err)
 	}
 	t.Setenv(EnvFile, "selected.lvault")

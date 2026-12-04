@@ -216,3 +216,31 @@ func TestWindowsPublishRelativeToDirectory(t *testing.T) {
 		t.Fatalf("replacement: %q, %v", data, err)
 	}
 }
+
+// A backup tool that denies delete sharing can briefly block a save.
+func TestWindowsRetryAfterBackupReaderCloses(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "vault")
+	h, err := Acquire(path, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	if err := h.Save([]byte("first"), [32]byte{}); err != nil {
+		t.Fatal(err)
+	}
+	reader, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	digest := sha256.Sum256([]byte("first"))
+	if err := h.Save([]byte("second"), digest); !errors.Is(err, windows.ERROR_SHARING_VIOLATION) {
+		t.Fatalf("save with incompatible reader: %v", err)
+	}
+	if err := reader.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Save([]byte("second"), digest); err != nil {
+		t.Fatal(err)
+	}
+}

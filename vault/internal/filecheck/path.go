@@ -1,3 +1,5 @@
+//go:build darwin || linux
+
 // Package filecheck checks user-selected destinations before an interactive
 // prompt. Writers still enforce exclusive creation when publishing a file.
 package filecheck
