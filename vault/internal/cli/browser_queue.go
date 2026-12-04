@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/Donnywork/localvault/internal/envelope"
 	"github.com/Donnywork/localvault/internal/nmhost"
 )
 
@@ -12,9 +13,27 @@ import (
 // unlocked vault and removes one request at a time for local review.
 type browserRequest struct {
 	nmhost.Header
-	body []byte
-	ctx  context.Context
-	done chan []byte
+	tx      *envelope.Request
+	message *envelope.PersonalMessage
+	scan    *envelope.ScanRequest
+	ctx     context.Context
+	done    chan []byte
+}
+
+// Parse public data before it consumes a place in the review queue. Ownership
+// and policy checks still run under the active vault's limits at review time.
+func parseBrowserRequest(ctx context.Context, h nmhost.Header, body []byte) (*browserRequest, error) {
+	r := &browserRequest{Header: h, ctx: ctx, done: make(chan []byte, 1)}
+	var err error
+	switch h.Method {
+	case envelope.MethodSignTransaction:
+		r.tx, err = envelope.ParseRequest(body)
+	case envelope.MethodPersonalSign:
+		r.message, err = envelope.ParsePersonalMessage(body)
+	case envelope.MethodStealthScan:
+		r.scan, err = envelope.ParseScanRequest(body)
+	}
+	return r, err
 }
 
 type browserQueue struct {
@@ -39,7 +58,10 @@ func (q *browserQueue) handle(ctx context.Context, body []byte) []byte {
 	if h.Method == "ping" {
 		return nmhost.Result(h.ID, map[string]bool{"ready": true})
 	}
-	r := &browserRequest{Header: h, body: body, ctx: ctx, done: make(chan []byte, 1)}
+	r, err := parseBrowserRequest(ctx, h, body)
+	if err != nil {
+		return nmhost.Error(h.ID, "invalid", err.Error())
+	}
 	q.mu.Lock()
 	if h.Method == "getAccounts" && q.accountsAllowed != nil {
 		out := q.accountsResult(h.ID)

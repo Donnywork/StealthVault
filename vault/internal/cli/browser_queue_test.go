@@ -48,7 +48,10 @@ func TestBrowserSignsOnlyAfterLocalApprovalAndRecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &browserRequest{Header: h, body: body, ctx: t.Context()}
+	r, err := parseBrowserRequest(t.Context(), h, body)
+	if err != nil {
+		t.Fatal(err)
+	}
 	term := &messageApprovalFixture{}
 	before := v.HistoryCount()
 	if out, _, err := s.browserResponse(browserTerminal{term, t.Context()}, r); !errors.Is(err, errUserRejected) || len(out) != 0 || v.HistoryCount() != before {

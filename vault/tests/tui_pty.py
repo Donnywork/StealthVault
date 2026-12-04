@@ -227,6 +227,8 @@ class TestTUI(unittest.TestCase):
                 address = t.expect(rb"New account: (0x[0-9A-Fa-f]{40})")[1]
                 t.menu(b"listen on")
                 t.expect(rb"Browser listening is on.*?\r\n> ")
+                send(b'{"v":1,"id":"bad","method":"signTransaction","params":{}}')
+                self.assertEqual(receive()["error"]["code"], "invalid")
                 send(accounts)
                 t.expect(rb"Browser request waiting.*?\r\n> ")
                 send(ping)

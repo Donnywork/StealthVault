@@ -189,10 +189,7 @@ func (s *vaultSession) browserResponse(t browserTerminal, r *browserRequest) ([]
 		})
 		return q.accountsResult(r.ID), "", nil
 	case envelope.MethodStealthScan:
-		req, err := envelope.ParseScanRequest(r.body)
-		if err != nil {
-			return nil, "invalid", err
-		}
+		req := r.scan
 		ok, err := t.ConfirmCode(fmt.Sprintf("scan %d announcements and share matching public addresses", len(req.Announcements)))
 		if err != nil {
 			return nil, "", err
@@ -207,18 +204,10 @@ func (s *vaultSession) browserResponse(t browserTerminal, r *browserRequest) ([]
 		out, err := envelope.EncodeScanResult(req.ID, matches)
 		return out, "", err
 	case envelope.MethodPersonalSign:
-		msg, err := envelope.ParsePersonalMessage(r.body)
-		if err != nil {
-			return nil, "invalid", err
-		}
-		out, err := approvePersonalMessage(t, s.Vault, msg)
+		out, err := approvePersonalMessage(t, s.Vault, r.message)
 		return out, "", err
 	case envelope.MethodSignTransaction:
-		req, err := envelope.ParseRequest(r.body)
-		if err != nil {
-			return nil, "invalid", err
-		}
-		p, err := core.Prepare(s.Vault, req)
+		p, err := core.Prepare(s.Vault, r.tx)
 		if err != nil {
 			return nil, "", err
 		}

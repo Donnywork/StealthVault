@@ -2,9 +2,22 @@ package nmhost
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"testing"
+
+	"github.com/Donnywork/localvault/internal/ipc"
 )
+
+func TestRelayClosesWithoutReplyForUnreadableID(t *testing.T) {
+	var in, out bytes.Buffer
+	if err := ipc.WriteFrame(&in, []byte(`{"v":1,"id":"a","id":"b","method":"ping"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := Run(io.NopCloser(&in), &out); err == nil || out.Len() != 0 {
+		t.Fatal("ambiguous reply", &out, err)
+	}
+}
 
 func TestNativeMethods(t *testing.T) {
 	for _, method := range []string{"ping", "getAccounts"} {
