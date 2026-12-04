@@ -11,7 +11,7 @@ weight: 20
    cd StealthVault
    ```
 
-1. Build the vault. `OUT_DIR` is where the `svault` binary and the
+1. On macOS or Linux, build the vault. `OUT_DIR` is where the `svault` binary and the
    `lvtool` helper go; the directory is created if needed.
 
    ```bash
@@ -19,9 +19,18 @@ weight: 20
    "$HOME/stealthvault/svault" version
    ```
 
+   For Windows, use Git Bash with GNU Make and Python 3.
+
+   ```bash
+   make -C vault SHELL=bash build OUT_DIR="$HOME/stealthvault"
+   ```
+
+   Launch `svault.exe` from the output folder. On its first run it also creates
+   `svault.com` alongside it for terminal commands. Use a writable folder.
+
    Without `OUT_DIR`, the build asks for a directory in the terminal.
 
-1. Build the extension.
+1. To use Chrome for a transfer, build the extension. You can already open the desktop app after step 2.
 
    ```bash
    cd walletchan
@@ -45,4 +54,4 @@ weight: 20
 > `make vault` runs the vault's formatting, lint, race tests and terminal
 > tests; `make extension` type-checks the extension and runs its tests.
 
-Next: [send your first Sepolia transfer](/docs/get-started/first-transfer/).
+Next, [open the desktop app](desktop.md) or [use the terminal for your first transfer](first-transfer.md).

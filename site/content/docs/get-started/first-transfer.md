@@ -1,5 +1,5 @@
 ---
-title: First Sepolia transfer
+title: First Sepolia transfer with the terminal
 description: Create a vault, add its account to the extension, and send 0.001 Sepolia ETH.
 weight: 30
 ---

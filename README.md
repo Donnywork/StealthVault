@@ -84,6 +84,10 @@ StealthVault/
   fixtures, `vault/docs/ENVELOPE.md`, Go and TS in one PR.
 - **The site reads Markdown, images and checksums only**, never code.
 
+## Getting started
+
+[Build and open the desktop app](site/content/docs/get-started/desktop.md) to create a Sepolia account, back it up, and review a transfer.
+
 ## Commands
 
 ```sh
