@@ -57,12 +57,12 @@ run `.\svault.com tui` to start a terminal session, or use
 
 The desktop window serves embedded assets and its JSON API in-process. Home
 shows your accounts and their receiving addresses. Choose **Receive** to show
-a locally generated QR code, or **Paste a request** to review a request from
+a locally generated QR code, or **Browser wallet → Paste a request instead** to review a request from
 your browser wallet. For incoming requests, choose **Review** on the waiting
 banner. Sending starts a 15-second countdown. **Cancel**, Enter or Escape
 refuses the transaction. History keeps the signed transaction and its reply.
 
-Open **Settings → Browser connection** to accept requests while unlocked.
+The desktop starts **Browser wallet** On. Click the top status button or **Settings → Browser wallet** to change the switch or tick which accounts Chrome can see. Both choices are remembered for this vault on this computer. New accounts start unshared. Every payment requires local approval.
 Under **Settings → Appearance**, choose **Match this computer**, **Light** or
 **Dark**. The choice applies immediately and is remembered when you next open
 StealthVault.
@@ -180,7 +180,7 @@ the browser disconnects during delivery.
 The first account-list request asks whether to share ordinary addresses for
 this unlocked session. Locking clears that decision. Use `listen off` to stop
 accepting requests while you keep working. To register the relay with Google Chrome,
-open the desktop app and enable **Settings → Browser connection → Accept requests from my browser wallet** once. The TUI can then use that registration when it owns the local listener.
+unlock the desktop app with **Browser wallet** On once. The TUI can then use that registration when it owns the local listener.
 
 ### Transaction history
 
@@ -255,11 +255,11 @@ review and refuses to sign if the request exceeds `maxGas`.
 
 | Setting | Default and recommended | Meaning |
 | --- | --- | --- |
-| `maxGas` | `100000` | Highest gas limit accepted. First-time funding of a Sepolia address can exceed this default. |
+| `maxGas` | `300000` | Highest gas limit accepted for a new vault. Existing vaults keep the value stored in their file. |
 | `maxFeePerGasGwei` | `50` | Highest max fee per gas accepted, in whole gwei. Sepolia fees are usually a few gwei or less. |
 
 With the defaults, the most a single transaction can cost in fees is
-0.005 ETH. The limits are a backstop for moments when the review is not
+0.015 ETH. The limits are a backstop for moments when the review is not
 read carefully. Keep them close to what you actually use, and lower a
 raised limit again when you no longer need it.
 
@@ -280,6 +280,10 @@ Vault files and staged snapshots have mode `0600`. First-time setup reserves the
 Earlier native single-key exports and one-account directory vaults share an ambiguous encoding. To transfer an ordinary key from those releases, open the original vault with its original binary and export with `-format v3`. Keep that release and its files to access earlier history and profiles.
 
 ## Copy and recover a vault
+
+In the desktop app, open **Settings → Backup → Choose a folder**. Pick a folder on another drive or in your computer’s existing sync folder. The window shows the encrypted filename and the last successful save. **Update after every change** starts enabled. Turn it off for manual backups, or use **Back up now** at any time. If a drive is disconnected, reconnect it and retry. If another program changed the backup file, choose a different folder to preserve both. Only your operating system’s sync software uploads files.
+
+To restore, copy the backup to a new working filename and open it with the password that was in use at the time of the backup. `svault verify 'recovery copy.lvault'` checks the full copy before use.
 
 Copy the saved vault using Finder or `cp`, even while the source is unlocked. Choose a fresh destination name. A copy sees one complete saved version, including all profiles, limits and transactions at that save. For example, from the directory containing your vault:
 

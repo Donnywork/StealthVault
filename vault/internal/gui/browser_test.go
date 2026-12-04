@@ -2,6 +2,8 @@ package gui
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,6 +19,7 @@ import (
 	"github.com/Donnywork/localvault/internal/envelope"
 	"github.com/Donnywork/localvault/internal/ipc"
 	"github.com/Donnywork/localvault/internal/keystore"
+	"github.com/Donnywork/localvault/internal/nmhost"
 )
 
 func waitReview(t *testing.T, c *client) Request {
@@ -45,25 +48,30 @@ func TestBrowserReviewLifecycle(t *testing.T) {
 		t.Setenv("XDG_RUNTIME_DIR", dir)
 	}
 	c := newClient(t)
-	owner := c.unlocked()
-	t.Cleanup(c.api.Close)
+	c.api.listen = ipc.Listen
 	manifest := filepath.Join(t.TempDir(), chromeHostName+".json")
 	c.api.registerChrome = testRegistration(manifest)
+	owner := c.unlocked()
+	var initial Status
+	c.call("GET", "/api/status", nil, 200, &initial)
+	if initial.BrowserOff || !initial.Listening {
+		t.Fatal("fresh vault did not register and start", initial)
+	}
 	c.call("POST", "/api/listening", map[string]any{"enabled": true, "extensionId": "*"}, 400, nil)
 	var st Status
 	c.call("GET", "/api/status", nil, 200, &st)
 	if st.Listening || st.ExtensionID != "" {
 		t.Fatal("listening after registration failed")
 	}
-	if _, err := os.Stat(manifest); !os.IsNotExist(err) {
-		t.Fatal("created an invalid registration", err)
+	if data, err := os.ReadFile(manifest); err != nil || !strings.Contains(string(data), "chrome-extension://"+testWalletID+"/") {
+		t.Fatal("invalid override damaged existing registration", err)
 	}
 	c.call("POST", "/api/listening", map[string]bool{"enabled": true}, 200, &st)
 	if !st.Listening || st.ExtensionID != testWalletID {
 		t.Fatal("missing active registration", st)
 	}
 
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 	defer cancel()
 	exchange := func(body []byte) <-chan string {
 		done := make(chan string, 1)
@@ -78,17 +86,119 @@ func TestBrowserReviewLifecycle(t *testing.T) {
 		return done
 	}
 	accounts := []byte(`{"v":1,"id":"share","method":"getAccounts"}`)
+	var other NewAccount
+	c.call("POST", "/api/accounts", struct{}{}, 200, &other)
 	first := exchange(accounts)
 	req := waitReview(t, c)
 	if !req.Browser || req.Kind != "accounts" {
 		t.Fatalf("review: %+v", req)
 	}
 	c.call("POST", "/api/approve", Approve{ID: req.ID, Digest: req.Digest, Ticket: req.Ticket + 1}, 409, nil)
-	c.call("POST", "/api/approve", Approve{ID: req.ID, Digest: req.Digest, Ticket: req.Ticket}, 200, nil)
-	if !strings.Contains(<-first, owner.Hex()) || !strings.Contains(<-exchange(accounts), owner.Hex()) {
-		t.Fatal("account consent not retained")
+	c.call("POST", "/api/approve", Approve{ID: req.ID, Digest: req.Digest, Ticket: req.Ticket, Accounts: &[]string{owner.Hex()}}, 200, nil)
+	checkAccounts := func(raw string, want ...string) {
+		t.Helper()
+		var response struct{ Result *Accounts }
+		if err := json.Unmarshal([]byte(raw), &response); err != nil || response.Result == nil || response.Result.Accounts == nil || !slices.Equal(response.Result.Accounts, want) {
+			t.Fatalf("accounts reply %s, want %v", raw, want)
+		}
+	}
+	checkAccounts(<-first, owner.Hex())
+	c.call("POST", "/api/accounts", struct{}{}, 200, nil)
+	checkAccounts(<-exchange(accounts), owner.Hex())
+	checkInventory := func(added, toAdd []string) {
+		t.Helper()
+		var status Status
+		c.call("GET", "/api/status", nil, 200, &status)
+		if !slices.Equal(status.ConfirmedAccounts, added) || !slices.Equal(status.AccountsToAdd, toAdd) {
+			t.Fatalf("account list: confirmed %v, to add %v", status.ConfirmedAccounts, status.AccountsToAdd)
+		}
+	}
+	checkInventory(nil, nil)
+	emptyList := []byte(`{"v":1,"id":"empty","method":"walletAccounts","params":{"accounts":[]}}`)
+	<-exchange(emptyList)
+	checkInventory(nil, []string{owner.Hex()})
+	c.api.mu.Lock()
+	c.api.accountsReportedAt = time.Now().Add(-2 * time.Minute)
+	c.api.mu.Unlock()
+	<-exchange([]byte(`{"v":1,"id":"alive","method":"ping"}`))
+	checkInventory(nil, nil)
+	<-exchange(emptyList)
+	for _, shared := range []bool{false, true} {
+		c.call("POST", "/api/sharing", map[string]any{"address": owner.Hex(), "shared": shared}, 200, nil)
+		checkInventory(nil, nil)
+	}
+	report := []byte(`{"v":1,"id":"saved","method":"walletAccounts","params":{"accounts":["` + other.Address + `","` + owner.Hex() + `"]}}`)
+	c.call("POST", "/api/profiles", NewAccount{Address: owner.Hex()}, 200, nil)
+	c.call("POST", "/api/profiles", NewAccount{Address: other.Address}, 200, nil)
+	var confirmation struct {
+		Result struct {
+			Holdings bool
+			Shared   []string
+			Profiles map[string]string
+		}
+	}
+	if err := json.Unmarshal([]byte(<-exchange(report)), &confirmation); err != nil {
+		t.Fatal(err)
+	}
+	if !confirmation.Result.Holdings || len(confirmation.Result.Profiles) != 1 || !strings.HasPrefix(confirmation.Result.Profiles[owner.Hex()], "st:eth:0x") || !slices.Equal(confirmation.Result.Shared, []string{owner.Hex()}) {
+		t.Fatal(confirmation)
+	}
+	checkInventory([]string{owner.Hex()}, nil)
+	reportBalance := func(addr string) string {
+		return <-exchange([]byte(`{"v":1,"id":"bal","method":"walletBalances","params":{"account":"` + addr + `","chainId":11155111,"ethWei":"1300000000000000001","usdcUnits":"0"}}`))
+	}
+	if !strings.Contains(reportBalance(other.Address), `"refused"`) || !strings.Contains(reportBalance(owner.Hex()), `"result":{}`) {
+		t.Fatal("incorrect balance grant")
+	}
+	var reported Status
+	c.call("GET", "/api/status", nil, 200, &reported)
+	if reported.Balances[owner.Hex()].ETH != "1300000000000000001" || len(reported.Balances) != 1 {
+		t.Fatal(reported)
+	}
+	// The original report and the richer capability-negotiated report both reach Home.
+	full, err := os.ReadFile("../../../fixtures/envelope/walletBalances-holdings.request.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reportFor := func(addr string) string {
+		return <-exchange([]byte(strings.Replace(string(full), "0x1111111111111111111111111111111111111111", addr, 1)))
+	}
+	if !strings.Contains(reportFor(other.Address), `"refused"`) || !strings.Contains(reportFor(owner.Hex()), `"result":{}`) {
+		t.Fatal("incorrect holdings grant")
+	}
+	c.call("GET", "/api/status", nil, 200, &reported)
+	rows := reported.Balances[owner.Hex()].Holdings
+	if rows == nil || len(rows.Tokens) != 1 || rows.PrivateAddresses == nil || len(*rows.PrivateAddresses) != 1 {
+		t.Fatal("missing account holdings", rows)
+	}
+	if !slices.Equal(reported.ConfirmedAccounts, []string{owner.Hex()}) {
+		t.Fatal("unshared address confirmed", reported)
 	}
 	c.call("POST", "/api/listening", map[string]bool{"enabled": false}, 200, nil)
+	c.call("POST", "/api/lock", struct{}{}, 200, nil)
+	if _, err := ipc.Exchange(ctx, accounts); !errors.Is(err, ipc.ErrBrowserOff) {
+		t.Fatal("Off diagnosis while locked", err)
+	}
+	configPath, vaultPath := c.api.appearanceFile, c.api.session.Store.File
+	c.api.Close()
+	if _, err := ipc.Exchange(ctx, accounts); !errors.Is(err, ipc.ErrUnavailable) {
+		t.Fatal("closed diagnosis", err)
+	}
+	c = newClient(t)
+	c.api.session.Store.File = vaultPath
+	c.api.appearanceFile = configPath
+	c.api.listen = ipc.Listen
+	c.api.registerChrome = testRegistration(manifest)
+	c.call("POST", "/api/unlock", Unlock{Password: password}, 200, &st)
+	if !st.BrowserOff || st.Listening || !slices.Equal(st.SharedAccounts, []string{owner.Hex()}) {
+		t.Fatal("lost local preferences after restart", st)
+	}
+	c.call("POST", "/api/listening", map[string]bool{"enabled": true}, 200, nil)
+	checkAccounts(<-exchange(accounts), owner.Hex())
+	c.call("POST", "/api/sharing", map[string]any{"address": owner.Hex(), "shared": false}, 200, nil)
+	checkAccounts(<-exchange(accounts))
+	c.call("POST", "/api/sharing", map[string]any{"address": other.Address, "shared": true}, 200, nil)
+	checkAccounts(<-exchange(accounts), other.Address)
 	c.call("POST", "/api/listening", map[string]any{"enabled": true, "extensionId": "pppppppppppppppppppppppppppppppp"}, 200, nil)
 	second := exchange(accounts)
 	req = waitReview(t, c)
@@ -96,6 +206,11 @@ func TestBrowserReviewLifecycle(t *testing.T) {
 	if !strings.Contains(<-second, `"rejected"`) {
 		t.Fatal("previous sharing consent carried over")
 	}
+	again := exchange(accounts)
+	req = waitReview(t, c)
+	c.call("POST", "/api/approve", Approve{ID: req.ID, Digest: req.Digest, Ticket: req.Ticket, Accounts: &[]string{}}, 200, nil)
+	checkAccounts(<-again)
+	checkAccounts(<-exchange(accounts))
 	tx := exchange(txRequest(t, "signed", owner, 21000))
 	req = waitReview(t, c)
 	var signed Signed
@@ -154,7 +269,7 @@ func TestTypeScriptAPIMirror(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, v := range []any{Status{}, Transfer{}, ReceiveCode{}, Request{}, Requests{}, Submitted{}, Signed{}, Accounts{}, Profiles{}, HistoryEntry{}, History{}, Settings{}} {
+	for _, v := range []any{Status{}, BackupStatus{}, AccountBalance{}, nmhost.AccountHoldings{}, nmhost.HoldingToken{}, nmhost.PrivateHolding{}, nmhost.HoldingAmount{}, Transfer{}, ReviewDetail{}, ReceiveCode{}, Request{}, Requests{}, Submitted{}, Signed{}, Accounts{}, Profiles{}, HistoryEntry{}, History{}, Settings{}} {
 		typ := reflect.TypeOf(v)
 		match := regexp.MustCompile("export interface " + typ.Name() + ` \{ ([^}]+) \}`).FindStringSubmatch(string(data))
 		if len(match) == 0 {

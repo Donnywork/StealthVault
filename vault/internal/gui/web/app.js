@@ -4,6 +4,34 @@
   var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
   var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 
+  // backup-info.mjs
+  function folderName(path) {
+    if (/^[A-Za-z]:[\\/]$/.test(path)) return path;
+    const segments = path.startsWith("/") ? path.split("/") : path.split(/[\\/]/);
+    return segments.filter(Boolean).at(-1) || path;
+  }
+  function backupInfo(backup, now = /* @__PURE__ */ new Date()) {
+    const place = folderName(backup?.folder || "");
+    const date = backup?.saved ? new Date(backup.saved) : void 0;
+    const day = date && (date.toDateString() === now.toDateString() ? "Today" : date.toLocaleDateString(void 0, { dateStyle: "medium" }));
+    const time = date?.toLocaleTimeString(void 0, { timeStyle: "short" });
+    const saved = day ? "Last saved " + (day === "Today" ? "today" : day) + " at " + time + "." : "";
+    if (backup?.error || backup?.outdated) {
+      const title = backup.error ? "Backup needs attention" : "Changes need a backup";
+      const help = backup.error || "Back up now to save your latest changes.";
+      return { place, summary: backup.error ? "Needs attention" : "Changes to save", title, description: [help, saved].filter(Boolean).join(" "), tone: "warn", glyph: "warn" };
+    }
+    if (date) return { place, summary: place + " \xB7 " + day, title: "Backup is up to date", description: saved, tone: "good", glyph: "ck" };
+    return {
+      place,
+      summary: place ? "Not saved yet" : "Not set up",
+      title: "Save an encrypted copy",
+      description: place ? "Back up now to save a copy in your chosen folder." : "Choose a USB drive, a synced folder, or another folder. You\u2019ll need your vault password to open the copy.",
+      tone: "neutral",
+      glyph: "folder"
+    };
+  }
+
   // api.ts
   async function api(path, body) {
     const init = { cache: "no-store", redirect: "error" };
@@ -85,6 +113,132 @@
     if (!copied) throw new Error("Select the full text and copy it using your keyboard.");
   }
 
+  // asset-rows.mjs
+  var usdc = "0x1c7d4b196cb0c7b01d743fbc6116a902379c7238";
+  function assetRows(report) {
+    const rows = /* @__PURE__ */ new Map();
+    const holdings = report.holdings;
+    function add(asset, label, decimals, ready) {
+      const key = asset.toLowerCase();
+      const r = {
+        asset: key,
+        label,
+        decimals,
+        ready: ready === void 0 ? void 0 : BigInt(ready),
+        privateAmount: holdings?.privateAddresses ? 0n : void 0,
+        total: BigInt(ready ?? "0")
+      };
+      rows.set(key, r);
+      return r;
+    }
+    add("eth", "ETH", 18, report.ethWei);
+    add(usdc, "USDC", 6, report.usdcUnits);
+    for (const t of holdings?.tokens ?? []) add(t.asset, t.symbol || "ERC-20", t.decimals, t.ready);
+    for (const p of holdings?.privateAddresses ?? []) {
+      for (const b of p.balances) {
+        const row = rows.get(b.asset.toLowerCase()) ?? add(b.asset, "ERC-20");
+        const units = BigInt(b.units);
+        row.privateAmount = (row.privateAmount ?? 0n) + units;
+        row.total += units;
+      }
+    }
+    return [...rows.values()].filter((row) => row.total > 0n);
+  }
+  function formatHolding(units, row) {
+    if (row.decimals === void 0) return units.toString() + " raw units";
+    if (row.decimals === 0) return units.toString();
+    const digits = units.toString().padStart(row.decimals + 1, "0");
+    const fraction = digits.slice(-row.decimals).replace(/0+$/, "");
+    return digits.slice(0, -row.decimals) + (fraction ? "." + fraction : "");
+  }
+  function missingBalanceHint(wallet2, address) {
+    if (wallet2?.browserOff) return "Turn on Browser wallet to see balances here.";
+    if (!wallet2?.listening) return "Open Browser wallet to set up the connection.";
+    if (!wallet2.sharedAccounts?.includes(address)) return "Turn on Browser sharing for this account to see its balance.";
+    if (wallet2.accountsToAdd?.includes(address)) return "Add this account in StealthVault Wallet to see its balance.";
+    if (wallet2.confirmedAccounts?.includes(address)) return "Waiting for a Sepolia balance from StealthVault Wallet.";
+    return "Open StealthVault Wallet to check this account.";
+  }
+
+  // holdings.ts
+  function privateAmount(row, hasProfile, partial) {
+    if (row.privateAmount === void 0) return hasProfile ? "Not reported" : "\u2014";
+    if (partial && row.privateAmount === 0n) return "Not reported";
+    const value = formatHolding(row.privateAmount, row);
+    return partial ? "At least " + value : value;
+  }
+  function holdingsTable(rows, hasProfile, partial) {
+    const table = node("table");
+    table.append(node("caption", "Account holdings"));
+    const head = table.createTHead().insertRow();
+    for (const label of ["Token", "Ready to spend", "In private addresses"]) {
+      const th = node("th", label);
+      th.scope = "col";
+      head.append(th);
+    }
+    const body = table.createTBody();
+    for (const row of rows) {
+      const tr = body.insertRow();
+      const th = node("th", row.label);
+      th.scope = "row";
+      if (row.asset !== "eth" && row.asset !== usdc) {
+        const contract = node("small", shortAddress(row.asset));
+        contract.title = row.asset;
+        th.append(contract);
+      }
+      tr.append(
+        th,
+        node("td", row.ready !== void 0 ? formatHolding(row.ready, row) : "Not reported"),
+        node("td", privateAmount(row, hasProfile, partial))
+      );
+    }
+    return table;
+  }
+  var rendered = /* @__PURE__ */ new WeakMap();
+  function renderHoldings(root2, report, rows, hasProfile) {
+    const h = report?.holdings;
+    const key = JSON.stringify([report?.ethWei, report?.usdcUnits, h, hasProfile]);
+    if (rendered.get(root2) === key) return;
+    rendered.set(root2, key);
+    const opened = new Set(Array.from(root2.querySelectorAll("details[open]"), (d) => d.dataset.address));
+    const focus = root2.contains(document.activeElement) ? document.activeElement?.closest("details")?.dataset.address : void 0;
+    root2.replaceChildren();
+    if (!report) {
+      root2.append(node("p", "Your browser wallet hasn\u2019t reported holdings for this account."));
+      return;
+    }
+    if (rows.length) root2.append(holdingsTable(rows, hasProfile, h?.partial ?? false));
+    else root2.append(node("p", "No positive balances reported."));
+    if (h?.portfolioAt) root2.append(node("small", "Additional token balances from the wallet portfolio \xB7 " + new Date(h.portfolioAt).toLocaleString()));
+    if (h?.partial) root2.append(node("p", "Showing part of a large wallet report. Open your browser wallet for the full list."));
+    if (!hasProfile) return;
+    root2.append(node("h3", "Private addresses"));
+    if (h?.scanBlock !== void 0) root2.append(node("small", "Browser wallet scan through Sepolia block " + h.scanBlock.toLocaleString()));
+    if (!h?.privateAddresses?.length) {
+      root2.append(node("p", h?.partial ? "See the full private address list in your wallet." : h?.privateAddresses ? "No private addresses found in the reported scan." : "Your browser wallet hasn\u2019t reported a private payment scan for this account."));
+      return;
+    }
+    const byAsset = new Map(rows.map((r) => [r.asset, r]));
+    h.privateAddresses.forEach((p, i) => {
+      const detail = node("details");
+      detail.dataset.address = p.address;
+      detail.open = opened.has(p.address);
+      const summary = node("summary", "Private address " + (i + 1) + " \xB7 " + shortAddress(p.address));
+      const amounts = p.balances.filter((b) => BigInt(b.units) > 0n).map((b) => {
+        const row = byAsset.get(b.asset.toLowerCase());
+        return formatHolding(BigInt(b.units), row) + " " + row.label;
+      });
+      detail.append(
+        summary,
+        node("code", "0x" + grouped(p.address).join(" ")),
+        node("p", amounts.join(" \xB7 ") || "No balance in the last wallet scan."),
+        node("small", "Payment announcement at block " + p.block.toLocaleString())
+      );
+      root2.append(detail);
+      if (focus === p.address) summary.focus({ preventScroll: true });
+    });
+  }
+
   // accounts.ts
   var dialog = el("receive");
   var content = el("receive-body");
@@ -127,7 +281,11 @@
     }
     return [canvas, address];
   }
-  async function receive(address, name, hasProfile, run) {
+  var backupReady = false;
+  function setBackupReady(ready) {
+    backupReady = ready;
+  }
+  async function receive(address, name, hasProfile, run, privateQR = false) {
     text("receive-title", "Receive \xB7 " + name);
     const load = async (isPrivate) => {
       const code = await api("receive", { address, private: isPrivate });
@@ -144,64 +302,216 @@
         node("p", "Keep a backup of StealthVault\u2019s file before receiving money.")
       );
     };
+    text("receive-title", backupReady ? "Receive \xB7 " + name : "Back up your vault");
     dialog.showModal();
-    if (!hasProfile) {
-      await load(false);
+    async function showAddresses() {
+      text("receive-title", "Receive \xB7 " + name);
+      if (privateQR || !hasProfile) {
+        await load(privateQR);
+        return;
+      }
+      content.replaceChildren(node("p", "How should people pay you?"));
+      for (const [label, hint, privateAddress] of [
+        ["Normal address", "Works everywhere. Anyone can see payments to this address.", false],
+        ["Private address", "The sender\u2019s wallet must support private payments.", true]
+      ]) {
+        const option = control(label, () => run(() => load(privateAddress)));
+        option.className = "option";
+        option.append(node("span", hint));
+        content.append(option);
+      }
+    }
+    if (backupReady) {
+      await showAddresses();
       return;
     }
-    content.replaceChildren(node("p", "How should people pay you?"));
-    for (const [label, hint, privateAddress] of [
-      ["Normal address", "Works everywhere. Anyone can see payments to this address.", false],
-      ["Private address", "The sender\u2019s wallet must support private payments.", true]
-    ]) {
-      const option = control(label, () => run(() => load(privateAddress)));
-      option.className = "option";
-      option.append(node("span", hint));
-      content.append(option);
-    }
+    const save = control("Save backup\u2026", () => run(async () => {
+      text("receive-notice", "");
+      try {
+        const b = await api("backup/folder", {});
+        if (b.saved && !b.error && !b.outdated && dialog.open) await showAddresses();
+      } catch (e) {
+        if (dialog.open) text("receive-notice", e instanceof Error ? e.message : "Couldn\u2019t save the backup. Try another folder.");
+      }
+    }));
+    save.className = "primary";
+    const actions = node("div", "", "receive-actions");
+    const skip = control("Continue without backup", () => run(showAddresses));
+    actions.append(save, skip);
+    content.replaceChildren(node("p", "Save an encrypted copy so you can recover this account if you lose this computer."), actions);
   }
   function accountName(index) {
     return index === 0 ? "My main account" : "Account " + (index + 1);
+  }
+  var shared = [];
+  var wallet;
+  function showBalances() {
+    const cards = document.querySelectorAll("[data-balance-address]");
+    const totals = /* @__PURE__ */ new Map();
+    let known = 0;
+    let partial = false;
+    for (const card of cards) {
+      const address = card.dataset.balanceAddress;
+      const balance = wallet?.balances?.[address];
+      const amount = card.querySelector("strong");
+      const source = card.querySelector("small");
+      const rows = balance ? assetRows(balance) : [];
+      const details = card.closest("article").querySelector(".account-assets");
+      renderHoldings(details, balance, rows, card.dataset.private === "on");
+      if (!balance) {
+        amount.textContent = "Balance unavailable";
+        source.textContent = missingBalanceHint(wallet, address);
+        continue;
+      }
+      known++;
+      if (balance.holdings?.partial) partial = true;
+      amount.textContent = rows.length ? rows.map((r) => formatHolding(r.total, r) + " " + r.label).join(" \xB7 ") : "No positive balances reported";
+      const updated = new Date(balance.seen);
+      source.textContent = rows.length + (rows.length === 1 ? " asset" : " assets") + (balance.holdings?.partial ? " in a partial report" : "") + " \xB7 Browser wallet \xB7 " + (Date.now() - updated.getTime() > 9e4 ? "Last check-in " : "Checked in ") + updated.toLocaleString();
+      for (const r of rows) {
+        const sum = totals.get(r.asset);
+        if (!sum) totals.set(r.asset, { ...r });
+        else {
+          sum.total += r.total;
+          if (sum.decimals !== r.decimals) sum.decimals = void 0;
+        }
+      }
+    }
+    text("total-assets", Array.from(totals.values(), (r) => formatHolding(r.total, r) + " " + r.label).join(" \xB7 ") || (known ? "No positive balances reported" : ""));
+    text("balance-source", known ? "Sepolia \xB7 " + (partial ? "Partial balances for " : "Reported balances for ") + known + " of " + cards.length + " accounts." : "Sepolia balances appear when your browser wallet reports them.");
+  }
+  function showSharing(status) {
+    wallet = status;
+    shared = status?.sharedAccounts ?? [];
+    showBalances();
+    for (const box of document.querySelectorAll("#wallet-accounts input")) box.checked = shared.includes(box.value);
+    for (const chip of document.querySelectorAll("[data-share-address]")) {
+      const address = chip.dataset.shareAddress;
+      const on = shared.includes(address);
+      const state = on ? "on" : "off";
+      if (chip.dataset.state === state) continue;
+      chip.dataset.state = state;
+      chip.className = on ? "chip on" : "chip";
+      chip.textContent = on ? "Browser sharing: On" : "Browser sharing: Off";
+      const panel = el(chip.getAttribute("aria-controls"));
+      panel.querySelector("strong").textContent = on ? "You\u2019ve allowed your browser wallet to see this address." : "Share this account\u2019s address?";
+      panel.querySelector("p").textContent = on ? "Stopping sharing removes this address from future requests. Your wallet can keep an address you already added." : "Your browser wallet can show the balance. You still approve every payment in StealthVault.";
+      const action2 = panel.querySelector("button");
+      action2.textContent = on ? "Stop sharing" : "Share with browser wallet";
+      action2.className = on ? "" : "primary";
+    }
+  }
+  function accountChoice(address, index, checked) {
+    const label = node("label", "", "account-choice");
+    const box = node("input");
+    box.type = "checkbox";
+    box.value = address;
+    box.checked = checked;
+    const identity = node("span");
+    identity.append(node("strong", accountName(index)), node("small", shortAddress(address)));
+    label.append(box, avatar(address), identity);
+    return label;
   }
   async function loadAccounts(run, active = () => true) {
     const [{ accounts }, { profiles }] = await Promise.all([api("accounts"), api("profiles")]);
     if (!active()) return;
     const list = el("addresses");
     list.replaceChildren();
+    el("wallet-accounts").replaceChildren();
     text("account-count", accounts.length === 0 ? "Nothing here yet" : accounts.length === 1 ? "1 account" : accounts.length + " accounts");
     if (!accounts.length) list.append(node("p", "Add an account to receive your first payment."));
     accounts.forEach((address, index) => {
       const name = accountName(index);
+      const choice = accountChoice(address, index, shared.includes(address));
+      const tick = choice.querySelector("input");
+      const setShared = (value) => run(async () => {
+        await api("sharing", { address, shared: value });
+      });
+      tick.onchange = () => {
+        const value = tick.checked;
+        tick.checked = shared.includes(address);
+        setShared(value);
+      };
+      el("wallet-accounts").append(choice);
       const profile = profiles[address];
       const item = node("article", "", "account");
       item.dataset.address = address;
       const heading = node("div", "", "account-head");
-      heading.append(avatar(address), node("h2", name));
+      const identity = node("div");
+      identity.append(node("h2", name), node("span", "$0.00 \xB7 Testnet", "account-value"));
+      heading.append(avatar(address), identity);
       const line = node("div", "", "address-line");
-      line.append(node("code", shortAddress(address)), control("Copy", () => run(async () => {
+      const tools = node("div", "", "address-tools");
+      const copyAddress = control("", () => run(async () => {
         await copy(address);
         text("notice", "Address copied.");
-      }), "cp"), control("Receive", () => run(() => receive(address, name, !!profile, run)), "qr"));
-      const panel = node("div");
-      panel.hidden = true;
-      panel.append(node("p", profile ? "Choose Receive, then Private address to share your private payment address." : "Create a private address to receive from wallets that support private payments."));
-      if (!profile) panel.append(control("Create private address", () => run(async () => {
-        await api("profiles", { address });
-        await loadAccounts(run);
-        text("notice", "Private address created. Back up StealthVault\u2019s file before sharing it.");
+      }), "cp");
+      copyAddress.title = "Copy address";
+      copyAddress.setAttribute("aria-label", "Copy address");
+      const receiveAddress = control("", () => run(() => receive(address, name, !!profile, run)), "qr");
+      receiveAddress.title = "Receive";
+      receiveAddress.setAttribute("aria-label", "Receive");
+      tools.append(copyAddress, receiveAddress);
+      const addressGroup = node("div", "", "address-controls");
+      addressGroup.append(node("code", shortAddress(address)), tools);
+      const statuses = node("div", "", "account-statuses");
+      const sharePanel = node("div", "", "account-panel");
+      const privatePanel = node("div", "", "account-panel");
+      sharePanel.id = "sharing-" + index;
+      privatePanel.id = "private-" + index;
+      const shareChip = control("", () => openPanel(sharePanel.hidden ? sharePanel : void 0));
+      shareChip.dataset.shareAddress = address;
+      shareChip.setAttribute("aria-controls", sharePanel.id);
+      const privateChip = control(profile ? "\u2713 Private: On" : "Private: Off", () => openPanel(privatePanel.hidden ? privatePanel : void 0));
+      privateChip.className = "chip" + (profile ? " on" : "");
+      privateChip.setAttribute("aria-controls", privatePanel.id);
+      function openPanel(panel) {
+        sharePanel.hidden = panel !== sharePanel;
+        privatePanel.hidden = panel !== privatePanel;
+        shareChip.setAttribute("aria-expanded", String(!sharePanel.hidden));
+        privateChip.setAttribute("aria-expanded", String(!privatePanel.hidden));
+      }
+      openPanel();
+      statuses.append(shareChip, privateChip);
+      line.append(addressGroup, statuses);
+      sharePanel.append(node("strong"), node("p"), control("", () => run(async () => {
+        const allow = !shared.includes(address);
+        await api("sharing", { address, shared: allow });
+        const returnFocus = sharePanel.contains(document.activeElement);
+        openPanel();
+        if (returnFocus) shareChip.focus();
+        text("notice", allow ? name + " is shared with your browser wallet." : "Stopped sharing " + name + ".");
       })));
-      const chip = control(profile ? "\u2713 Private address ready" : "Private address off", () => {
-        panel.hidden = !panel.hidden;
-        chip.setAttribute("aria-expanded", String(!panel.hidden));
-      });
-      chip.className = "chip" + (profile ? " on" : "");
-      chip.setAttribute("aria-expanded", "false");
+      privatePanel.append(
+        node("strong", profile ? "Private receiving is on." : "Set up private receiving?"),
+        node("p", profile ? "Show your private address to someone paying you from a supported wallet." : "Create a private address to receive payments from wallets that support private payments.")
+      );
+      if (profile) {
+        privatePanel.append(control("Receive privately", () => run(() => receive(address, name, true, run, true))));
+      } else {
+        const create = control("Turn on private receiving", () => run(async () => {
+          await api("profiles", { address });
+          await loadAccounts(run);
+          text("notice", "Private address created. Back up StealthVault\u2019s file before sharing it.");
+        }));
+        create.className = "primary";
+        privatePanel.append(create);
+      }
       const more = node("details");
-      more.append(node("summary", "More"), node("strong", "Full account address"), node("code", address));
-      if (profile) more.append(node("strong", "Private payment address"), node("code", profile));
-      item.append(heading, line, chip, panel, more);
+      const summary = node("summary", "More");
+      more.ontoggle = () => {
+        summary.textContent = more.open ? "Less" : "More";
+      };
+      more.className = "account-more";
+      more.append(summary, node("div", "", "account-assets"));
+      const holdings = node("div", "", "holdings");
+      holdings.dataset.balanceAddress = address;
+      holdings.dataset.private = profile ? "on" : "off";
+      holdings.append(node("strong"), node("small"));
+      item.append(heading, holdings, line, sharePanel, privatePanel, more);
       list.append(item);
     });
+    showSharing(wallet);
   }
 
   // countdown.mjs
@@ -233,11 +543,23 @@
   var labels = {
     transaction: ["Review transaction", "Approve\u2026", "Don\u2019t approve"],
     message: ["Review the message to sign", "Sign message", "Don\u2019t sign"],
-    accounts: ["Share your accounts with your browser wallet?", "Allow", "Don\u2019t allow"],
+    accounts: ["Let your browser wallet see these accounts?", "Allow", "Not now"],
+    viewing: ["Let this wallet find private payments?", "Allow viewing access", "Not now"],
     scan: ["Find private payments", "Check for payments", "Don\u2019t check"]
   };
   function sameRequest(a, b) {
     return !!b && a.ticket === b.ticket && a.id === b.id && a.digest === b.digest && a.review === b.review;
+  }
+  function detailGroup(title, fields) {
+    const section = node("section", "", "review-details");
+    const list = node("dl");
+    for (const field of fields) {
+      const value = node("dd", field.value);
+      if (field.hint) value.append(node("small", field.hint));
+      list.append(node("dt", field.label), value);
+    }
+    section.append(node("h2", title), list);
+    return section;
   }
   var Review = class {
     constructor(accept, refuse2) {
@@ -301,7 +623,7 @@
       cancelAnimationFrame(this.frame);
       this.current = void 0;
       this.clock = void 0;
-      for (const id of ["transfer", "review", "count-hint", "review-source"]) text(id, "");
+      for (const id of ["transfer", "review", "review-sections", "count-hint", "review-source", "review-accounts", "share-number"]) text(id, "");
       show("review-card", false);
       show("countdown", false);
     }
@@ -309,28 +631,48 @@
       this.clear();
       this.current = r;
       const [title, yes, no] = labels[r.kind] || ["Review request", "Allow", "Don\u2019t allow"];
-      text("kind", r.transfer ? "Send money" : title);
-      text("approve", r.transfer ? "Send\u2026" : yes);
-      text("reject", r.transfer ? "Don\u2019t send" : no);
+      const send = r.transfer && !r.transfer.contract;
+      text("kind", send ? "Send money" : title);
+      text("approve", send ? "Send\u2026" : yes);
+      text("reject", send ? "Don\u2019t send" : no);
       text("review-source", r.browser ? "From your browser wallet" : "Pasted request");
-      text("review", r.review);
+      text("review", r.transfer || r.viewing || r.kind === "accounts" ? "" : r.review);
+      show("review", !r.transfer && !r.viewing && r.kind !== "accounts");
       const details = el("all-details");
-      details.open = !r.transfer;
+      const sharing = r.kind === "accounts";
+      show("share-review", sharing);
+      show("share-more", sharing);
+      show("all-details", !sharing && !r.viewing);
+      show("review-source", !sharing);
+      el("share-details").open = false;
+      if (sharing) {
+        for (const [index, address] of (r.accounts || []).entries()) el("review-accounts").append(accountChoice(address, index, true));
+        text("share-number", "Request " + r.id + " \xB7 from StealthVault Wallet in Chrome");
+      }
+      details.open = !r.transfer && !sharing;
+      if (r.viewing) {
+        el("transfer").append(node("p", "The extension will store a viewing key for this account. It can recognize past and future private payments while StealthVault is closed. Spending still requires your approval here."), detailGroup("Confirm the wallet", r.viewing));
+      }
       if (r.transfer) {
         const t = r.transfer;
         const root2 = el("transfer");
         root2.append(node("h2", t.amount, "amount"));
-        for (const [label, address] of [["From", t.from], ["To", t.to]]) {
+        const who = [];
+        for (const [label, address] of [["From", t.from], [t.contract ? "Contract" : "To", t.to]]) {
           const line = node("div", "", "who");
           const identity = node("div");
           const account = Array.from(document.querySelectorAll(".account")).find((item) => item.dataset.address === address);
           const name = account?.querySelector("h2")?.textContent;
           if (name) identity.append(node("strong", name));
-          identity.append(node("code", "0x" + grouped(address).join(" ")));
+          const fullAddress = "0x" + grouped(address).join(" ");
+          identity.append(node("code", fullAddress));
+          who.push({ label, value: fullAddress, hint: name });
           line.append(node("span", label), avatar(address), identity);
           root2.append(line);
         }
-        for (const [label, amount] of [["Fee, at most", t.fee], ["Total, at most", t.total]]) {
+        if (t.operation?.length) root2.append(detailGroup("What you\u2019re approving", t.operation));
+        el("review-sections").append(detailGroup("Who", who), detailGroup("Money", t.money), detailGroup("Technical", t.technical));
+        for (const [label, amount] of [["Fee, at most", t.fee], [t.contract ? "ETH total, at most" : "Total, at most", t.total]]) {
           const row = node("div", "", "money-row");
           row.append(node("span", label), node("strong", amount));
           root2.append(row);
@@ -349,17 +691,19 @@
       }
     }
     finish(r) {
+      const accounts = r.kind === "accounts" ? Array.from(document.querySelectorAll("#review-accounts input:checked"), (box) => box.value) : void 0;
       this.clear();
-      this.accept(r);
+      this.accept(r, accounts);
     }
     count(r) {
       this.disarm();
       this.clock = new ForegroundCountdown();
       show("review-card", false);
       show("countdown", true);
-      text("count-title", r.transfer ? "Send " + r.transfer.amount + "?" : "Approve this transaction?");
+      const send = r.transfer && !r.transfer.contract;
+      text("count-title", send ? "Send " + r.transfer.amount + "?" : "Approve this transaction?");
       text("count-hint", (r.transfer ? "To " + r.transfer.to + ". " : "") + "Approves when the countdown reaches zero. Switching windows pauses the timer.");
-      text("send-now", r.transfer ? "Send now" : "Approve now");
+      text("send-now", send ? "Send now" : "Approve now");
       text("seconds", "15");
       el("arc").setAttribute("stroke-dashoffset", "0");
       button("cancel").focus();
@@ -409,11 +753,15 @@
       }
     });
   }
-  var pages = ["home", "paste", "connection", "queue", "waiting-list", "result", "history", "settings"];
+  var pages = ["home", "private-payments", "paste", "connection", "queue", "waiting-list", "result", "history", "settings", "backup"];
   var page = "home";
   var unlocked = false;
   var missing = false;
-  var listening = false;
+  var browserOff = false;
+  var backupParent = "settings";
+  var origin = "home";
+  var originScroll = 0;
+  var originFocus = null;
   var revision = 0;
   var busy = false;
   var polling = false;
@@ -446,30 +794,36 @@
     text("listed", "");
     guard();
     for (const name of pages) show(name, name === page);
-    const tab = ["history", "settings"].includes(next) ? next : next === "connection" ? "settings" : "home";
+    const parent = next === "connection" ? origin : next;
+    const tab = parent === "backup" ? "settings" : parent === "history" || parent === "settings" ? parent : "home";
     for (const nav of document.querySelectorAll("#tabs button")) {
       if (nav.dataset.page === tab) nav.setAttribute("aria-current", "page");
       else nav.removeAttribute("aria-current");
     }
     document.querySelector("main").scrollTop = 0;
   }
-  function outcome(title, hint, value = "", canCopy = false) {
+  function outcome(title, hint, value = "") {
     selectPage("result");
     text("result-label", title);
     text("result-hint", hint);
     text("response", value);
     show("reply", !!value);
-    el("reply").open = !!value && !canCopy;
-    show("copy-reply", canCopy && !!value);
+    el("reply").open = false;
+    show("copy-reply", !!value);
   }
   function wipe() {
     review.clear();
     closeReceive();
     for (const id of ["password", "confirm", "envelope", "fee", "gas"]) input(id).value = "";
-    for (const id of ["location", "addresses", "entries", "response", "result-label", "result-hint", "count-title", "notice", "account-count", "queue-status", "last-contact"]) text(id, "");
+    for (const id of ["location", "backup-file", "backup-place", "backup-summary", "backup-status", "backup-description", "total-assets", "balance-source", "addresses", "entries", "response", "result-label", "result-hint", "count-title", "notice", "account-count", "queue-status", "last-contact", "registered-wallet", "setup-reason", "scan-report"]) text(id, "");
     for (const detail of document.querySelectorAll("details")) detail.open = false;
     reveal(false);
     before = 0;
+    el("wallet-accounts").replaceChildren();
+    showSharing();
+    input("wallet-id").value = "";
+    show("setup-form", false);
+    originFocus = null;
     document.title = "StealthVault";
     selectPage("home");
   }
@@ -482,7 +836,7 @@
   function updateStatus(s) {
     const wasOpen = unlocked;
     unlocked = s.unlocked;
-    listening = s.listening;
+    browserOff = s.browserOff;
     missing = s.missing;
     if (!unlocked && wasOpen) {
       const forceLocked = !el("error").hidden;
@@ -493,13 +847,13 @@
     show("tabs", unlocked);
     show("locked", !unlocked);
     button("lock").disabled = !unlocked;
-    button("connection-light").disabled = !unlocked;
     text("lock-label", unlocked ? "Lock" : "Locked");
     const last = s.lastContact ? new Date(s.lastContact) : void 0;
     const recent = last && Date.now() - last.getTime() < 6e4;
-    const connection = !unlocked ? "Locked" : !listening ? "Browser requests off" : recent ? "Connected" : "Waiting for Chrome";
+    const setup = unlocked && !browserOff && !s.listening;
+    const connection = !unlocked ? "Unlock to approve" : browserOff ? "Browser wallet: Off" : setup ? "Set up browser wallet" : recent ? "Browser wallet: On" : "Open Chrome";
     text("connection-label", connection);
-    button("connection-light").className = "pill" + (listening ? recent ? " on" : " wait" : "");
+    button("connection-light").className = "pill" + (setup || s.listening && !recent ? " wait" : s.listening ? " on" : "");
     if (!unlocked) {
       text("greeting", missing ? "Welcome to StealthVault" : "Welcome back");
       text("open-label", missing ? "Create my first account" : "Open");
@@ -512,18 +866,43 @@
       return;
     }
     text("location", s.vault);
-    text("setting-connection", listening ? "On \u203A" : "Off \u203A");
-    text("conn-title", connection);
-    text("conn-hint", !listening ? "Turn on to register this vault with Google Chrome and accept wallet requests." : "In StealthVault Wallet, choose Get addresses from desktop vault or Review in desktop vault.");
-    show("wallet-id-options", !listening);
+    const state = browserOff ? "Off" : "On";
+    text("setting-connection", state);
+    text("switch-label", "Browser wallet: " + state);
+    text("switch-hint", browserOff ? "Your browser wallet can\u2019t send payments here. Turn on to use it." : "Chrome can send you payments to approve. You approve each one here.");
+    button("listen").setAttribute("aria-checked", String(!browserOff));
+    show("off-banner", browserOff);
+    show("wallet-setup", setup);
+    text("setup-reason", setup ? s.setupError || "Set up StealthVault Wallet in Chrome on this computer." : "");
+    if (setup) show("setup-form", true);
+    show("chrome-help", s.listening && !recent);
     show("registered-wallet", !!s.extensionId);
     text("registered-wallet", s.extensionId ? "Registered wallet ID: " + s.extensionId : "");
-    text("last-contact", last ? "Last check-in at " + last.toLocaleTimeString() : "");
-    show("last-contact", !!last);
-    show("share-status", s.sharing);
-    button("listen").setAttribute("aria-checked", String(listening));
-    show("off-banner", !listening);
-    show("wait-banner", listening && !recent);
+    text("last-contact", last ? "Last seen " + last.toLocaleString() : "No check-in yet.");
+    showSharing(s);
+    const reportedBlocks = Object.values(s.balances ?? {}).flatMap((balance) => balance.holdings?.scanBlock ?? []);
+    text("scan-report", reportedBlocks.length ? "Latest scan block reported by your browser wallet: " + Math.max(...reportedBlocks).toLocaleString() + "." : "Your browser wallet hasn\u2019t reported a completed scan here yet.");
+    const b = s.backup;
+    const configured = !!b?.folder;
+    setBackupReady(!!b?.saved && !b.outdated && !b.error);
+    show("backup-warning", !b?.saved || !!b.outdated || !!b.error);
+    text("backup-warning-text", b?.error ? "Your backup needs attention." : b?.outdated ? "Recent changes still need a backup." : "Save a backup before receiving money.");
+    const info = backupInfo(b);
+    text("backup-summary", info.summary);
+    el("backup-summary").dataset.tone = info.tone;
+    text("backup-status", info.title);
+    text("backup-description", info.description);
+    el("backup-state").dataset.tone = info.tone;
+    el("backup-glyph").setAttribute("href", "#i-" + info.glyph);
+    text("backup-place", info.place);
+    const file = b?.file || "";
+    if (el("backup-file").textContent !== file) text("backup-file", file);
+    show("backup-config", configured);
+    input("backup-auto").checked = !!b?.automatic;
+    show("backup-folder", !configured);
+    show("backup-save", configured);
+    show("queue-status", s.pending >= 2);
+    show("see-waiting", s.pending >= 2);
     text("waiting-hint", s.pending === 1 ? "Open it when you\u2019re ready." : s.pending + " requests to review.");
     show("waiting", s.pending > 0 && page !== "queue" && page !== "waiting-list");
     text("queue-status", "1 of " + s.pending + " waiting");
@@ -623,7 +1002,7 @@
   }
   click("open-review", openReview);
   click("first-request", openReview);
-  click("see-waiting", async () => {
+  async function openWaitingList() {
     const { requests } = await api("requests");
     selectPage("waiting-list");
     listed = requests;
@@ -636,7 +1015,8 @@
     if (!listed.length) root2.append(node("p", "No requests waiting."));
     button("refuse-all").disabled = !listed.length;
     button("first-request").disabled = !listed.length;
-  });
+  }
+  click("see-waiting", openWaitingList);
   click("refuse-all", async () => {
     for (const r of listed) {
       const { requests } = await api("requests");
@@ -648,7 +1028,7 @@
     const pasted = el("envelope");
     const submitted = await api("requests", pasted.value);
     pasted.value = "";
-    if (submitted.refused) outcome("This request was stopped", submitted.refused, submitted.request.review);
+    if (submitted.refused) outcome("This request was stopped", submitted.refused);
     else await openReview();
   });
   function refuse(r) {
@@ -660,24 +1040,42 @@
         outcome("This request has ended", "Check your browser wallet.");
         throw e;
       }
+      if (r.kind === "accounts") {
+        outcome("No accounts shared", "You can share accounts later from Browser wallet.");
+        return;
+      }
       outcome("You said no", r.browser ? "Your browser wallet has been told. Nothing was signed." : "Nothing was signed.");
     });
   }
-  function approve(r) {
+  function approve(r, accounts) {
     void action(async () => {
       outcome("Completing your request", "");
       try {
-        const s = await api("approve", { id: r.id, digest: r.digest, ticket: r.ticket });
+        const s = await api("approve", { id: r.id, digest: r.digest, ticket: r.ticket, accounts });
+        if (r.kind === "accounts") {
+          outcome(accounts?.length ? "Account sharing saved" : "No accounts shared", "You can change your selection in Browser wallet.");
+          return;
+        }
+        if (r.kind === "viewing") {
+          outcome("Viewing access approved", "Return to the extension to see scanning status.");
+          return;
+        }
         const hint = s.historyId ? "Signed and saved in History. " : "";
-        outcome("Approved", hint + (r.browser ? "Continue in your browser wallet." : "Copy the reply into your browser wallet."), s.response, !r.browser);
+        outcome(r.kind === "transaction" ? "Transaction signed" : "Approved", hint + (r.browser ? "Continue in your browser wallet." : "Copy the reply into your browser wallet."), r.browser ? "" : s.response);
       } catch (e) {
         outcome("This request was stopped", "Check History before trying again.");
         throw e;
       }
     });
   }
+  click("copy-share-review", async () => {
+    if (!review.current) return;
+    await copy(review.current.review);
+    text("notice", "Review copied.");
+  });
   click("copy-review", async () => {
-    await copy(el("review").textContent || "");
+    if (!review.current) return;
+    await copy(review.current.review);
     text("notice", "Review copied.");
   });
   click("copy-reply", async () => {
@@ -695,10 +1093,10 @@
     const who = node("div", entry.summary);
     who.append(node("small", new Date(entry.signedAt).toLocaleString()));
     head.append(avatar(entry.to), who, node("span", "Approved", "tag"));
-    row.append(head, node("p", "From " + shortAddress(entry.from) + " to " + shortAddress(entry.to)), node("p", "Approved and saved on this computer. Check your browser wallet for delivery."), node("strong", "Transaction hash"), node("code", entry.hash), node("pre", entry.review), control("Copy signed reply", () => void action(async () => {
+    row.append(head, node("p", "From " + shortAddress(entry.from) + " to " + shortAddress(entry.to)), node("p", "Approved and saved on this computer. Check your browser wallet for delivery."), node("strong", "Transaction hash"), node("code", entry.hash), control("Copy signed reply", () => void action(async () => {
       await copy(entry.response);
       text("notice", "Reply copied.");
-    })), node("pre", entry.response));
+    })));
     return row;
   }
   async function history(older = false) {
@@ -713,23 +1111,40 @@
     show("older", h.more);
   }
   click("older", () => history(true));
+  async function chooseBackupFolder() {
+    await api("backup/folder", {});
+  }
+  click("backup-folder", chooseBackupFolder);
+  click("backup-change", chooseBackupFolder);
+  click("backup-save", async () => {
+    await api("backup/save", {});
+    text("notice", "Encrypted backup is up to date.");
+  });
+  input("backup-auto").onchange = () => void action(async () => {
+    await api("backup/automatic", { enabled: input("backup-auto").checked });
+  });
   async function settings() {
     const s = await api("settings");
     input("gas").value = s.maxGasText;
     input("fee").value = s.maxFeePerGasGwei;
-    text("gas-default", "Recommended " + s.recommendedMaxGas);
+    const recommended = s.maxGasText === String(s.recommendedMaxGas) && s.maxFeePerGasGwei === s.recommendedMaxFeePerGasGwei;
+    text("fee-summary", recommended ? "Recommended" : "Custom");
+    text("gas-default", "Recommended " + s.recommendedMaxGas.toLocaleString());
     text("fee-default", "Recommended " + s.recommendedMaxFeePerGasGwei + " gwei");
   }
-  click("listen", async () => {
-    const extensionId = input("wallet-id").value.trim();
-    const status = await api("listening", { enabled: !listening, extensionId: listening ? "" : extensionId });
+  async function changeListening(enabled, repair = false) {
+    const extensionId = repair ? input("wallet-id").value.trim() : "";
+    updateStatus(await api("listening", { enabled, extensionId, repair }));
     input("wallet-id").value = "";
-    updateStatus(status);
+    show("setup-form", false);
+  }
+  click("listen", () => changeListening(browserOff));
+  click("turn-on", () => changeListening(true));
+  click("setup-again", async () => {
+    show("setup-form", true);
+    button("setup-wallet").focus();
   });
-  click("stop-sharing", async () => {
-    await api("sharing/reset", {});
-    text("notice", "The next request for accounts will ask your permission.");
-  });
+  click("setup-wallet", () => changeListening(true, true));
   for (const [id, key] of [["gas", "maxGas"], ["fee", "maxFeePerGasGwei"]]) {
     form(id + "-form", async () => {
       const value = input(id).value;
@@ -740,8 +1155,21 @@
     });
   }
   async function navigate(next) {
+    if (next === "connection" && page !== "connection") {
+      origin = page;
+      originScroll = document.querySelector("main").scrollTop;
+      originFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
+    if (next === "backup") {
+      backupParent = page === "home" ? "home" : "settings";
+      text("backup-parent", backupParent === "home" ? "Home" : "Settings");
+    }
     selectPage(next);
+    if (next === "backup") el("backup-title").focus();
+    if (next === "connection") button("wallet-back").focus();
+    if (next === "private-payments") el("private-title").focus();
     if (next === "paste") {
+      show("scan-back", false);
       text("paste-title", "Paste a request");
       text("paste-help", "In your browser wallet, copy the request you just made.");
     }
@@ -752,11 +1180,43 @@
   for (const nav of document.querySelectorAll("[data-page]")) {
     nav.onclick = () => void action(() => navigate(nav.dataset.page));
   }
-  click("connection-light", () => navigate("connection"));
-  click("find-private", async () => {
+  click("connection-light", async () => {
+    if (unlocked) await navigate("connection");
+    else input("password").focus();
+  });
+  async function backFromWallet() {
+    if (origin === "queue") await openReview();
+    else if (origin === "waiting-list") await openWaitingList();
+    else selectPage(origin);
+    document.querySelector("main").scrollTop = originScroll;
+    originFocus?.focus({ preventScroll: true });
+  }
+  click("wallet-back", backFromWallet);
+  async function backFromBackup() {
+    await navigate(backupParent);
+    if (backupParent === "settings") button("settings-backup").focus();
+    else if (!el("backup-warning").hidden) button("home-backup").focus();
+    else document.querySelector('#tabs [data-page="home"]').focus();
+  }
+  click("backup-back", backFromBackup);
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (page === "connection") {
+      e.preventDefault();
+      void action(backFromWallet);
+    }
+    if (page === "backup") {
+      e.preventDefault();
+      void action(backFromBackup);
+    }
+  });
+  click("find-private", () => navigate("private-payments"));
+  click("paste-scan", async () => {
     await navigate("paste");
-    text("paste-title", "Find private payments");
-    text("paste-help", "In your browser wallet, copy the private payment scan request. Paste it here to check for payments to your private addresses.");
+    show("scan-back", true);
+    text("paste-title", "Paste a scan request");
+    text("paste-help", "Paste the scan request you copied from your browser wallet to check its announcements in StealthVault.");
+    el("envelope").focus();
   });
   async function poll() {
     if (busy || polling) return;

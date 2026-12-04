@@ -4,6 +4,9 @@ package stealth
 import (
 	"bytes"
 	"crypto/ecdsa"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
 	"errors"
 	"math/big"
 
@@ -70,6 +73,13 @@ func (p *Profile) Encode() []byte {
 	p.spending.D.FillBytes(out[:32])
 	p.viewing.D.FillBytes(out[32:])
 	return out
+}
+
+// WrapViewingKey encrypts only the viewing scalar for the locally approved recipient.
+func (p *Profile) WrapViewingKey(recipient *rsa.PublicKey, label []byte) ([]byte, error) {
+	view := crypto.FromECDSA(p.viewing)
+	defer clear(view)
+	return rsa.EncryptOAEP(sha256.New(), rand.Reader, recipient, view, label)
 }
 
 func (p *Profile) MetaAddress() []byte {

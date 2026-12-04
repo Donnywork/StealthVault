@@ -310,6 +310,10 @@ func parseSignTransactionParams(raw json.RawMessage) (*SignTransactionParams, er
 	return params, nil
 }
 
+// ParseObject validates a native-message parameter object with the same
+// size, encoding and duplicate-key rules as a signing envelope.
+func ParseObject(data []byte) (map[string]json.RawMessage, error) { return parseObject(data) }
+
 // parseObject validates size, encoding and JSON syntax, rejects duplicate
 // keys anywhere in the document, and returns the top-level object's members.
 func parseObject(data []byte) (map[string]json.RawMessage, error) {

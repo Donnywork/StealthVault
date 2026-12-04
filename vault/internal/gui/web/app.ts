@@ -1,6 +1,7 @@
+import { backupInfo } from "./backup-info.mjs"
 import { api } from "./api"
 import type { History, HistoryEntry, Request, Requests, Settings, Signed, Status, Submitted } from "./api"
-import { closeReceive, loadAccounts } from "./accounts"
+import { closeReceive, loadAccounts, setBackupReady, showSharing } from "./accounts"
 import { avatar, button, control, copy, el, input, node, shortAddress, show, text } from "./dom"
 import { Review, sameRequest } from "./review"
 
@@ -29,11 +30,15 @@ for (const item of document.querySelectorAll<HTMLButtonElement>("[data-appearanc
   })
 }
 
-const pages = ["home", "paste", "connection", "queue", "waiting-list", "result", "history", "settings"]
+const pages = ["home", "private-payments", "paste", "connection", "queue", "waiting-list", "result", "history", "settings", "backup"]
 let page = "home"
 let unlocked = false
 let missing = false
-let listening = false
+let browserOff = false
+let backupParent = "settings"
+let origin = "home"
+let originScroll = 0
+let originFocus: HTMLElement | null = null
 let revision = 0
 let busy = false
 let polling = false
@@ -66,30 +71,36 @@ function selectPage(next: string) {
   text("listed", "")
   guard()
   for (const name of pages) show(name, name === page)
-  const tab = ["history", "settings"].includes(next) ? next : next === "connection" ? "settings" : "home"
+  const parent = next === "connection" ? origin : next
+  const tab = parent === "backup" ? "settings" : parent === "history" || parent === "settings" ? parent : "home"
   for (const nav of document.querySelectorAll<HTMLElement>("#tabs button")) {
     if (nav.dataset.page === tab) nav.setAttribute("aria-current", "page")
     else nav.removeAttribute("aria-current")
   }
   document.querySelector("main")!.scrollTop = 0
 }
-function outcome(title: string, hint: string, value = "", canCopy = false) {
+function outcome(title: string, hint: string, value = "") {
   selectPage("result")
   text("result-label", title)
   text("result-hint", hint)
   text("response", value)
   show("reply", !!value)
-  el<HTMLDetailsElement>("reply").open = !!value && !canCopy
-  show("copy-reply", canCopy && !!value)
+  el<HTMLDetailsElement>("reply").open = false
+  show("copy-reply", !!value)
 }
 function wipe() {
   review.clear()
   closeReceive()
   for (const id of ["password", "confirm", "envelope", "fee", "gas"]) input(id).value = ""
-  for (const id of ["location", "addresses", "entries", "response", "result-label", "result-hint", "count-title", "notice", "account-count", "queue-status", "last-contact"]) text(id, "")
+  for (const id of ["location", "backup-file", "backup-place", "backup-summary", "backup-status", "backup-description", "total-assets", "balance-source", "addresses", "entries", "response", "result-label", "result-hint", "count-title", "notice", "account-count", "queue-status", "last-contact", "registered-wallet", "setup-reason", "scan-report"]) text(id, "")
   for (const detail of document.querySelectorAll("details")) detail.open = false
   reveal(false)
   before = 0
+  el("wallet-accounts").replaceChildren()
+  showSharing()
+  input("wallet-id").value = ""
+  show("setup-form", false)
+  originFocus = null
   document.title = "StealthVault"
   selectPage("home")
 }
@@ -102,7 +113,7 @@ button("reveal").onclick = () => reveal(input("password").type === "password")
 function updateStatus(s: Status) {
   const wasOpen = unlocked
   unlocked = s.unlocked
-  listening = s.listening
+  browserOff = s.browserOff
   missing = s.missing
   if (!unlocked && wasOpen) {
     const forceLocked = !el("error").hidden
@@ -113,13 +124,13 @@ function updateStatus(s: Status) {
   show("tabs", unlocked)
   show("locked", !unlocked)
   button("lock").disabled = !unlocked
-  button("connection-light").disabled = !unlocked
   text("lock-label", unlocked ? "Lock" : "Locked")
   const last = s.lastContact ? new Date(s.lastContact) : undefined
   const recent = last && Date.now() - last.getTime() < 60000
-  const connection = !unlocked ? "Locked" : !listening ? "Browser requests off" : recent ? "Connected" : "Waiting for Chrome"
+  const setup = unlocked && !browserOff && !s.listening
+  const connection = !unlocked ? "Unlock to approve" : browserOff ? "Browser wallet: Off" : setup ? "Set up browser wallet" : recent ? "Browser wallet: On" : "Open Chrome"
   text("connection-label", connection)
-  button("connection-light").className = "pill" + (listening ? (recent ? " on" : " wait") : "")
+  button("connection-light").className = "pill" + (setup || (s.listening && !recent) ? " wait" : s.listening ? " on" : "")
   if (!unlocked) {
     text("greeting", missing ? "Welcome to StealthVault" : "Welcome back")
     text("open-label", missing ? "Create my first account" : "Open")
@@ -132,18 +143,45 @@ function updateStatus(s: Status) {
     return
   }
   text("location", s.vault)
-  text("setting-connection", listening ? "On ›" : "Off ›")
-  text("conn-title", connection)
-  text("conn-hint", !listening ? "Turn on to register this vault with Google Chrome and accept wallet requests." : "In StealthVault Wallet, choose Get addresses from desktop vault or Review in desktop vault.")
-  show("wallet-id-options", !listening)
+  const state = browserOff ? "Off" : "On"
+  text("setting-connection", state)
+  text("switch-label", "Browser wallet: " + state)
+  text("switch-hint", browserOff ? "Your browser wallet can’t send payments here. Turn on to use it." : "Chrome can send you payments to approve. You approve each one here.")
+  button("listen").setAttribute("aria-checked", String(!browserOff))
+  show("off-banner", browserOff)
+  show("wallet-setup", setup)
+  text("setup-reason", setup ? s.setupError || "Set up StealthVault Wallet in Chrome on this computer." : "")
+  if (setup) show("setup-form", true)
+  show("chrome-help", s.listening && !recent)
   show("registered-wallet", !!s.extensionId)
   text("registered-wallet", s.extensionId ? "Registered wallet ID: " + s.extensionId : "")
-  text("last-contact", last ? "Last check-in at " + last.toLocaleTimeString() : "")
-  show("last-contact", !!last)
-  show("share-status", s.sharing)
-  button("listen").setAttribute("aria-checked", String(listening))
-  show("off-banner", !listening)
-  show("wait-banner", listening && !recent)
+  text("last-contact", last ? "Last seen " + last.toLocaleString() : "No check-in yet.")
+  showSharing(s)
+  const reportedBlocks = Object.values(s.balances ?? {}).flatMap(balance => balance.holdings?.scanBlock ?? [])
+  text("scan-report", reportedBlocks.length
+    ? "Latest scan block reported by your browser wallet: " + Math.max(...reportedBlocks).toLocaleString() + "."
+    : "Your browser wallet hasn’t reported a completed scan here yet.")
+  const b = s.backup
+  const configured = !!b?.folder
+  setBackupReady(!!b?.saved && !b.outdated && !b.error)
+  show("backup-warning", !b?.saved || !!b.outdated || !!b.error)
+  text("backup-warning-text", b?.error ? "Your backup needs attention." : b?.outdated ? "Recent changes still need a backup." : "Save a backup before receiving money.")
+  const info = backupInfo(b)
+  text("backup-summary", info.summary)
+  el("backup-summary").dataset.tone = info.tone
+  text("backup-status", info.title)
+  text("backup-description", info.description)
+  el("backup-state").dataset.tone = info.tone
+  el("backup-glyph").setAttribute("href", "#i-" + info.glyph)
+  text("backup-place", info.place)
+  const file = b?.file || ""
+  if (el("backup-file").textContent !== file) text("backup-file", file)
+  show("backup-config", configured)
+  input("backup-auto").checked = !!b?.automatic
+  show("backup-folder", !configured)
+  show("backup-save", configured)
+  show("queue-status", s.pending >= 2)
+  show("see-waiting", s.pending >= 2)
   text("waiting-hint", s.pending === 1 ? "Open it when you’re ready." : s.pending + " requests to review.")
   show("waiting", s.pending > 0 && page !== "queue" && page !== "waiting-list")
   text("queue-status", "1 of " + s.pending + " waiting")
@@ -219,7 +257,7 @@ async function openReview() {
 }
 click("open-review", openReview)
 click("first-request", openReview)
-click("see-waiting", async () => {
+async function openWaitingList() {
   const { requests } = await api<Requests>("requests")
   selectPage("waiting-list")
   listed = requests
@@ -232,7 +270,8 @@ click("see-waiting", async () => {
   if (!listed.length) root.append(node("p", "No requests waiting."))
   button("refuse-all").disabled = !listed.length
   button("first-request").disabled = !listed.length
-})
+}
+click("see-waiting", openWaitingList)
 click("refuse-all", async () => {
   for (const r of listed) {
     // Closing a port or refusing account sharing may have removed several.
@@ -245,7 +284,7 @@ form("submit-form", async () => {
   const pasted = el<HTMLTextAreaElement>("envelope")
   const submitted = await api<Submitted>("requests", pasted.value)
   pasted.value = ""
-  if (submitted.refused) outcome("This request was stopped", submitted.refused, submitted.request.review)
+  if (submitted.refused) outcome("This request was stopped", submitted.refused)
   else await openReview()
 })
 function refuse(r: Request) {
@@ -253,23 +292,30 @@ function refuse(r: Request) {
     outcome("Refusing request", "")
     try { await api("reject", { id: r.id, ticket: r.ticket }) }
     catch (e) { outcome("This request has ended", "Check your browser wallet."); throw e }
+    if (r.kind === "accounts") { outcome("No accounts shared", "You can share accounts later from Browser wallet."); return }
     outcome("You said no", r.browser ? "Your browser wallet has been told. Nothing was signed." : "Nothing was signed.")
   })
 }
-function approve(r: Request) {
+function approve(r: Request, accounts?: string[]) {
   void action(async () => {
     outcome("Completing your request", "")
     try {
-      const s = await api<Signed>("approve", { id: r.id, digest: r.digest, ticket: r.ticket })
+      const s = await api<Signed>("approve", { id: r.id, digest: r.digest, ticket: r.ticket, accounts })
+      if (r.kind === "accounts") {
+        outcome(accounts?.length ? "Account sharing saved" : "No accounts shared", "You can change your selection in Browser wallet.")
+        return
+      }
+      if (r.kind === "viewing") { outcome("Viewing access approved", "Return to the extension to see scanning status."); return }
       const hint = s.historyId ? "Signed and saved in History. " : ""
-      outcome("Approved", hint + (r.browser ? "Continue in your browser wallet." : "Copy the reply into your browser wallet."), s.response, !r.browser)
+      outcome(r.kind === "transaction" ? "Transaction signed" : "Approved", hint + (r.browser ? "Continue in your browser wallet." : "Copy the reply into your browser wallet."), r.browser ? "" : s.response)
     } catch (e) {
       outcome("This request was stopped", "Check History before trying again.")
       throw e
     }
   })
 }
-click("copy-review", async () => { await copy(el("review").textContent || ""); text("notice", "Review copied.") })
+click("copy-share-review", async () => { if (!review.current) return; await copy(review.current.review); text("notice", "Review copied.") })
+click("copy-review", async () => { if (!review.current) return; await copy(review.current.review); text("notice", "Review copied.") })
 click("copy-reply", async () => { await copy(el("response").textContent || ""); text("notice", "Reply copied.") })
 click("new-account", async () => { await api("accounts", {}); await loadAccounts(action); text("notice", "Account created. Back up StealthVault’s file.") })
 
@@ -279,7 +325,7 @@ function entryRow(entry: HistoryEntry) {
   const who = node("div", entry.summary)
   who.append(node("small", new Date(entry.signedAt).toLocaleString()))
   head.append(avatar(entry.to), who, node("span", "Approved", "tag"))
-  row.append(head, node("p", "From " + shortAddress(entry.from) + " to " + shortAddress(entry.to)), node("p", "Approved and saved on this computer. Check your browser wallet for delivery."), node("strong", "Transaction hash"), node("code", entry.hash), node("pre", entry.review), control("Copy signed reply", () => void action(async () => { await copy(entry.response); text("notice", "Reply copied.") })), node("pre", entry.response))
+  row.append(head, node("p", "From " + shortAddress(entry.from) + " to " + shortAddress(entry.to)), node("p", "Approved and saved on this computer. Check your browser wallet for delivery."), node("strong", "Transaction hash"), node("code", entry.hash), control("Copy signed reply", () => void action(async () => { await copy(entry.response); text("notice", "Reply copied.") })))
   return row
 }
 async function history(older = false) {
@@ -291,20 +337,30 @@ async function history(older = false) {
   show("older", h.more)
 }
 click("older", () => history(true))
+async function chooseBackupFolder() { await api("backup/folder", {}) }
+click("backup-folder", chooseBackupFolder)
+click("backup-change", chooseBackupFolder)
+click("backup-save", async () => { await api("backup/save", {}); text("notice", "Encrypted backup is up to date.") })
+input("backup-auto").onchange = () => void action(async () => { await api("backup/automatic", { enabled: input("backup-auto").checked }) })
 async function settings() {
   const s = await api<Settings>("settings")
   input("gas").value = s.maxGasText
   input("fee").value = s.maxFeePerGasGwei
-  text("gas-default", "Recommended " + s.recommendedMaxGas)
+  const recommended = s.maxGasText === String(s.recommendedMaxGas) && s.maxFeePerGasGwei === s.recommendedMaxFeePerGasGwei
+  text("fee-summary", recommended ? "Recommended" : "Custom")
+  text("gas-default", "Recommended " + s.recommendedMaxGas.toLocaleString())
   text("fee-default", "Recommended " + s.recommendedMaxFeePerGasGwei + " gwei")
 }
-click("listen", async () => {
-  const extensionId = input("wallet-id").value.trim()
-  const status = await api<Status>("listening", { enabled: !listening, extensionId: listening ? "" : extensionId })
+async function changeListening(enabled: boolean, repair = false) {
+  const extensionId = repair ? input("wallet-id").value.trim() : ""
+  updateStatus(await api<Status>("listening", { enabled, extensionId, repair }))
   input("wallet-id").value = ""
-  updateStatus(status)
-})
-click("stop-sharing", async () => { await api("sharing/reset", {}); text("notice", "The next request for accounts will ask your permission.") })
+  show("setup-form", false)
+}
+click("listen", () => changeListening(browserOff))
+click("turn-on", () => changeListening(true))
+click("setup-again", async () => { show("setup-form", true); button("setup-wallet").focus() })
+click("setup-wallet", () => changeListening(true, true))
 for (const [id, key] of [["gas", "maxGas"], ["fee", "maxFeePerGasGwei"]]) {
   form(id + "-form", async () => {
     const value = input(id).value
@@ -315,8 +371,21 @@ for (const [id, key] of [["gas", "maxGas"], ["fee", "maxFeePerGasGwei"]]) {
   })
 }
 async function navigate(next: string) {
+  if (next === "connection" && page !== "connection") {
+    origin = page
+    originScroll = document.querySelector("main")!.scrollTop
+    originFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  }
+  if (next === "backup") {
+    backupParent = page === "home" ? "home" : "settings"
+    text("backup-parent", backupParent === "home" ? "Home" : "Settings")
+  }
   selectPage(next)
+  if (next === "backup") el("backup-title").focus()
+  if (next === "connection") button("wallet-back").focus()
+  if (next === "private-payments") el("private-title").focus()
   if (next === "paste") {
+    show("scan-back", false)
     text("paste-title", "Paste a request")
     text("paste-help", "In your browser wallet, copy the request you just made.")
   }
@@ -327,11 +396,37 @@ async function navigate(next: string) {
 for (const nav of document.querySelectorAll<HTMLElement>("[data-page]")) {
   nav.onclick = () => void action(() => navigate(nav.dataset.page!))
 }
-click("connection-light", () => navigate("connection"))
-click("find-private", async () => {
+click("connection-light", async () => {
+  if (unlocked) await navigate("connection")
+  else input("password").focus()
+})
+async function backFromWallet() {
+  if (origin === "queue") await openReview()
+  else if (origin === "waiting-list") await openWaitingList()
+  else selectPage(origin)
+  document.querySelector("main")!.scrollTop = originScroll
+  originFocus?.focus({ preventScroll: true })
+}
+click("wallet-back", backFromWallet)
+async function backFromBackup() {
+  await navigate(backupParent)
+  if (backupParent === "settings") button("settings-backup").focus()
+  else if (!el("backup-warning").hidden) button("home-backup").focus()
+  else document.querySelector<HTMLButtonElement>('#tabs [data-page="home"]')!.focus()
+}
+click("backup-back", backFromBackup)
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return
+  if (page === "connection") { e.preventDefault(); void action(backFromWallet) }
+  if (page === "backup") { e.preventDefault(); void action(backFromBackup) }
+})
+click("find-private", () => navigate("private-payments"))
+click("paste-scan", async () => {
   await navigate("paste")
-  text("paste-title", "Find private payments")
-  text("paste-help", "In your browser wallet, copy the private payment scan request. Paste it here to check for payments to your private addresses.")
+  show("scan-back", true)
+  text("paste-title", "Paste a scan request")
+  text("paste-help", "Paste the scan request you copied from your browser wallet to check its announcements in StealthVault.")
+  el("envelope").focus()
 })
 async function poll() {
   if (busy || polling) return

@@ -15,6 +15,7 @@ import (
 	"github.com/Donnywork/localvault/internal/ipc"
 	"github.com/Donnywork/localvault/internal/nmhost"
 	"github.com/Donnywork/localvault/internal/signer"
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // Release the session mutex before joining socket workers. An HTTP caller
@@ -32,6 +33,7 @@ func (a *API) Close() {
 	defer a.httpMu.Unlock()
 	a.mu.Lock()
 	a.lockSession()
+	a.clearOffMarker()
 	a.finishOperation()
 }
 
@@ -42,8 +44,9 @@ func (a *API) stopListening() {
 	}
 	a.server = nil
 	a.extensionID = ""
-	a.accountsAllowed = nil
-	a.lastContact = time.Time{}
+	a.balances = nil
+	a.enrollment = nil
+	a.accountsReportedAt = time.Time{}
 	a.queue = slices.DeleteFunc(a.queue, func(p *pending) bool { return p.ctx != nil })
 	done := make(chan struct{})
 	a.stopped = done
@@ -55,6 +58,7 @@ func (a *API) setListening(r *http.Request) (any, error) {
 		return nil, err
 	}
 	var in struct {
+		Repair      bool   `json:"repair,omitempty"`
 		Enabled     *bool  `json:"enabled"`
 		ExtensionID string `json:"extensionId,omitempty"`
 	}
@@ -65,29 +69,78 @@ func (a *API) setListening(r *http.Request) (any, error) {
 		return nil, fmt.Errorf("%w: enabled is required", errBadInput)
 	}
 	if !*in.Enabled {
+		p := a.prefs
+		p.Off = true
+		if err := a.saveWallet(p); err != nil {
+			return nil, err
+		}
 		a.stopListening()
+		if err := a.markOff(); err != nil {
+			return nil, err
+		}
+		a.setupError = ""
 		return a.status(r)
 	}
+	if in.Repair || (in.ExtensionID != "" && in.ExtensionID != a.extensionID) {
+		a.stopListening()
+	}
+	if err := a.startBrowser(in.ExtensionID); err != nil {
+		a.setupError = err.Error()
+		return nil, err
+	}
+	return a.status(r)
+}
+
+func (a *API) clearOffMarker() {
+	if a.offMarker != nil {
+		a.offMarker.Close()
+		a.offMarker = nil
+	}
+}
+func (a *API) markOff() error {
+	if a.offMarker != nil {
+		return nil
+	}
+	marker, err := ipc.MarkBrowserOff()
+	a.offMarker = marker
+	return err
+}
+
+func (a *API) startBrowser(selectedID string) error {
 	if a.server == nil {
 		if done := a.stopped; done != nil {
 			a.mu.Unlock()
 			<-done
 			a.mu.Lock()
 		}
-		server, err := ipc.Listen(a.browserRequest)
+		server, err := a.listen(a.browserRequest)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		a.server = server
-		id, err := a.registerChrome(in.ExtensionID)
+		id, err := a.registerChrome(selectedID)
 		if err != nil {
 			a.stopListening()
-			return nil, fmt.Errorf("Chrome registration failed: %w", err)
+			return fmt.Errorf("Chrome registration failed: %w", err)
 		}
+		p := a.prefs
+		if p.Wallet != id {
+			p = walletPreferences{Wallet: id}
+			a.lastContact = time.Time{}
+		}
+		if p.Off || a.prefs.Wallet != id {
+			p.Off = false
+			if err := a.saveWallet(p); err != nil {
+				a.stopListening()
+				return err
+			}
+		}
+		a.clearOffMarker()
+		a.setupError = ""
 		a.extensionID = id
 		a.burst = 0
 	}
-	return a.status(r)
+	return nil
 }
 
 func rejected(id string) []byte { return nmhost.Error(id, "rejected", "Declined in StealthVault") }
@@ -106,28 +159,32 @@ func browserError(id string, err error) []byte {
 }
 
 func (a *API) accountsResult(id string) []byte {
-	if !*a.accountsAllowed {
-		return rejected(id)
-	}
-	accounts, _ := a.accounts(nil)
-	return nmhost.Result(id, accounts)
+	return nmhost.Result(id, Accounts{Accounts: a.sharedAccounts()})
 }
 
 func (a *API) resetSharing(r *http.Request) (any, error) {
 	if _, err := a.vault(); err != nil {
 		return nil, err
 	}
-	a.accountsAllowed = nil
+	p := a.prefs
+	p.Decided = false
+	p.Grants = nil
+	if err := a.saveWallet(p); err != nil {
+		return nil, err
+	}
 	return a.status(r)
 }
 
-func (a *API) rememberAccounts(allow bool) {
-	a.accountsAllowed = &allow
+func (a *API) resolveAccountRequests(allow bool) {
 	a.queue = slices.DeleteFunc(a.queue, func(p *pending) bool {
 		if p.request.Kind != "accounts" {
 			return false
 		}
-		p.reply <- a.accountsResult(p.request.ID)
+		if allow {
+			p.reply <- a.accountsResult(p.request.ID)
+		} else {
+			p.reply <- rejected(p.request.ID)
+		}
 		return true
 	})
 }
@@ -172,7 +229,59 @@ func (a *API) queueBrowser(ctx context.Context, h nmhost.Header, body []byte) (*
 	if h.Method == "ping" {
 		return nil, nmhost.Result(h.ID, map[string]bool{"ready": true})
 	}
-	if h.Method == "getAccounts" && a.accountsAllowed != nil {
+	if h.Method == "walletBalances" {
+		address := common.HexToAddress(h.Balance.Account).Hex()
+		if !a.enrollment[address] {
+			return nil, nmhost.Error(h.ID, "refused", "Account is not shared with this wallet")
+		}
+		if rows := h.Balance.Holdings; rows != nil && (rows.PrivateAddresses != nil || rows.ScanBlock != nil) {
+			if _, err := a.session.Vault.StealthMetaAddress(common.HexToAddress(address)); err != nil {
+				rows.PrivateAddresses, rows.ScanBlock = nil, nil
+			}
+		}
+		if a.balances == nil {
+			a.balances = make(map[string]AccountBalance)
+		}
+		a.balances[address] = AccountBalance{ETH: h.Balance.ETH, USDC: h.Balance.USDC, Holdings: h.Balance.Holdings, Seen: time.Now().UTC().Format(time.RFC3339)}
+		return nil, nmhost.Result(h.ID, struct{}{})
+	}
+	if h.Method == "walletAccounts" {
+		reported := make(map[string]bool, len(h.Accounts))
+		for _, addr := range h.Accounts {
+			reported[strings.ToLower(addr)] = true
+		}
+		a.accountsReportedAt = a.lastContact
+		a.enrollment = make(map[string]bool)
+		var confirmed []string
+		for _, addr := range a.sharedAccounts() {
+			added := reported[strings.ToLower(addr)]
+			a.enrollment[addr] = added
+			if added {
+				confirmed = append(confirmed, addr)
+			}
+		}
+		for addr := range a.balances {
+			if !a.enrollment[addr] {
+				delete(a.balances, addr)
+			}
+		}
+		profiles := make(map[string]string)
+		for _, addr := range a.session.Vault.StealthAccounts() {
+			if a.enrollment[addr.Hex()] {
+				meta, err := a.session.Vault.StealthMetaAddress(addr)
+				if err != nil {
+					return nil, browserError(h.ID, err)
+				}
+				profiles[addr.Hex()] = fmt.Sprintf("st:eth:0x%x", meta)
+			}
+		}
+		return nil, nmhost.Result(h.ID, struct {
+			Holdings bool              `json:"holdings,omitempty"`
+			Shared   []string          `json:"shared,omitempty"`
+			Profiles map[string]string `json:"profiles,omitempty"`
+		}{len(confirmed) > 0, confirmed, profiles})
+	}
+	if h.Method == "getAccounts" && a.prefs.Decided {
 		return nil, a.accountsResult(h.ID)
 	}
 	now := time.Now()
@@ -186,8 +295,16 @@ func (a *API) queueBrowser(ctx context.Context, h nmhost.Header, body []byte) (*
 	a.burst++
 	var p *pending
 	switch h.Method {
+	case "pairViewingKey":
+		var err error
+		p, err = a.viewingRequest(h)
+		if err != nil {
+			return nil, browserError(h.ID, err)
+		}
 	case "getAccounts":
-		p = consentRequest(h.ID, "accounts", "Share ordinary account addresses with WalletChan for this unlocked session?\nRequest id: "+h.ID)
+		addresses := a.ordinaryAccounts()
+		p = consentRequest(h.ID, "accounts", "Share selected account addresses with the browser wallet\nRequest "+h.ID+"\n"+strings.Join(addresses, "\n"))
+		p.request.Accounts = addresses
 	default:
 		var reason string
 		var err error

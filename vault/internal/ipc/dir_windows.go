@@ -70,5 +70,11 @@ func lockOwner(f *os.File) error {
 		0, 1, 0, &windows.Overlapped{})
 }
 
+func lockOffMarker(f *os.File) error {
+	return windows.LockFileEx(windows.Handle(f.Fd()), windows.LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, &windows.Overlapped{})
+}
+
+func isLockBusy(err error) bool { return errors.Is(err, windows.ERROR_LOCK_VIOLATION) }
+
 // The socket inherits the protected directory's user-only ACL.
 func protectSocket(string) error { return nil }

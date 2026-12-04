@@ -3,6 +3,7 @@ package gui
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/Donnywork/localvault/internal/core"
 	"github.com/Donnywork/localvault/internal/envelope"
+	"github.com/Donnywork/localvault/internal/ipc"
 	"github.com/Donnywork/localvault/internal/keystore"
 	"github.com/Donnywork/localvault/internal/signer"
 	"github.com/ethereum/go-ethereum/common"
@@ -31,7 +33,11 @@ func newClient(t *testing.T) *client {
 	t.Helper()
 	s := &core.Session{Store: &keystore.Store{File: filepath.Join(t.TempDir(), "gui.lvault")}}
 	t.Cleanup(s.Lock)
-	return &client{t, New(s)}
+	a := New(s)
+	a.appearanceFile = filepath.Join(t.TempDir(), "appearance")
+	a.listen = func(ipc.Handler) (*ipc.Server, error) { return nil, errors.New("test has no browser listener") }
+	t.Cleanup(a.Close)
+	return &client{t, a}
 }
 
 // call sends a request and decodes a 200 body into out, or returns the error text.

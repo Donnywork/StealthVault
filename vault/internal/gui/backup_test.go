@@ -1,0 +1,142 @@
+package gui
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Donnywork/localvault/internal/keystore"
+)
+
+func TestBackupPlacesAndRecovery(t *testing.T) {
+	c := newClient(t)
+	addr := c.unlocked()
+	folder := filepath.Join(t.TempDir(), "USB")
+	if err := os.Mkdir(folder, 0700); err != nil {
+		t.Fatal(err)
+	}
+	chosen := ""
+	c.api.chooseBackupFolder = func() (string, error) { return chosen, nil }
+	empty := struct{}{}
+	status := func() BackupStatus {
+		var s Status
+		c.call("GET", "/api/status", nil, 200, &s)
+		return *s.Backup
+	}
+	read := func(path string) []byte {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	c.call("POST", "/api/backup/folder", empty, 200, nil)
+	if status().Folder != "" {
+		t.Fatal("cancelling chose a place")
+	}
+	chosen = folder
+	c.call("POST", "/api/backup/folder", empty, 200, nil)
+	b := status()
+	if b.File == "" || !b.Automatic || b.Outdated || b.Saved == "" || !bytes.Equal(read(b.File), read(c.api.session.Store.File)) {
+		t.Fatal(b)
+	}
+	c.call("POST", "/api/profiles", NewAccount{Address: addr.Hex()}, 200, nil)
+	if !bytes.Equal(read(b.File), read(c.api.session.Store.File)) {
+		t.Fatal("profile not backed up")
+	}
+	store := keystore.Store{File: b.File}
+	copyLock, err := store.Acquire(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, err := copyLock.Unlock(password)
+	if err != nil {
+		copyLock.Close()
+		t.Fatal(err)
+	}
+	_, err = restored.StealthMetaAddress(addr)
+	restored.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.call("POST", "/api/backup/automatic", map[string]bool{"enabled": false}, 200, nil)
+	old := read(b.File)
+	c.call("POST", "/api/accounts", empty, 200, nil)
+	if !status().Outdated || !bytes.Equal(old, read(b.File)) {
+		t.Fatal("manual backup changed")
+	}
+	c.call("POST", "/api/backup/save", empty, 200, nil)
+	if status().Outdated || !bytes.Equal(read(b.File), read(c.api.session.Store.File)) {
+		t.Fatal("manual backup failed")
+	}
+	c.call("POST", "/api/backup/automatic", map[string]bool{"enabled": true}, 200, nil)
+	c.call("POST", "/api/lock", empty, 200, nil)
+	var locked Status
+	c.call("GET", "/api/status", nil, 200, &locked)
+	if locked.Backup != nil {
+		t.Fatal("backup path disclosed while locked")
+	}
+	c.call("POST", "/api/unlock", Unlock{Password: password}, 200, nil)
+	if status().File != b.File || !status().Automatic {
+		t.Fatal("forgot backup choice")
+	}
+	detached := filepath.Join(filepath.Dir(folder), "detached")
+	if err := os.Rename(folder, detached); err != nil {
+		t.Fatal(err)
+	}
+	c.call("POST", "/api/accounts", empty, 200, nil)
+	if s := status(); s.Error == "" || !s.Outdated || s.Saved == "" {
+		t.Fatal(s)
+	}
+	if _, err := os.Stat(folder); !os.IsNotExist(err) {
+		t.Fatal("recreated missing destination", err)
+	}
+	if err := os.Rename(detached, folder); err != nil {
+		t.Fatal(err)
+	}
+	c.call("POST", "/api/backup/save", empty, 200, nil)
+	if !bytes.Equal(read(b.File), read(c.api.session.Store.File)) {
+		t.Fatal("retry failed")
+	}
+	changed := []byte("independently changed file")
+	if err := os.WriteFile(b.File, changed, 0600); err != nil {
+		t.Fatal(err)
+	}
+	c.call("POST", "/api/backup/save", empty, 500, nil)
+	if !bytes.Equal(read(b.File), changed) || !strings.Contains(status().Error, "changed elsewhere") {
+		t.Fatal("overwrote external change", status())
+	}
+	chosen = t.TempDir()
+	c.call("POST", "/api/backup/folder", empty, 200, nil)
+	if status().File == b.File || status().Error != "" || !bytes.Equal(read(status().File), read(c.api.session.Store.File)) {
+		t.Fatal("change folder failed", status())
+	}
+	current := status().File
+	chosen = filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(chosen, []byte("not a directory"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	c.call("POST", "/api/backup/folder", empty, 500, nil)
+	if status().File != current {
+		t.Fatal("lost previous destination on failed switch")
+	}
+	chosen = folder
+	c.call("POST", "/api/backup/folder", empty, 200, nil)
+	if status().File == b.File || !bytes.Equal(read(b.File), changed) {
+		t.Fatal("reselecting a place replaced its independent copy")
+	}
+	// Restoring an earlier snapshot at the original path must preserve the newer backup.
+	latest := status().File
+	latestBytes := read(latest)
+	c.call("POST", "/api/lock", empty, 200, nil)
+	if err := os.WriteFile(c.api.session.Store.File, old, 0600); err != nil {
+		t.Fatal(err)
+	}
+	c.call("POST", "/api/unlock", Unlock{Password: password}, 200, nil)
+	if status().File == latest || !bytes.Equal(read(latest), latestBytes) || !bytes.Equal(read(status().File), old) {
+		t.Fatal("restored source rolled back existing backup")
+	}
+
+}

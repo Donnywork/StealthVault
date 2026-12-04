@@ -1,15 +1,29 @@
+import { accountChoice } from "./accounts"
 import { ForegroundCountdown } from "./countdown.mjs"
-import type { Request } from "./api"
+import type { Request, ReviewDetail } from "./api"
 import { avatar, button, el, grouped, node, show, text } from "./dom"
 
 const labels: Record<string, [string, string, string]> = {
   transaction: ["Review transaction", "Approve…", "Don’t approve"],
   message: ["Review the message to sign", "Sign message", "Don’t sign"],
-  accounts: ["Share your accounts with your browser wallet?", "Allow", "Don’t allow"],
+  accounts: ["Let your browser wallet see these accounts?", "Allow", "Not now"],
+  viewing: ["Let this wallet find private payments?", "Allow viewing access", "Not now"],
   scan: ["Find private payments", "Check for payments", "Don’t check"],
 }
 export function sameRequest(a: Request, b?: Request) {
   return !!b && a.ticket === b.ticket && a.id === b.id && a.digest === b.digest && a.review === b.review
+}
+
+function detailGroup(title: string, fields: ReviewDetail[]) {
+  const section = node("section", "", "review-details")
+  const list = node("dl")
+  for (const field of fields) {
+    const value = node("dd", field.value)
+    if (field.hint) value.append(node("small", field.hint))
+    list.append(node("dt", field.label), value)
+  }
+  section.append(node("h2", title), list)
+  return section
 }
 
 // Only review gestures can enter this state. Each control captures its own
@@ -19,7 +33,7 @@ export class Review {
   private armTimer = 0
   private frame = 0
   private clock?: ForegroundCountdown
-  constructor(private accept: (r: Request) => void, private refuse: (r: Request) => void) {
+  constructor(private accept: (r: Request, accounts?: string[]) => void, private refuse: (r: Request) => void) {
     this.pointer("approve", r => r.kind === "transaction" ? this.count(r) : this.finish(r))
     this.pointer("send-now", r => this.finish(r))
     for (const id of ["reject", "cancel"]) button(id).onclick = () => this.decline()
@@ -72,7 +86,7 @@ export class Review {
     cancelAnimationFrame(this.frame)
     this.current = undefined
     this.clock = undefined
-    for (const id of ["transfer", "review", "count-hint", "review-source"]) text(id, "")
+    for (const id of ["transfer", "review", "review-sections", "count-hint", "review-source", "review-accounts", "share-number"]) text(id, "")
     show("review-card", false)
     show("countdown", false)
   }
@@ -80,28 +94,48 @@ export class Review {
     this.clear()
     this.current = r
     const [title, yes, no] = labels[r.kind] || ["Review request", "Allow", "Don’t allow"]
-    text("kind", r.transfer ? "Send money" : title)
-    text("approve", r.transfer ? "Send…" : yes)
-    text("reject", r.transfer ? "Don’t send" : no)
+    const send = r.transfer && !r.transfer.contract
+    text("kind", send ? "Send money" : title)
+    text("approve", send ? "Send…" : yes)
+    text("reject", send ? "Don’t send" : no)
     text("review-source", r.browser ? "From your browser wallet" : "Pasted request")
-    text("review", r.review)
+    text("review", r.transfer || r.viewing || r.kind === "accounts" ? "" : r.review)
+    show("review", !r.transfer && !r.viewing && r.kind !== "accounts")
     const details = el<HTMLDetailsElement>("all-details")
-    details.open = !r.transfer
+    const sharing = r.kind === "accounts"
+    show("share-review", sharing)
+    show("share-more", sharing)
+    show("all-details", !sharing && !r.viewing)
+    show("review-source", !sharing)
+    el<HTMLDetailsElement>("share-details").open = false
+    if (sharing) {
+      for (const [index,address] of (r.accounts || []).entries()) el("review-accounts").append(accountChoice(address, index, true))
+      text("share-number", "Request " + r.id + " · from StealthVault Wallet in Chrome")
+    }
+    details.open = !r.transfer && !sharing
+    if (r.viewing) {
+      el("transfer").append(node("p", "The extension will store a viewing key for this account. It can recognize past and future private payments while StealthVault is closed. Spending still requires your approval here."), detailGroup("Confirm the wallet", r.viewing))
+    }
     if (r.transfer) {
       const t = r.transfer
       const root = el("transfer")
       root.append(node("h2", t.amount, "amount"))
-      for (const [label, address] of [["From", t.from], ["To", t.to]]) {
+      const who: ReviewDetail[] = []
+      for (const [label, address] of [["From", t.from], [t.contract ? "Contract" : "To", t.to]]) {
         const line = node("div", "", "who")
         const identity = node("div")
         const account = Array.from(document.querySelectorAll<HTMLElement>(".account")).find(item => item.dataset.address === address)
         const name = account?.querySelector("h2")?.textContent
         if (name) identity.append(node("strong", name))
-        identity.append(node("code", "0x" + grouped(address).join(" ")))
+        const fullAddress = "0x" + grouped(address).join(" ")
+        identity.append(node("code", fullAddress))
+        who.push({ label, value: fullAddress, hint: name })
         line.append(node("span", label), avatar(address), identity)
         root.append(line)
       }
-      for (const [label, amount] of [["Fee, at most", t.fee], ["Total, at most", t.total]]) {
+      if (t.operation?.length) root.append(detailGroup("What you’re approving", t.operation))
+      el("review-sections").append(detailGroup("Who", who), detailGroup("Money", t.money), detailGroup("Technical", t.technical))
+      for (const [label, amount] of [["Fee, at most", t.fee], [t.contract ? "ETH total, at most" : "Total, at most", t.total]]) {
         const row = node("div", "", "money-row")
         row.append(node("span", label), node("strong", amount))
         root.append(row)
@@ -117,17 +151,19 @@ export class Review {
     if (r) { this.clear(); this.refuse(r) }
   }
   private finish(r: Request) {
+    const accounts = r.kind === "accounts" ? Array.from(document.querySelectorAll<HTMLInputElement>("#review-accounts input:checked"), box => box.value) : undefined
     this.clear()
-    this.accept(r)
+    this.accept(r, accounts)
   }
   private count(r: Request) {
     this.disarm()
     this.clock = new ForegroundCountdown()
     show("review-card", false)
     show("countdown", true)
-    text("count-title", r.transfer ? "Send " + r.transfer.amount + "?" : "Approve this transaction?")
+    const send = r.transfer && !r.transfer.contract
+    text("count-title", send ? "Send " + r.transfer!.amount + "?" : "Approve this transaction?")
     text("count-hint", (r.transfer ? "To " + r.transfer.to + ". " : "") + "Approves when the countdown reaches zero. Switching windows pauses the timer.")
-    text("send-now", r.transfer ? "Send now" : "Approve now")
+    text("send-now", send ? "Send now" : "Approve now")
     text("seconds", "15")
     el("arc").setAttribute("stroke-dashoffset", "0")
     button("cancel").focus()

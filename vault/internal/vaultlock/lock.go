@@ -68,6 +68,15 @@ func Acquire(path string, create bool) (*Handle, error) {
 	return acquire(path, create)
 }
 
+// AcquireInExistingDir reserves a backup name without recreating a disconnected destination.
+func AcquireInExistingDir(path string) (*Handle, error) {
+	path, err := Resolve(path)
+	if err != nil {
+		return nil, err
+	}
+	return acquire(path, true)
+}
+
 func acquire(path string, create bool) (*Handle, error) {
 	// An existing file may be replaced between open and lock. A missing file
 	// may appear between lookup and acquisition of the name reservation.

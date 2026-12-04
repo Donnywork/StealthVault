@@ -48,9 +48,9 @@ type Limits struct {
 
 // DefaultLimits are also the recommended limits. They allow WalletChan's
 // normal transfers with room for fee spikes and simple smart-account
-// recipients, and cap the worst-case network fee at 0.005 ETH.
+// recipients, and cap the worst-case network fee at 0.015 ETH.
 func DefaultLimits() Limits {
-	return Limits{MaxGas: 100_000, MaxFeePerGas: big.NewInt(50_000_000_000)} // 50 gwei
+	return Limits{MaxGas: 300_000, MaxFeePerGas: big.NewInt(50_000_000_000)} // 50 gwei
 }
 
 // Errors returned by Prepare. They are wrapped with details.
