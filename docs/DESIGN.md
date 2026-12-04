@@ -684,7 +684,7 @@ Ordered by value for effort; none adds a layer.
 | Browser link | Native messaging → keyless relay → local AF_UNIX socket ("option B") |
 | Browser | Chrome only |
 | GUI | Wails **v3.1.0**, HTML/TypeScript, in-process JSON API |
-| GUI approval | One click in the app; no typed code, no OS dialog |
+| GUI approval | Local pointer gesture in the app; transactions allow 15 seconds to cancel |
 | CLI/TUI approval | Unchanged (typed code, flush, drain) |
 | Distribution | One file per OS runs GUI, TUI, CLI and `native-host` |
 | Platforms | Windows, macOS, Linux |
@@ -761,7 +761,8 @@ sequenceDiagram
     A->>A: strict parse, Prepare, review (queued, one at a time)
     A->>U: show review, notify without stealing focus
     alt user approves
-      U->>A: click Approve (enabled after about 1 s)
+      U->>A: review and click Send or Approve
+      A->>U: transaction countdown with Cancel focused
       A->>A: match request ID + review digest, sign, self-verify
       A->>V: Append + durable save (record before release)
       A->>H: signed response
@@ -789,7 +790,11 @@ sequenceDiagram
 - `ping`/`getAccounts` (M3) answer only while unlocked and listening;
   `getAccounts` asks the user once per session (it reveals addresses).
 - **GUI click rules:** Approve is never the default or focused button (Enter
-  and Space cannot approve); it enables ~1 s after the review is fully shown;
+  and Space cannot approve). A trusted primary pointer can start a transaction
+  countdown one second after the review is painted. During its 15 foreground
+  seconds, Cancel is focused and Enter or Escape refuses the request. A
+  second deliberate pointer click can send early. Other consent requests
+  use one deliberate pointer click. Page changes and lock disarm the review;
   new requests notify and raise the window without stealing focus; incoming
   requests are rate-limited.
 - **Approve binds to what was shown:** `POST /api/approve` carries the request
@@ -875,10 +880,12 @@ release builds; a test asserts `internal/gui` never calls `net.Listen`,
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /api/status` | Vault path, locked or unlocked, account and pending counts |
+| `GET /api/status` | Vault path and existence, locked or unlocked, account and pending counts, listening, last relay contact and session sharing consent |
 | `POST /api/unlock`, `POST /api/lock` | Unlock (`confirm` needed to create a vault); lock drops pending requests |
 | `GET`/`POST /api/accounts` | List accounts; create one |
 | `GET`/`POST /api/profiles` | List public stealth meta-addresses or create a profile for an existing account |
+| `POST /api/receive` | Return an owned public address and a locally encoded QR matrix for the same address |
+| `POST /api/sharing/reset` | Ask again on the next browser account request |
 | `POST /api/listening` | Enable or disable the unlocked session’s local browser relay |
 | `GET`/`POST /api/requests` | List or submit requests. The queue holds up to 32. A full queue returns 429 before preparation. |
 | `POST /api/approve` | `{id, digest}`; only the first pending request; transactions are recorded before the response is returned |
@@ -936,19 +943,30 @@ and injected script could read it. Required:
 - The built bundle is committed and embedded (`//go:embed`), so `go build`
   needs only Go; CI rebuilds and fails on any difference.
 
-The desktop opens locked at the configured vault path. Requests displays the
-oldest pending review, including its source. A pointer click becomes eligible
-one second after the review is painted. Switching pages, hiding the window or
-replacing the request resets approval. The UI returns the queue entry's ticket
-alongside the request ID and digest, so reusing an ID cannot reuse a click.
-Signed transactions remain available from History.
+The desktop follows the [desktop UX reference](ux/REQUIREMENTS.md). The
+amber test-money strip and Lock control stay visible. Opening an existing
+file goes to Home. Creating a file through the window also creates the first
+account. Home shows ordinary accounts and their public private-payment
+addresses. Receive draws the QR matrix on a local canvas and copies the
+complete address. The pinned Go encoder is used only by the desktop API.
 
-Accounts creates ordinary accounts and stealth profiles and shows public
-meta-addresses. Settings edits the signing limits and controls WalletChan
-listening. Browser and pasted requests share the signing and stealth-scan queue. Account disclosure
-requires session consent and each stealth scan requires a local review.
-Locking closes the socket and clears the displayed vault data. The host must
-already be registered for WalletChan to connect (installer work is P12).
+A waiting banner leaves the current screen and keyboard focus in place.
+Review opens the oldest request. Plain ETH transfers show decoded amount,
+sender, recipient, maximum fee, total and any warnings, with the canonical
+review available in full. Other operations open with the canonical review
+expanded. The request ID, rendered review digest and queue ticket bind a
+gesture and its countdown to the displayed request. A withdrawn or replaced
+request cannot inherit that gesture. Transactions are recorded before release.
+History shows locally approved transactions and their recoverable replies.
+Chrome reports delivery in the browser wallet.
+
+Settings controls the fee limits and opens the connection panel. The panel
+reports the last local relay contact and controls listening and account
+consent. Lock closes the socket, drops pending requests and removes account,
+QR and review data from the window. Connecting requires a registered native
+host (P12). The wider UX proposal includes locked queuing, browser balance
+and delivery reports, backup management and real-money support. Those flows
+require additional vault, installer or protocol work.
 
 The frontend uses TypeScript 5.9.3 and esbuild 0.28.0. Run `make gui-bundle`
 from `vault/` after editing TypeScript. `make gui-check` type-checks and

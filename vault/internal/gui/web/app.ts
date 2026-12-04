@@ -1,205 +1,261 @@
 import { api } from "./api"
-import type { Accounts, History, HistoryEntry, Profiles, Request, Requests, Settings, Signed, Status, Submitted } from "./api"
+import type { History, HistoryEntry, Request, Requests, Settings, Signed, Status, Submitted } from "./api"
+import { closeReceive, loadAccounts } from "./accounts"
+import { avatar, button, control, copy, el, input, node, shortAddress, show, text } from "./dom"
+import { Review, sameRequest } from "./review"
 
-const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
-const input = (id: string) => el<HTMLInputElement>(id)
-const button = (id: string) => el<HTMLButtonElement>(id)
-const show = (id: string, visible: boolean) => { el(id).hidden = !visible }
-const text = (id: string, value: string) => { el(id).textContent = value }
-function node(tag: string, value: string) {
-  const item = document.createElement(tag)
-  item.textContent = value
-  return item
-}
-const pages = ["queue", "accounts", "history", "settings"]
-let page = "queue"
+const pages = ["home", "paste", "connection", "queue", "waiting-list", "result", "history", "settings"]
+let page = "home"
 let unlocked = false
+let missing = false
 let listening = false
-let busy = false
 let revision = 0
+let busy = false
+let polling = false
+let lockRequested = false
 let before = 0
-let current: Request | undefined
-let timer = 0
-let armed = false
-let pressed: Request | undefined
-let pendingCount = 0
+let listed: Request[] = []
+let guardUntil = 0
+const review = new Review(approve, refuse)
 
 function error(message = "") {
   text("error", message)
   show("error", !!message)
 }
-function result(label: string, value: string) {
-  text("result-label", label)
-  text("response", value)
-  show("result", !!value)
+function guard() { guardUntil = performance.now() + 1000 }
+// A fresh screen must not move an action under a pointer already in flight.
+// Lock, cancel and refusal remain immediately available.
+function guarded(e: MouseEvent) {
+  const target = e.target instanceof Element && e.target.closest("button, summary")
+  return target && !["lock", "cancel", "reject", "close-receive"].includes(target.id)
+    && e.isTrusted && e.detail > 0 && performance.now() < guardUntil
 }
-function resetApproval() {
-  clearTimeout(timer)
-  pressed = undefined
-  armed = false
-  button("approve").disabled = true
-}
-function armAfterPaint(request: Request) {
-  if (document.hidden || page !== "queue") return
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    if (current !== request || document.hidden || page !== "queue") return
-    timer = window.setTimeout(() => {
-      if (current !== request || document.hidden || page !== "queue") return
-      armed = true
-      button("approve").disabled = false
-    }, 1000)
-  }))
-}
-function drawReview(request?: Request) {
-  if (current && request && current.ticket === request.ticket && current.id === request.id && current.digest === request.digest && current.review === request.review) return
-  resetApproval()
-  current = request
-  text("review", request?.review || "")
-  show("review-card", !!request)
-  if (!request) return
-  const names: Record<string, string> = { transaction: "Review transaction", message: "Review message", accounts: "Share accounts", scan: "Review stealth scan" }
-  text("kind", (names[request.kind] || "Review request") + (request.browser ? " · WalletChan" : " · Pasted"))
-  armAfterPaint(request)
-}
+document.addEventListener("click", e => {
+  if (guarded(e)) { e.preventDefault(); e.stopImmediatePropagation() }
+}, true)
+
 function selectPage(next: string) {
+  review.clear()
   page = next
-  drawReview()
-  for (const name of pages) show(name, name === next)
-  for (const item of document.querySelectorAll<HTMLElement>("[data-page]")) {
-    if (item.dataset.page === next) item.setAttribute("aria-current", "page")
-    else item.removeAttribute("aria-current")
+  listed = []
+  text("listed", "")
+  guard()
+  for (const name of pages) show(name, name === page)
+  const tab = ["history", "settings"].includes(next) ? next : next === "connection" ? "settings" : "home"
+  for (const nav of document.querySelectorAll<HTMLElement>("#tabs button")) {
+    if (nav.dataset.page === tab) nav.setAttribute("aria-current", "page")
+    else nav.removeAttribute("aria-current")
   }
+  document.querySelector("main")!.scrollTop = 0
 }
-function status(s: Status) {
+function outcome(title: string, hint: string, value = "", canCopy = false) {
+  selectPage("result")
+  text("result-label", title)
+  text("result-hint", hint)
+  text("response", value)
+  show("reply", !!value)
+  el<HTMLDetailsElement>("reply").open = !!value && !canCopy
+  show("copy-reply", canCopy && !!value)
+}
+function wipe() {
+  review.clear()
+  closeReceive()
+  for (const id of ["password", "confirm", "envelope", "fee", "gas"]) input(id).value = ""
+  for (const id of ["location", "addresses", "entries", "response", "result-label", "result-hint", "count-title", "notice", "account-count", "queue-status", "last-contact"]) text(id, "")
+  for (const detail of document.querySelectorAll("details")) detail.open = false
+  reveal(false)
+  before = 0
+  document.title = "StealthVault"
+  selectPage("home")
+}
+function reveal(on: boolean) {
+  input("password").type = on ? "text" : "password"
+  text("reveal", on ? "Hide" : "Show")
+  button("reveal").setAttribute("aria-pressed", String(on))
+}
+button("reveal").onclick = () => reveal(input("password").type === "password")
+function updateStatus(s: Status) {
   const wasOpen = unlocked
   unlocked = s.unlocked
   listening = s.listening
-  show("workspace", unlocked)
-  show("locked", !unlocked)
-  show("lock", unlocked)
-  text("location", s.vault)
-  text("count", String(s.pending))
-  text("listen", listening ? "Turn listening off" : "Turn listening on")
+  missing = s.missing
   if (!unlocked && wasOpen) {
-    drawReview()
-    result("", "")
-    for (const id of ["envelope", "password", "confirm", "fee", "gas"]) input(id).value = ""
-    for (const id of ["addresses", "entries", "notice"]) text(id, "")
-    el<HTMLDetailsElement>("create").open = false
-    before = 0
-    pendingCount = 0
-    document.title = "StealthVault"
-    selectPage("queue")
-    input("password").focus()
+    const forceLocked = !el("error").hidden
+    wipe()
+    if (forceLocked) error("StealthVault locked to protect its file. Open it and check History before approving again.")
   }
-  if (unlocked && !wasOpen) selectPage("queue")
+  show("workspace", unlocked)
+  show("tabs", unlocked)
+  show("locked", !unlocked)
+  button("lock").disabled = !unlocked
+  button("connection-light").disabled = !unlocked
+  text("lock-label", unlocked ? "Lock" : "Locked")
+  const last = s.lastContact ? new Date(s.lastContact) : undefined
+  const recent = last && Date.now() - last.getTime() < 60000
+  const connection = !unlocked ? "Locked" : !listening ? "Browser requests off" : recent ? "Browser wallet checked in" : "Waiting for Chrome"
+  text("connection-label", connection)
+  button("connection-light").className = "pill" + (listening ? (recent ? " on" : " wait") : "")
+  if (!unlocked) {
+    text("greeting", missing ? "Welcome to StealthVault" : "Welcome back")
+    text("open-label", missing ? "Create my first account" : "Open")
+    for (const id of ["create", "welcome-copy", "rule"]) show(id, missing)
+    show("forgot", !missing)
+    input("confirm").required = missing
+    input("password").minLength = missing ? 12 : 0
+    if (wasOpen) input("password").focus()
+    return
+  }
+  text("location", s.vault)
+  text("setting-connection", listening ? "On ›" : "Off ›")
+  text("conn-title", connection)
+  text("conn-hint", !listening ? "Turn on to get requests from StealthVault Wallet in Chrome." : "Open StealthVault Wallet in Chrome and choose desktop review. You can also paste a request.")
+  text("last-contact", last ? "Last check-in at " + last.toLocaleTimeString() : "")
+  show("last-contact", !!last)
+  show("share-status", s.sharing)
+  button("listen").setAttribute("aria-checked", String(listening))
+  show("off-banner", !listening)
+  show("wait-banner", listening && !recent)
+  text("waiting-hint", s.pending === 1 ? "Open it when you’re ready." : s.pending + " requests to review.")
+  show("waiting", s.pending > 0 && page !== "queue" && page !== "waiting-list")
+  text("queue-status", "1 of " + s.pending + " waiting")
+  document.title = s.pending ? "(" + s.pending + ") StealthVault" : "StealthVault"
 }
 async function refresh(epoch: number) {
-  const state = await api<Status>("status")
+  const s = await api<Status>("status")
   if (epoch !== revision) return
-  status(state)
+  const wasOpen = unlocked
+  updateStatus(s)
   if (!unlocked) return
-  if (state.pending > pendingCount && page !== "queue") text("notice", "A request is waiting in Requests.")
-  pendingCount = state.pending
-  document.title = state.pending ? "(" + state.pending + ") StealthVault" : "StealthVault"
-  if (page !== "queue") return
+  if (!wasOpen) { selectPage("home"); await loadAccounts(action, () => unlocked && epoch === revision) }
+  const displayed = review.current
+  if (page !== "queue" || !displayed) return
   const { requests } = await api<Requests>("requests")
-  if (epoch !== revision) return
-  text("queue-status", requests.length ? "Reviewing request 1 of " + requests.length : "No requests waiting.")
-  drawReview(requests[0])
+  if (epoch === revision && review.current === displayed && !sameRequest(displayed, requests[0])) {
+    outcome("This request has ended", "Look in your browser wallet for the next step.")
+  }
 }
 async function action(fn: () => Promise<void>) {
   if (busy) return
   busy = true
-  document.body.setAttribute("aria-busy", "true")
   const epoch = ++revision
+  document.body.setAttribute("aria-busy", "true")
   error()
   text("notice", "")
   try { await fn() } catch (e) { error(e instanceof Error ? e.message : String(e)) }
-  try { await refresh(epoch) } catch (e) { drawReview(); error(String(e)) }
+  try { await refresh(epoch) } catch (e) {
+    if (page === "queue") outcome("Review interrupted", "Open the request again to review it.")
+    error(String(e))
+  }
   busy = false
   document.body.setAttribute("aria-busy", "false")
+  if (lockRequested) { lockRequested = false; lock() }
 }
+function lock() {
+  review.clear()
+  if (busy) { lockRequested = true; return }
+  void action(async () => { await api("lock", {}) })
+}
+button("lock").onclick = lock
 function form(id: string, fn: () => Promise<void>) {
-  el(id).addEventListener("submit", event => { event.preventDefault(); void action(fn) })
+  el(id).addEventListener("submit", e => { e.preventDefault(); void action(fn) })
 }
-function click(id: string, fn: () => Promise<void>) { el(id).onclick = () => void action(fn) }
+function click(id: string, fn: () => Promise<void>) { button(id).onclick = () => void action(fn) }
 
 form("unlock-form", async () => {
-  const body = { password: input("password").value, confirm: el<HTMLDetailsElement>("create").open ? input("confirm").value : "" }
-  input("password").value = ""
-  input("confirm").value = ""
-  await api("unlock", body)
+  const password = input("password").value
+  const confirm = input("confirm").value
+  try {
+    if (missing && (Array.from(password).length < 12 || password !== confirm)) throw new Error("Choose at least 12 characters and type the same password twice.")
+    await api("unlock", { password, confirm: missing ? confirm : "", firstAccount: missing })
+  } catch (err) {
+    input("password").focus()
+    if (err instanceof Error && err.message.includes("wrong password")) throw new Error("That password didn’t open StealthVault. Check Caps Lock and try again. If the password is right, try a backup copy.")
+    throw err
+  } finally {
+    input("password").value = ""
+    input("confirm").value = ""
+    reveal(false)
+  }
 })
-click("lock", async () => { await api("lock", {}) })
+async function openReview() {
+  const { requests } = await api<Requests>("requests")
+  if (!requests.length) { outcome("No requests waiting", "The request may have ended in your browser wallet."); return }
+  selectPage("queue")
+  show("waiting", false)
+  review.open(requests[0])
+}
+click("open-review", openReview)
+click("first-request", openReview)
+click("see-waiting", async () => {
+  const { requests } = await api<Requests>("requests")
+  selectPage("waiting-list")
+  listed = requests
+  const root = el("listed")
+  for (const r of listed) {
+    const row = node("div", "", "setting")
+    row.append(node("strong", r.transfer?.amount || r.kind), node("span", r.browser ? "Browser request" : "Pasted request"), node("code", r.id))
+    root.append(row)
+  }
+  if (!listed.length) root.append(node("p", "No requests waiting."))
+  button("refuse-all").disabled = !listed.length
+  button("first-request").disabled = !listed.length
+})
+click("refuse-all", async () => {
+  for (const r of listed) {
+    // Closing a port or refusing account sharing may have removed several.
+    const { requests } = await api<Requests>("requests")
+    if (requests.some(other => sameRequest(r, other))) await api("reject", { id: r.id, ticket: r.ticket })
+  }
+  outcome("You said no", "The requests shown were refused. Nothing was signed.")
+})
 form("submit-form", async () => {
   const pasted = el<HTMLTextAreaElement>("envelope")
   const submitted = await api<Submitted>("requests", pasted.value)
   pasted.value = ""
-  if (submitted.refused) result("Request refused", submitted.request.review + "\n\n" + submitted.refused)
+  if (submitted.refused) outcome("This request was stopped", submitted.refused, submitted.request.review)
+  else await openReview()
 })
-click("reject", async () => {
-  if (!current) return
-  await api("reject", { id: current.id, ticket: current.ticket })
-  drawReview()
-})
-const approve = button("approve")
-approve.addEventListener("pointerdown", e => {
-  e.preventDefault()
-  pressed = e.isTrusted && e.isPrimary && e.button === 0 && armed ? current : undefined
-})
-approve.addEventListener("pointercancel", () => { pressed = undefined })
-approve.addEventListener("click", e => {
-  const reviewed = pressed
-  pressed = undefined
-  if (!e.isTrusted || e.detail === 0 || !reviewed || reviewed !== current || !armed || busy) return
+function refuse(r: Request) {
   void action(async () => {
-    drawReview()
-    const signed = await api<Signed>("approve", { id: reviewed.id, digest: reviewed.digest, ticket: reviewed.ticket })
-    result(signed.historyId ? "Recorded transaction · " + signed.historyId : "Approved response", signed.response)
+    outcome("Refusing request", "")
+    try { await api("reject", { id: r.id, ticket: r.ticket }) }
+    catch (e) { outcome("This request has ended", "Check your browser wallet."); throw e }
+    outcome("You said no", r.browser ? "Your browser wallet has been told. Nothing was signed." : "Nothing was signed.")
   })
-})
-document.addEventListener("visibilitychange", () => { drawReview(); if (!document.hidden) void poll() })
-el("dismiss").onclick = () => result("", "")
-
-async function accounts() {
-  const { accounts: addresses } = await api<Accounts>("accounts")
-  const { profiles } = await api<Profiles>("profiles")
-  const list = el("addresses")
-  list.replaceChildren()
-  if (!addresses.length) list.append(node("p", "This vault has no accounts."))
-  for (const address of addresses) {
-    const item = document.createElement("article")
-    item.append(node("code", address))
-    if (profiles[address]) {
-      item.append(node("h2", "Stealth meta-address"), node("code", profiles[address]))
-    } else {
-      const create = node("button", "Create stealth profile")
-      create.onclick = () => void action(async () => {
-        await api("profiles", { address })
-        await accounts()
-        text("notice", "Back up the vault file before sharing the new meta-address.")
-      })
-      item.append(create)
-    }
-    list.append(item)
-  }
 }
-click("new-account", async () => { await api("accounts", {}); await accounts() })
+function approve(r: Request) {
+  void action(async () => {
+    outcome("Completing your request", "")
+    try {
+      const s = await api<Signed>("approve", { id: r.id, digest: r.digest, ticket: r.ticket })
+      const hint = s.historyId ? "Signed and saved in History. " : ""
+      outcome("Approved", hint + (r.browser ? "Continue in your browser wallet." : "Copy the reply into your browser wallet."), s.response, !r.browser)
+    } catch (e) {
+      outcome("This request was stopped", "Check History before trying again.")
+      throw e
+    }
+  })
+}
+click("copy-review", async () => { await copy(el("review").textContent || ""); text("notice", "Review copied.") })
+click("copy-reply", async () => { await copy(el("response").textContent || ""); text("notice", "Reply copied.") })
+click("new-account", async () => { await api("accounts", {}); await loadAccounts(action); text("notice", "Account created. Back up StealthVault’s file.") })
 
 function entryRow(entry: HistoryEntry) {
-  const row = document.createElement("details")
-  row.className = "panel"
-  row.append(node("summary", entry.summary + " · " + entry.signedAt), node("p", entry.hash), node("pre", entry.review), node("h2", "Signed response"), node("pre", entry.response))
+  const row = node("details", "", "record")
+  const head = node("summary")
+  const who = node("div", entry.summary)
+  who.append(node("small", new Date(entry.signedAt).toLocaleString()))
+  head.append(avatar(entry.to), who, node("span", "Approved", "tag"))
+  row.append(head, node("p", "From " + shortAddress(entry.from) + " to " + shortAddress(entry.to)), node("p", "Approved and saved on this computer. Check your browser wallet for delivery."), node("strong", "Transaction hash"), node("code", entry.hash), node("pre", entry.review), control("Copy signed reply", () => void action(async () => { await copy(entry.response); text("notice", "Reply copied.") })), node("pre", entry.response))
   return row
 }
 async function history(older = false) {
-  const data = await api<History>(older ? "history?before=" + before : "history")
+  const h = await api<History>(older ? "history?before=" + before : "history")
   const entries = el("entries")
   if (!older) entries.replaceChildren()
-  if (!older && !data.entries.length) entries.append(node("p", "No signed transactions."))
-  for (const entry of data.entries) { entries.append(entryRow(entry)); before = entry.id }
-  show("older", data.more)
+  if (!older && !h.entries.length) entries.append(node("p", "No approved transactions yet."))
+  for (const entry of h.entries) { entries.append(entryRow(entry)); before = entry.id }
+  show("older", h.more)
 }
 click("older", () => history(true))
 async function settings() {
@@ -210,35 +266,47 @@ async function settings() {
   text("fee-default", "Recommended " + s.recommendedMaxFeePerGasGwei + " gwei")
 }
 click("listen", async () => { await api("listening", { enabled: !listening }) })
+click("stop-sharing", async () => { await api("sharing/reset", {}); text("notice", "The next request for accounts will ask your permission.") })
 for (const [id, key] of [["gas", "maxGas"], ["fee", "maxFeePerGasGwei"]]) {
   form(id + "-form", async () => {
     const value = input(id).value
     if (!/^[1-9][0-9]{0,19}$/.test(value)) throw new Error("Enter a positive whole number.")
-    // Go validates the uint64. Keep its decimal digits exact across the JS boundary.
     await api("settings", '{"key":' + JSON.stringify(key) + ',"value":' + value + '}')
     await settings()
-    text("notice", "Signing limit saved.")
+    text("notice", "Safety limit saved.")
   })
+}
+async function navigate(next: string) {
+  selectPage(next)
+  if (next === "paste") {
+    text("paste-title", "Paste a request")
+    text("paste-help", "In your browser wallet, copy the request you just made.")
+  }
+  if (next === "home") await loadAccounts(action)
+  if (next === "history") await history()
+  if (next === "settings") await settings()
 }
 for (const nav of document.querySelectorAll<HTMLElement>("[data-page]")) {
-  nav.onclick = () => void action(async () => {
-    selectPage(nav.dataset.page!)
-    if (page === "accounts") await accounts()
-    if (page === "history") await history()
-    if (page === "settings") await settings()
-  })
+  nav.onclick = () => void action(() => navigate(nav.dataset.page!))
 }
-let polling = false
+click("connection-light", () => navigate("connection"))
+click("find-private", async () => {
+  await navigate("paste")
+  text("paste-title", "Find private payments")
+  text("paste-help", "In your browser wallet, copy the private payment scan request. Paste it here to check for payments to your private addresses.")
+})
 async function poll() {
   if (busy || polling) return
   polling = true
   const epoch = revision
   try { await refresh(epoch) } catch (e) {
-    if (epoch === revision) { drawReview(); error(String(e)) }
+    if (epoch === revision) {
+      if (page === "queue") outcome("Review interrupted", "Open the request again to review it.")
+      error(String(e))
+    }
   } finally { polling = false }
 }
-// A dropped URL must never replace the embedded document.
 for (const type of ["dragover", "drop"]) document.addEventListener(type, e => e.preventDefault())
-selectPage("queue")
+document.addEventListener("visibilitychange", () => { if (!document.hidden) void poll() })
 void poll()
 window.setInterval(() => { if (!document.hidden) void poll() }, 900)

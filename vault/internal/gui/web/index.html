@@ -8,53 +8,105 @@
   <script src="/app.js" defer></script>
 </head>
 <body>
-  <header><div class="brand"><span class="mark" aria-hidden="true">S</span>StealthVault</div><span id="network">Sepolia</span><button id="lock" hidden>Lock vault</button></header>
+  <svg class="symbols" aria-hidden="true"><defs>
+<symbol id="i-sh" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol>
+<symbol id="i-lk" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+<symbol id="i-ul" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></symbol>
+<symbol id="i-clk" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+<symbol id="i-cp" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
+<symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM21 14v.01M14 21h.01M17 21h4v-4"/></symbol>
+<symbol id="i-ck" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-pl" viewBox="0 0 24 24"><path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-2.9 3.5M6.6 6.6C4.3 8.1 3 12 3 12s4 6 9 6a9 9 0 0 0 4.4-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+  </defs></svg>
+  <header>
+    <div class="network">Test money only · not real</div>
+    <div class="bar"><div class="bar-inner">
+      <strong class="brand"><svg class="icon" aria-hidden="true"><use href="#i-sh"></use></svg>StealthVault</strong>
+      <button id="connection-light" class="pill" disabled><span id="connection-label">Locked</span></button>
+      <button id="lock" class="lock" disabled><svg class="icon" aria-hidden="true"><use href="#i-lk"></use></svg><span id="lock-label">Locked</span></button>
+    </div></div>
+  </header>
   <main>
-    <p id="error" role="alert" hidden></p>
+    <p id="error" class="banner danger" role="alert" hidden></p>
     <section id="locked" class="entry" hidden>
-      <h1>Unlock vault</h1>
-      <p id="location" class="path"></p>
+      <div class="emblem"><svg class="icon" aria-hidden="true"><use href="#i-lk"></use></svg></div>
+      <h1 id="greeting">Welcome back</h1>
+      <p id="welcome-copy" hidden>Create your first account to use with StealthVault Wallet in Chrome.</p>
       <form id="unlock-form">
-        <label for="password">Password</label><input id="password" type="password" required autocomplete="off">
-        <details id="create"><summary>Create a vault at this path</summary>
-          <label for="confirm">Confirm new password</label><input id="confirm" type="password" autocomplete="off">
-        </details>
-        <button class="primary" type="submit">Unlock</button>
+        <p id="rule" hidden>Choose at least 12 characters. Four random words are easy to write down.</p>
+        <label for="password">Password</label>
+        <div class="password"><input id="password" type="password" required autocomplete="off"><button id="reveal" type="button" aria-pressed="false">Show</button></div>
+        <div id="create" hidden><label for="confirm">Type your password again</label><input id="confirm" type="password" autocomplete="off"><p>Write it down and keep it somewhere safe.</p></div>
+        <button class="primary wide" type="submit"><svg class="icon" aria-hidden="true"><use href="#i-ul"></use></svg><span id="open-label">Open</span></button>
       </form>
+      <details id="forgot"><summary>Forgot your password?</summary><p>Nobody can reset it. Check where you wrote it down or look in your password manager. An older backup opens with the password you used when you saved it.</p></details>
     </section>
     <div id="workspace" hidden>
-      <nav aria-label="Vault sections">
-        <button data-page="queue">Requests <span id="count">0</span></button>
-        <button data-page="accounts">Accounts</button><button data-page="history">History</button><button data-page="settings">Settings</button>
-      </nav>
-      <section id="queue">
-        <h1>Request queue</h1>
-        <p id="queue-status" role="status"></p>
-        <article id="review-card" hidden>
-          <h2 id="kind">Review request</h2><pre id="review"></pre>
-          <div class="actions"><button id="reject">Reject</button><button id="approve" class="primary" tabindex="-1" disabled>Approve</button></div>
-        </article>
-        <details class="panel"><summary>Paste a request</summary>
-          <form id="submit-form"><label for="envelope">WalletChan request envelope</label><textarea id="envelope" required spellcheck="false"></textarea><button>Queue for review</button></form>
-        </details>
-        <div id="result" class="panel" hidden><h2 id="result-label"></h2><pre id="response" tabindex="0"></pre><button id="dismiss">Dismiss</button></div>
+      <div id="waiting" class="banner good" role="status" hidden><div><strong>A request is waiting</strong><span id="waiting-hint"></span></div><button id="open-review">Review</button></div>
+      <section id="home" hidden>
+        <div id="off-banner" class="banner warn" hidden><div><strong>Browser requests are off</strong><span>You can still paste a request.</span></div><button data-page="connection">Turn on</button></div>
+        <div id="wait-banner" class="banner warn" hidden><div><strong>Waiting for Chrome</strong><span>Open StealthVault Wallet in Chrome.</span></div><button data-page="connection">Connection</button></div>
+        <div class="total"><div class="between"><h1>Total of all accounts</h1><span class="tag amber">Test coins · no real value</span></div><strong id="account-count" class="total-value"></strong><p>See your balances in your browser wallet.</p></div>
+        <div id="addresses"></div>
+        <div class="actions"><button id="new-account">+ Add account</button><button id="find-private">Find private payments</button></div>
+        <button class="link" data-page="paste">Paste a request</button>
       </section>
-      <section id="accounts" hidden>
-        <h1>Accounts</h1><p>Ordinary addresses and their public stealth meta-addresses.</p>
-        <div id="addresses"></div><button id="new-account">Create account</button>
+      <section id="connection" hidden>
+        <h1>Browser connection</h1>
+        <div class="card"><h2 id="conn-title"></h2><p id="conn-hint"></p><p id="last-contact" hidden></p>
+          <button id="listen" class="switch" role="switch" aria-checked="false"><span>Accept requests from my browser wallet</span><span class="toggle" aria-hidden="true"></span></button>
+        </div>
+        <div id="share-status" class="card" hidden><h2>Account sharing</h2><p>Your browser wallet can ask for your account addresses during this session.</p><button id="stop-sharing">Ask me again next time</button></div>
+        <button data-page="paste">Paste a request instead</button>
+      </section>
+      <section id="paste" hidden>
+        <h1 id="paste-title">Paste a request</h1><p id="paste-help">In your browser wallet, copy the request you just made.</p>
+        <p class="banner warn">Only paste a request you made yourself. Never paste one someone sent you.</p>
+        <form id="submit-form"><label for="envelope">Request from your browser wallet</label><textarea id="envelope" required spellcheck="false"></textarea><button class="primary">Review request</button></form>
+      </section>
+      <section id="queue" hidden>
+        <span id="queue-status" class="tag"></span> <button id="see-waiting" class="link">See all</button>
+        <article id="review-card" hidden>
+          <p class="source" id="review-source"></p><h1 id="kind">Review request</h1>
+          <div id="transfer"></div>
+          <details id="all-details"><summary>Show all details</summary><pre id="review"></pre><button id="copy-review">Copy technical review</button></details>
+          <div class="actions"><button id="reject">Don’t allow</button><button id="approve" class="primary" tabindex="-1" disabled>Allow</button></div>
+        </article>
+        <div id="countdown" class="countdown" hidden><h1 id="count-title">Sending in 15 seconds</h1>
+          <div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="50"/><circle id="arc" cx="60" cy="60" r="50" pathLength="100" stroke-dasharray="100"/></svg><strong id="seconds">15</strong></div>
+          <p id="count-hint"></p><div class="actions"><button id="cancel" class="dark">Cancel</button><button id="send-now" tabindex="-1" disabled>Send now</button></div>
+        </div>
+      </section>
+      <section id="waiting-list" hidden><h1>Waiting requests</h1><div id="listed"></div><div class="actions"><button id="refuse-all">Refuse all shown</button><button id="first-request" class="primary">Review the first</button></div></section>
+      <section id="result" hidden>
+        <h1 id="result-label"></h1><p id="result-hint"></p>
+        <details id="reply" hidden><summary>Show reply</summary><pre id="response" tabindex="0"></pre></details>
+        <div class="actions"><button id="copy-reply" hidden>Copy reply</button><button data-page="home" class="primary">OK</button></div>
       </section>
       <section id="history" hidden>
-        <h1>Transaction history</h1><div id="entries"></div><button id="older" hidden>Load older transactions</button>
+        <h1>What you’ve approved</h1><div id="entries"></div><button id="older" hidden>Show older</button>
       </section>
       <section id="settings" hidden>
         <h1>Settings</h1>
-        <article><h2>Connect to WalletChan</h2><p>Enable listening to receive requests from a registered Chrome native host. Each signing request opens here for review.</p><button id="listen"></button></article>
-        <article><h2>Signing limits</h2><p>Changing a limit removes pending transactions. Submit them again to review under the new limit.</p>
-          <form id="gas-form"><label for="gas">Maximum gas</label><div class="row"><input id="gas" type="text" inputmode="numeric" required pattern="[0-9]+"><button>Save gas limit</button></div><small id="gas-default"></small></form>
-          <form id="fee-form"><label for="fee">Maximum fee per gas (gwei)</label><div class="row"><input id="fee" type="text" inputmode="numeric" required pattern="[0-9]+"><button>Save fee limit</button></div><small id="fee-default"></small></form>
-        </article>
+        <div class="setting"><strong>Network</strong><span>Test money · Sepolia</span></div>
+        <button data-page="connection" class="setting"><strong>Browser connection</strong><span id="setting-connection"></span></button>
+        <details class="setting-details"><summary>Fee safety limits</summary><p>Changing a limit removes waiting transactions. Make a fresh request in your browser wallet.</p>
+          <form id="gas-form"><label for="gas">Maximum gas per transaction</label><div class="row"><input id="gas" inputmode="numeric" required pattern="[0-9]+"><button>Save gas limit</button></div><p id="gas-default"></p></form>
+          <form id="fee-form"><label for="fee">Maximum fee per gas (gwei)</label><div class="row"><input id="fee" inputmode="numeric" required pattern="[0-9]+"><button>Save fee limit</button></div><p id="fee-default"></p></form>
+        </details>
+        <details class="setting-details"><summary>File location and backup</summary><p>Lock StealthVault, then copy this file to a safe place. Keep the password with your records.</p><code id="location"></code></details>
       </section>
     </div>
     <p id="notice" role="status"></p>
   </main>
-</body></html>
+  <nav id="tabs" aria-label="Main navigation" hidden>
+    <button data-page="home"><svg class="icon" aria-hidden="true"><use href="#i-home"></use></svg>Home</button>
+    <button data-page="history"><svg class="icon" aria-hidden="true"><use href="#i-clk"></use></svg>History</button>
+    <button data-page="settings"><svg class="icon" aria-hidden="true"><use href="#i-gear"></use></svg>Settings</button>
+  </nav>
+  <dialog id="receive" aria-labelledby="receive-title"><div class="between"><h2 id="receive-title">Receive</h2><button id="close-receive" autofocus>Close</button></div><div id="receive-body"></div><p id="receive-notice" role="status"></p></dialog>
+</body>
+</html>

@@ -8,17 +8,21 @@ type Error struct {
 }
 
 type Status struct {
-	Vault     string `json:"vault"`
-	Unlocked  bool   `json:"unlocked"`
-	Accounts  int    `json:"accounts"`
-	Pending   int    `json:"pending"`
-	Listening bool   `json:"listening"`
+	Vault       string `json:"vault"`
+	Unlocked    bool   `json:"unlocked"`
+	Accounts    int    `json:"accounts"`
+	Pending     int    `json:"pending"`
+	Listening   bool   `json:"listening"`
+	Missing     bool   `json:"missing"`
+	LastContact string `json:"lastContact,omitempty"`
+	Sharing     bool   `json:"sharing"`
 }
 
 // Unlock opens the vault. Confirm is required only to create a new vault.
 type Unlock struct {
-	Password string `json:"password"`
-	Confirm  string `json:"confirm,omitempty"`
+	Password     string `json:"password"`
+	Confirm      string `json:"confirm,omitempty"`
+	FirstAccount bool   `json:"firstAccount,omitempty"`
 }
 
 type Accounts struct {
@@ -36,12 +40,29 @@ type NewAccount struct {
 // Request is a pending request. Review is the exact text to show; Digest is
 // its SHA-256 in hex and must be sent back with the approval.
 type Request struct {
-	Ticket  uint64 `json:"ticket"`
-	Browser bool   `json:"browser"`
-	ID      string `json:"id"`
-	Kind    string `json:"kind"` // transaction, message, accounts or scan
-	Review  string `json:"review"`
-	Digest  string `json:"digest"`
+	Ticket   uint64    `json:"ticket"`
+	Browser  bool      `json:"browser"`
+	ID       string    `json:"id"`
+	Kind     string    `json:"kind"` // transaction, message, accounts or scan
+	Review   string    `json:"review"`
+	Digest   string    `json:"digest"`
+	Transfer *Transfer `json:"transfer,omitempty"`
+}
+
+// Transfer summarizes plain ETH transfers only. Contract and private operations
+// show their complete canonical review, including every operation-specific field.
+type Transfer struct {
+	Amount   string   `json:"amount"`
+	From     string   `json:"from"`
+	To       string   `json:"to"`
+	Fee      string   `json:"fee"`
+	Total    string   `json:"total"`
+	Warnings []string `json:"warnings,omitempty"`
+}
+
+type ReceiveCode struct {
+	Address string   `json:"address"`
+	Rows    []string `json:"rows"`
 }
 
 type Requests struct {

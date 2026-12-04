@@ -130,7 +130,7 @@ func TestTypeScriptAPIMirror(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, v := range []any{Status{}, Request{}, Requests{}, Submitted{}, Signed{}, Accounts{}, Profiles{}, HistoryEntry{}, History{}, Settings{}} {
+	for _, v := range []any{Status{}, Transfer{}, ReceiveCode{}, Request{}, Requests{}, Submitted{}, Signed{}, Accounts{}, Profiles{}, HistoryEntry{}, History{}, Settings{}} {
 		typ := reflect.TypeOf(v)
 		match := regexp.MustCompile("export interface " + typ.Name() + ` \{ ([^}]+) \}`).FindStringSubmatch(string(data))
 		if len(match) == 0 {
@@ -156,6 +156,8 @@ func TestTypeScriptAPIMirror(t *testing.T) {
 
 func tsType(t reflect.Type) string {
 	switch t.Kind() {
+	case reflect.Pointer:
+		return tsType(t.Elem())
 	case reflect.Bool:
 		return "boolean"
 	case reflect.String:

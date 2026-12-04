@@ -41,6 +41,7 @@ func (a *API) stopListening() {
 		return
 	}
 	a.server = nil
+	a.lastContact = time.Time{}
 	a.queue = slices.DeleteFunc(a.queue, func(p *pending) bool { return p.ctx != nil })
 	done := make(chan struct{})
 	a.stopped = done
@@ -103,6 +104,14 @@ func (a *API) accountsResult(id string) []byte {
 	return nmhost.Result(id, accounts)
 }
 
+func (a *API) resetSharing(r *http.Request) (any, error) {
+	if _, err := a.vault(); err != nil {
+		return nil, err
+	}
+	a.accountsAllowed = nil
+	return a.status(r)
+}
+
 func (a *API) rememberAccounts(allow bool) {
 	a.accountsAllowed = &allow
 	a.queue = slices.DeleteFunc(a.queue, func(p *pending) bool {
@@ -150,6 +159,7 @@ func (a *API) queueBrowser(ctx context.Context, h nmhost.Header, body []byte) (*
 	if a.server == nil || a.session.Vault == nil || ctx.Err() != nil {
 		return nil, nmhost.Error(h.ID, "unavailable", ipc.ErrUnavailable.Error())
 	}
+	a.lastContact = time.Now()
 	if h.Method == "ping" {
 		return nil, nmhost.Result(h.ID, map[string]bool{"ready": true})
 	}

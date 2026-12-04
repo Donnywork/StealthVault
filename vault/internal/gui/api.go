@@ -12,6 +12,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"os"
 	"slices"
 	"strconv"
 	"sync"
@@ -51,6 +52,7 @@ type API struct {
 	accountsAllowed *bool
 	scan            func(*keystore.Vault, *envelope.ScanRequest) ([]envelope.Match, error)
 	notify          func()
+	lastContact     time.Time
 	nextArrival     time.Time
 	burst           int
 	session         *core.Session
@@ -80,21 +82,23 @@ func requestOf(kind string, a interface {
 func New(s *core.Session) *API {
 	a := &API{session: s, mux: http.NewServeMux()}
 	routes := map[string]func(*http.Request) (any, error){
-		"GET /api/status":     a.status,
-		"POST /api/unlock":    a.unlock,
-		"POST /api/lock":      a.lock,
-		"GET /api/accounts":   a.accounts,
-		"POST /api/accounts":  a.newAccount,
-		"GET /api/requests":   a.requests,
-		"POST /api/requests":  a.submit,
-		"POST /api/approve":   a.approve,
-		"POST /api/reject":    a.reject,
-		"GET /api/history":    a.history,
-		"GET /api/settings":   a.settings,
-		"POST /api/settings":  a.setLimit,
-		"POST /api/listening": a.setListening,
-		"GET /api/profiles":   a.profiles,
-		"POST /api/profiles":  a.newProfile,
+		"GET /api/status":         a.status,
+		"POST /api/unlock":        a.unlock,
+		"POST /api/lock":          a.lock,
+		"GET /api/accounts":       a.accounts,
+		"POST /api/accounts":      a.newAccount,
+		"GET /api/requests":       a.requests,
+		"POST /api/requests":      a.submit,
+		"POST /api/approve":       a.approve,
+		"POST /api/reject":        a.reject,
+		"GET /api/history":        a.history,
+		"GET /api/settings":       a.settings,
+		"POST /api/settings":      a.setLimit,
+		"POST /api/listening":     a.setListening,
+		"POST /api/receive":       a.receive,
+		"POST /api/sharing/reset": a.resetSharing,
+		"GET /api/profiles":       a.profiles,
+		"POST /api/profiles":      a.newProfile,
 	}
 	for pattern, h := range routes {
 		a.mux.HandleFunc(pattern, a.wrap(h))
@@ -181,6 +185,13 @@ func (a *API) status(*http.Request) (any, error) {
 	s := Status{Vault: a.session.Store.File, Unlocked: a.session.Vault != nil, Pending: len(a.queue), Listening: a.server != nil}
 	if s.Unlocked {
 		s.Accounts = len(a.session.Vault.Accounts())
+		s.Sharing = a.accountsAllowed != nil && *a.accountsAllowed
+		if !a.lastContact.IsZero() {
+			s.LastContact = a.lastContact.UTC().Format(time.RFC3339)
+		}
+	} else {
+		_, err := os.Lstat(a.session.Store.File)
+		s.Missing = errors.Is(err, os.ErrNotExist)
 	}
 	return s, nil
 }
@@ -199,7 +210,15 @@ func (a *API) unlock(r *http.Request) (any, error) {
 				return nil, fmt.Errorf("%w: passwords do not match", errBadInput)
 			}
 		}
-		return l.Unlock(in.Password)
+		createFirst := !l.Exists() && in.FirstAccount
+		v, err := l.Unlock(in.Password)
+		if err == nil && createFirst {
+			if _, err = v.NewKey(); err != nil {
+				v.Close()
+				return nil, err
+			}
+		}
+		return v, err
 	})
 	if err != nil {
 		return nil, err
@@ -310,6 +329,14 @@ func (a *API) prepare(v *keystore.Vault, data []byte, method string) (*pending, 
 			return nil, "", err
 		}
 		p.request = requestOf("transaction", p.tx)
+		rv := p.tx.Prepared.Review
+		if rv.To != nil && rv.DataLen == 0 && rv.Payment == nil && rv.Owner == nil && len(rv.Refusals) == 0 {
+			p.request.Transfer = &Transfer{
+				Amount: rv.Summary(), From: rv.From.Hex(), To: rv.To.Hex(),
+				Fee:   signer.FormatUnits(rv.MaxNetworkFee, 18) + " ETH",
+				Total: signer.FormatUnits(rv.MaxTotalCost, 18) + " ETH", Warnings: rv.Warnings,
+			}
+		}
 		if err := p.tx.Ready(); err != nil {
 			if core.ForcesLock(err) {
 				return nil, "", err
