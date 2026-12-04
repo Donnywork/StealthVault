@@ -52,6 +52,7 @@ type API struct {
 	accountsAllowed *bool
 	scan            func(*keystore.Vault, *envelope.ScanRequest) ([]envelope.Match, error)
 	notify          func()
+	appearanceFile  string
 	lastContact     time.Time
 	nextArrival     time.Time
 	burst           int
@@ -80,8 +81,9 @@ func requestOf(kind string, a interface {
 
 // New returns the API for a session whose Store names the vault file.
 func New(s *core.Session) *API {
-	a := &API{session: s, mux: http.NewServeMux()}
+	a := &API{session: s, mux: http.NewServeMux(), appearanceFile: computerAppearanceFile()}
 	routes := map[string]func(*http.Request) (any, error){
+		"POST /api/appearance":    a.setAppearance,
 		"GET /api/status":         a.status,
 		"POST /api/unlock":        a.unlock,
 		"POST /api/lock":          a.lock,

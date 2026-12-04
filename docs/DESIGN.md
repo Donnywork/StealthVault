@@ -884,6 +884,7 @@ release builds; a test asserts `internal/gui` never calls `net.Listen`,
 | `POST /api/unlock`, `POST /api/lock` | Unlock (`confirm` needed to create a vault); lock drops pending requests |
 | `GET`/`POST /api/accounts` | List accounts; create one |
 | `GET`/`POST /api/profiles` | List public stealth meta-addresses or create a profile for an existing account |
+| `POST /api/appearance` | Save auto, light or dark on this computer, independently of the selected vault |
 | `POST /api/receive` | Return an owned public address and a locally encoded QR matrix for the same address |
 | `POST /api/sharing/reset` | Ask again on the next browser account request |
 | `POST /api/listening` | Enable or disable the unlocked session’s local browser relay |
@@ -963,7 +964,11 @@ Chrome reports delivery in the browser wallet.
 Settings controls the fee limits and opens the connection panel. The panel
 reports the last local relay contact and controls listening and account
 consent. Lock closes the socket, drops pending requests and removes account,
-QR and review data from the window. Connecting requires a registered native
+QR and review data from the window. Appearance follows the computer by
+default. An explicit light or dark choice applies immediately and persists
+under the user configuration directory at `StealthVault/appearance`. The
+window reads it before first paint, including when locked. Receiving codes
+use black modules and a white quiet zone in either theme. Connecting requires a registered native
 host (P12). The wider UX proposal includes locked queuing, browser balance
 and delivery reports, backup management and real-money support. Those flows
 require additional vault, installer or protocol work.

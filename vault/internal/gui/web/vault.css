@@ -5,6 +5,8 @@
   --muted: #4f5f67;
   --soft: #f2f6f8;
   --line: #c4dde6;
+  --control: #71838c;
+  --button-ink: #fff;
   --go: #157347;
   --green-bg: #e3f4ea;
   --warn: #825000;
@@ -16,12 +18,13 @@
   color: var(--ink);
   background: var(--surface);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+:root[data-appearance="light"] { color-scheme: light }
+:root[data-appearance="dark"], :root[data-appearance="auto"][data-system-theme="dark"] {
+    color-scheme: dark;
+    --control: #76909c; --button-ink: #0f1b21;
     --surface: #0f1b21; --ink: #eef4f6; --muted: #afc0c8; --soft: #16262e;
     --line: #39515d; --go: #74d9a1; --green-bg: #18392b; --warn: #f0bd67;
     --warn-bg: #392b13; --danger: #ffa398; --danger-bg: #3a1715; --grey-bg: #25343b;
-  }
 }
 * { box-sizing: border-box }
 [hidden], .symbols { display: none !important }
@@ -35,13 +38,13 @@ p, small, code, .source { color: var(--muted) }
 p:last-child { margin-bottom: 0 }
 button, input, textarea { font: inherit; color: inherit }
 button, summary { min-height: 44px; cursor: pointer; font-weight: 650 }
-button { border: 1.5px solid var(--line); border-radius: 11px; background: var(--surface); padding: 8px 16px; line-height: 1.25 }
+button { border: 1.5px solid var(--control); border-radius: 11px; background: var(--surface); padding: 8px 16px; line-height: 1.25 }
 button:hover:enabled, summary:hover { color: var(--go); border-color: var(--go) }
 button:disabled { opacity: .6; cursor: default }
-button.primary, button.primary:hover:enabled { color: #fff; background: #157347; border-color: #157347 }
-button.dark { background: var(--ink); border-color: var(--ink); color: var(--surface) }
+button.primary, button.primary:hover:enabled { color: var(--button-ink); background: var(--go); border-color: var(--go) }
+button.dark, button.dark:hover:enabled { background: var(--ink); border-color: var(--ink); color: var(--surface) }
 :focus-visible { outline: 3px solid var(--go); outline-offset: 3px }
-input, textarea { width: 100%; min-width: 0; border: 2px solid var(--line); background: var(--surface); border-radius: 9px; padding: 10px 12px; font-size: 17px }
+input, textarea { width: 100%; min-width: 0; border: 2px solid var(--control); background: var(--surface); border-radius: 9px; padding: 10px 12px; font-size: 17px }
 textarea { min-height: 115px }
 label { display: block; font-weight: 650; margin-bottom: 5px }
 form > button { margin-top: 12px }
@@ -72,7 +75,7 @@ nav [aria-current="page"] { color: var(--go); box-shadow: inset 0 3px var(--go) 
 .emblem { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto 16px; background: var(--soft) }
 .emblem .icon { width: 38px; height: 38px }
 .wide { width: 100%; min-height: 50px }
-.password { display: flex; overflow: hidden; border-radius: 10px; border: 2px solid var(--line); margin-bottom: 12px }
+.password { display: flex; overflow: hidden; border-radius: 10px; border: 2px solid var(--control); margin-bottom: 12px }
 .password:focus-within { outline: 2px solid var(--go) }
 .password input, .password button { border: 0; outline: none; border-radius: 0 }
 .between, .banner, .row, .account-head, .address-line, .setting, .who, .money-row, .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px }
@@ -89,13 +92,13 @@ nav [aria-current="page"] { color: var(--go); box-shadow: inset 0 3px var(--go) 
 .tag.amber { color: var(--warn); background: var(--warn-bg) }
 .account-head { justify-content: flex-start }
 .account-head h2 { margin: 0 }
-.avatar { width: 38px; height: 38px; border-radius: 50%; flex: none; background: conic-gradient(#e85d75 0 25%, #ffd166 25% 50%, #118ab2 50% 75%, #06b98e 75%) }
+.avatar { border: 1px solid var(--control); width: 38px; height: 38px; border-radius: 50%; flex: none; background: conic-gradient(#e85d75 0 25%, #ffd166 25% 50%, #118ab2 50% 75%, #06b98e 75%) }
 .avatar.b { background: conic-gradient(#7b2cbf 0 30%, #f4a261 30% 60%, #2a9d8f 60%) }
 .avatar.c { background: conic-gradient(#264653 0 40%, #e9c46a 40% 70%, #e76f51 70%) }
 .address-line { flex-wrap: wrap; justify-content: flex-start; margin: 12px 0 }
 .address-line code { margin-right: auto }
 .icon-button { padding: 7px 11px }
-.chip { border-radius: 24px; padding: 8px 14px; border: 1px solid var(--line) }
+.chip { border-radius: 24px; padding: 8px 14px; border: 1px solid var(--control) }
 .account details { border-top: 1px dashed var(--line); margin-top: 12px }
 .account details summary { text-align: center; color: var(--go) }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 6px }
@@ -108,9 +111,9 @@ nav [aria-current="page"] { color: var(--go); box-shadow: inset 0 3px var(--go) 
 .setting-details form, .setting-details code { padding-bottom: 15px }
 .row button { flex: none }
 .switch { width: 100%; text-align: left }
-.toggle { position: relative; display: block; flex: none; width: 50px; height: 28px; border-radius: 14px; background: var(--muted) }
-.toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: white }
-[aria-checked="true"] .toggle { background: #157347 }
+.toggle { border: 1px solid var(--control); position: relative; display: block; flex: none; width: 50px; height: 28px; border-radius: 14px; background: var(--muted) }
+.toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--button-ink) }
+[aria-checked="true"] .toggle { background: var(--go) }
 [aria-checked="true"] .toggle::after { left: 25px }
 #review-card { margin-top: 12px }
 .source { margin-bottom: 4px; font-weight: 600 }
@@ -136,7 +139,7 @@ nav [aria-current="page"] { color: var(--go); box-shadow: inset 0 3px var(--go) 
 dialog { width: min(430px, calc(100vw - 28px)); padding: 20px; border: 1px solid var(--line); border-radius: 16px; color: var(--ink); background: var(--surface); box-shadow: 0 16px 44px #06162244 }
 dialog::backdrop { background: rgba(4, 16, 22, .64) }
 dialog .between { padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--line) }
-dialog canvas { display: block; width: min(100%, 232px); height: auto; margin: 12px auto; image-rendering: pixelated }
+dialog canvas { display: block; width: min(100%, 232px); height: auto; margin: 12px auto; background: #fff; outline: 1px solid var(--control); border-radius: 5px; image-rendering: pixelated }
 dialog code { margin: 12px 0; overflow-wrap: anywhere; text-align: center }
 dialog code strong { color: var(--ink) }
 dialog .option { width: 100%; text-align: left; margin: 4px 0 }
@@ -149,3 +152,10 @@ dialog .option { width: 100%; text-align: left; margin: 4px 0 }
   .who { gap: 6px }
   .banner { flex-wrap: wrap }
 }
+
+#appearance-value { float: right; font-weight: 500; color: var(--muted) }
+.appearance-choices { display: grid; gap: 8px; margin-bottom: 14px }
+.appearance-choices button { text-align: left }
+.appearance-choices span { display: block; margin-top: 3px; font-weight: 400; color: var(--muted) }
+.appearance-choices [aria-pressed="true"] { color: var(--go); border: 2px solid var(--go); background: var(--green-bg) }
+.appearance-choices [aria-pressed="true"] strong::after { content: " ✓" }

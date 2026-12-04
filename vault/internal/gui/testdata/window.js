@@ -11,18 +11,56 @@
     throw new Error("Timed out waiting for " + label)
   }
   const nav = name => document.querySelector('[data-page="' + name + '"]').click()
+  function checkPalette() {
+    const style = getComputedStyle(document.documentElement)
+    function luminance(token) {
+      let hex = style.getPropertyValue("--" + token).trim().slice(1)
+      if (hex.length === 3) hex = [...hex].map(c => c + c).join("")
+      const rgb = hex.match(/../g).map(x => parseInt(x, 16) / 255).map(x => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4)
+      return .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2]
+    }
+    for (const [a, b, min] of [
+      ["ink", "surface", 4.5], ["muted", "soft", 4.5], ["muted", "grey-bg", 4.5],
+      ["go", "green-bg", 4.5], ["warn", "warn-bg", 4.5], ["danger", "danger-bg", 4.5],
+      ["button-ink", "go", 4.5], ["control", "surface", 3], ["control", "soft", 3],
+    ]) {
+      const x = luminance(a), y = luminance(b)
+      if ((Math.max(x, y) + .05) / (Math.min(x, y) + .05) < min) throw new Error("Insufficient contrast: " + a + " on " + b)
+    }
+  }
   let report = "ok"
   try {
     await until("Open screen", () => !el("locked").hidden)
+    const root = document.documentElement
+    if (await (await fetch("/test-phase")).text() === "reopen") {
+      if (root.dataset.appearance !== "dark" || getComputedStyle(root).colorScheme !== "dark") throw new Error("Appearance did not survive native process restart")
+      await fetch("/test-result", { method: "POST", body: "ok" })
+      return
+    }
+    if (root.dataset.appearance !== "auto") throw new Error("The default must match the computer")
     el("password").value = "format vector" // Public snapshot fixture.
     el("unlock-form").requestSubmit()
     await until("Home with a private address", () => !el("home").hidden && el("addresses").textContent.includes("st:eth:0x"))
+    nav("settings")
+    await until("appearance settings", () => !el("settings").hidden && !!el("gas").value)
+    el("appearance").open = true
+    for (const choice of ["dark", "light", "auto", "dark"]) {
+      const option = document.querySelector('[data-appearance-choice="' + choice + '"]')
+      option.click()
+      await until("theme " + choice, () => root.dataset.appearance === choice && option.getAttribute("aria-pressed") === "true")
+      checkPalette()
+      if (choice !== "auto" && getComputedStyle(root).colorScheme !== choice) throw new Error("Native controls use the wrong theme")
+    }
+    nav("home")
+    await until("return to Home", () => !el("home").hidden)
     const card = [...el("addresses").children].find(e => e.textContent.includes("st:eth:0x"))
     for (const index of [0, 1]) {
       card.querySelector('button[title="Receive"]').click()
       await until("receive options", () => el("receive").open && el("receive-body").querySelectorAll(".option").length === 2)
       el("receive-body").querySelectorAll(".option")[index].click()
       await until("local QR", () => el("receive-body").querySelector("canvas"))
+      const qr = el("receive-body").querySelector("canvas")
+      if (getComputedStyle(qr).backgroundColor !== "rgb(255, 255, 255)" || qr.getContext("2d").getImageData(0, 0, 1, 1).data.some(v => v !== 255)) throw new Error("QR quiet zone must stay white")
       const address = el("receive-body").querySelector("code").textContent.replaceAll(" ", "")
       if (!card.textContent.includes(address) || !address.startsWith(index ? "st:eth:0x" : "0x")) throw new Error("Wrong receiving address")
       el("close-receive").click()

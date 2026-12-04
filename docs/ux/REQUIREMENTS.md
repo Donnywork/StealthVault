@@ -4,7 +4,9 @@ Status: **proposal**, not yet scheduled as roadmap tasks. This file is the
 source of truth for the GUI design; `desktop-ux.html` in this folder is the
 visual reference. Open the HTML in a browser to see it: about a third of the
 screens and the working prototype are drawn by its script, so the raw HTML
-does not show them. Screen IDs (e.g. **3.6**) match the HTML.
+does not show them. Screen IDs (e.g. **3.6**) match the HTML. The **Theme:
+Auto / Light / Dark** switch at the top right of the page shows every screen
+in either theme.
 
 The HTML is a design document only. It loads web fonts and is not app code;
 the app itself must keep every rule in `AGENTS.md` and `docs/DESIGN.md`
@@ -34,7 +36,10 @@ up, receive, approve, refuse a scam, restore and lock **with no instructions**.
    every icon has a name (hover/focus tooltip; shown under the icon in the first week).
 10. **Test and real never look alike.** Amber "Test money" strip with no dollar
     values; blue "Real money" strip with prices.
-11. **Grandma test.** Three people over 70, no instructions: set up, receive,
+11. **Light and dark themes.** Every colour has a light and a dark value; both
+    themes meet WCAG AA contrast (4.5:1 text, 3:1 large text and controls) and
+    keep the same meaning colours (§2, Theme).
+12. **Grandma test.** Three people over 70, no instructions: set up, receive,
     approve a send, refuse the scam, restore on a second computer, lock.
 
 ## 2. Window chrome (every screen)
@@ -57,6 +62,21 @@ up, receive, approve, refuse a scam, restore and lock **with no instructions**.
   | setup | Not set up | Native-messaging manifest not installed |
 
 - **Tabs** at the bottom, icon + word: Home (house), History (clock), Settings (gear).
+- **Theme:** follows the computer's light/dark setting unless the user picks
+  one in Settings → Appearance (**8.11**): Match this computer (default) /
+  Light / Dark. Applied at once, remembered per computer. Rules for both themes:
+  - Same meaning colours in both: green = go/connected/on, amber = needs
+    attention/test money, red = danger, grey = off/locked, blue = real money.
+    Only their shades change (darker on light, lighter on dark).
+  - Status buttons, the network strip and alerts keep their words; colour is never
+    the only signal.
+  - The QR card stays white with dark modules in both themes (phones need it);
+    it gets a thin outline so it doesn't merge into a white pop-up.
+  - Token and avatar colours are checked against both backgrounds.
+  - The webview uses `color-scheme: light dark`, so native controls (inputs,
+    scrollbars) match.
+  - The design page's palette (CSS variables in `desktop-ux.html`, e.g.
+    `--go: light-dark(#157347, #2fa86a)`) is the starting point.
 - **Pop-ups** (Receive, network switch) sit over the dimmed screen; Close, Esc,
   or a click outside closes them and returns to the screen unchanged.
 
@@ -213,7 +233,7 @@ opened: full address, when received, spent or not, how to spend it.
 ### 8. Settings
 | ID | Screen | Requirements |
 | --- | --- | --- |
-| 8.1 | Settings | Network, Browser connection, Lock itself after, Fee safety limit, Backup, Change password, Advanced; About |
+| 8.1 | Settings | Network, Appearance, Browser connection, Lock itself after, Fee safety limit, Backup, Change password, Advanced; About |
 | 8.2 | Auto-lock | 5 / 10 (recommended) / 30 min / 1 h / Never (warning); also locks on sleep unless Never |
 | 8.3 | Fee safety limit | Normal / Higher / Custom; never offered from a stopped request |
 | 8.4 | Backup | Place, file, last saved, "Update after every change", Back up now, Change place |
@@ -223,6 +243,7 @@ opened: full address, when received, spent or not, how to spend it.
 | 8.8 | Network | Test money / Real money; same switch as the top strip |
 | 8.9 | About / updates | Versions; update available as told by the browser wallet; manual install steps |
 | 8.10 | Backup conflict | Never overwrite a newer copy; one computer at a time |
+| 8.11 | Appearance | Match this computer (default) / Light / Dark; same meaning colours in both; QR stays white |
 
 ## 5. Words
 
@@ -277,6 +298,8 @@ Changes to `docs/DESIGN.md` are marked. None of this is implemented.
   uploads; StealthVault never does.
 - QR encoder (vendored in the webview, or a Go library — new dependency, needs approval).
 - Version handshake in `ping` (app + protocol versions).
+- Appearance setting (auto / light / dark) stored per computer; the GUI listens for
+  the OS theme change while on "Match this computer".
 
 **Extension (walletchan, new files + thin hooks)**
 - Waiting / locked / no-answer / refused / not-sent screens (5.1–5.6).

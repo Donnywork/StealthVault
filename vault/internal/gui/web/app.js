@@ -318,8 +318,8 @@
       details.open = !r.transfer;
       if (r.transfer) {
         const t = r.transfer;
-        const root = el("transfer");
-        root.append(node("h2", t.amount, "amount"));
+        const root2 = el("transfer");
+        root2.append(node("h2", t.amount, "amount"));
         for (const [label, address] of [["From", t.from], ["To", t.to]]) {
           const line = node("div", "", "who");
           const identity = node("div");
@@ -328,15 +328,15 @@
           if (name) identity.append(node("strong", name));
           identity.append(node("code", "0x" + grouped(address).join(" ")));
           line.append(node("span", label), avatar(address), identity);
-          root.append(line);
+          root2.append(line);
         }
         for (const [label, amount] of [["Fee, at most", t.fee], ["Total, at most", t.total]]) {
           const row = node("div", "", "money-row");
           row.append(node("span", label), node("strong", amount));
-          root.append(row);
+          root2.append(row);
         }
-        for (const warning of t.warnings || []) root.append(node("p", warning, "banner warn"));
-        root.append(node("p", "\u2713 Checked against the transaction to be signed.", "checked"));
+        for (const warning of t.warnings || []) root2.append(node("p", warning, "banner warn"));
+        root2.append(node("p", "\u2713 Checked against the transaction to be signed.", "checked"));
       }
       show("review-card", true);
       this.arm(r);
@@ -380,6 +380,35 @@
   };
 
   // app.ts
+  var root = document.documentElement;
+  var systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+  function updateSystemTheme() {
+    root.dataset.systemTheme = systemTheme.matches ? "dark" : "light";
+  }
+  updateSystemTheme();
+  systemTheme.addEventListener("change", updateSystemTheme);
+  function appearance(choice) {
+    root.dataset.appearance = choice;
+    for (const item of document.querySelectorAll("[data-appearance-choice]")) {
+      const selected = item.dataset.appearanceChoice === choice;
+      item.setAttribute("aria-pressed", String(selected));
+      if (selected) text("appearance-value", item.querySelector("strong").textContent);
+    }
+  }
+  appearance(root.dataset.appearance || "auto");
+  for (const item of document.querySelectorAll("[data-appearance-choice]")) {
+    item.onclick = () => void action(async () => {
+      const previous = root.dataset.appearance;
+      const choice = item.dataset.appearanceChoice;
+      appearance(choice);
+      try {
+        await api("appearance", { choice });
+      } catch (e) {
+        appearance(previous);
+        throw e;
+      }
+    });
+  }
   var pages = ["home", "paste", "connection", "queue", "waiting-list", "result", "history", "settings"];
   var page = "home";
   var unlocked = false;
@@ -590,13 +619,13 @@
     const { requests } = await api("requests");
     selectPage("waiting-list");
     listed = requests;
-    const root = el("listed");
+    const root2 = el("listed");
     for (const r of listed) {
       const row = node("div", "", "setting");
       row.append(node("strong", r.transfer?.amount || r.kind), node("span", r.browser ? "Browser request" : "Pasted request"), node("code", r.id));
-      root.append(row);
+      root2.append(row);
     }
-    if (!listed.length) root.append(node("p", "No requests waiting."));
+    if (!listed.length) root2.append(node("p", "No requests waiting."));
     button("refuse-all").disabled = !listed.length;
     button("first-request").disabled = !listed.length;
   });

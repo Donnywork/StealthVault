@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-appearance="auto">
 <head>
   <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>StealthVault</title>
   <link rel="stylesheet" href="/vault.css">
@@ -92,6 +93,13 @@
       <section id="settings" hidden>
         <h1>Settings</h1>
         <div class="setting"><strong>Network</strong><span>Test money · Sepolia</span></div>
+        <details id="appearance" class="setting-details"><summary>Appearance <span id="appearance-value"></span></summary>
+          <div class="appearance-choices" role="group" aria-label="Appearance">
+            <button data-appearance-choice="auto" aria-pressed="true"><strong>Match this computer</strong><span>Follow the computer’s light or dark setting.</span></button>
+            <button data-appearance-choice="light" aria-pressed="false"><strong>Light</strong><span>Dark text on white.</span></button>
+            <button data-appearance-choice="dark" aria-pressed="false"><strong>Dark</strong><span>Light text on dark grey.</span></button>
+          </div>
+        </details>
         <button data-page="connection" class="setting"><strong>Browser connection</strong><span id="setting-connection"></span></button>
         <details class="setting-details"><summary>Fee safety limits</summary><p>Changing a limit removes waiting transactions. Make a fresh request in your browser wallet.</p>
           <form id="gas-form"><label for="gas">Maximum gas per transaction</label><div class="row"><input id="gas" inputmode="numeric" required pattern="[0-9]+"><button>Save gas limit</button></div><p id="gas-default"></p></form>

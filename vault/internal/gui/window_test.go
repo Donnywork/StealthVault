@@ -63,16 +63,19 @@ func TestNativeWindow(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 70*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, os.Args[0])
-	cmd.Env = append(cmd.Environ(), "SVAULT_WINDOW_TEST_CHILD="+dir)
-	if out, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(out), "window checks passed") {
-		t.Fatalf("native window: %v (%v)\n%s", err, ctx.Err(), out)
+	for _, phase := range []string{"full", "reopen"} {
+		cmd := exec.CommandContext(ctx, os.Args[0])
+		cmd.Env = append(cmd.Environ(), "SVAULT_WINDOW_TEST_CHILD="+dir, "SVAULT_WINDOW_TEST_PHASE="+phase)
+		if out, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(out), "window checks passed") {
+			t.Fatalf("native window %s: %v (%v)\n%s", phase, err, ctx.Err(), out)
+		}
 	}
 }
 
 func runProbe(dir string) error {
 	api := New(&core.Session{Store: &keystore.Store{File: filepath.Join(dir, "test.lvault")}})
 	defer api.Close()
+	api.appearanceFile = filepath.Join(dir, "appearance")
 	local := desktopHandler(api)
 
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -81,6 +84,8 @@ func runProbe(dir string) error {
 		case "/app.js":
 			local.ServeHTTP(w, r)
 			io.WriteString(w, "\n"+windowProbe)
+		case "/test-phase":
+			io.WriteString(w, os.Getenv("SVAULT_WINDOW_TEST_PHASE"))
 		case "/test-request":
 			http.ServeFile(w, r, filepath.Join(dir, "request.json"))
 		case "/test-result":

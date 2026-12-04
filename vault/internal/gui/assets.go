@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"bytes"
 	"embed"
 	"net/http"
 	"strings"
@@ -46,6 +47,10 @@ func desktopHandler(api *API) http.Handler {
 		if err != nil {
 			http.Error(w, "Missing desktop asset", 500)
 			return
+		}
+		if name == "index.html" {
+			// Set the saved choice before the stylesheet or window paints.
+			body = bytes.Replace(body, []byte(`data-appearance="auto"`), []byte(`data-appearance="`+api.appearance()+`"`), 1)
 		}
 		w.Header().Set("Content-Type", mime)
 		if r.Method == http.MethodGet {

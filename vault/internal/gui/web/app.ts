@@ -4,6 +4,31 @@ import { closeReceive, loadAccounts } from "./accounts"
 import { avatar, button, control, copy, el, input, node, shortAddress, show, text } from "./dom"
 import { Review, sameRequest } from "./review"
 
+const root = document.documentElement
+const systemTheme = window.matchMedia("(prefers-color-scheme: dark)")
+function updateSystemTheme() { root.dataset.systemTheme = systemTheme.matches ? "dark" : "light" }
+updateSystemTheme()
+systemTheme.addEventListener("change", updateSystemTheme)
+
+function appearance(choice: string) {
+  root.dataset.appearance = choice
+  for (const item of document.querySelectorAll<HTMLButtonElement>("[data-appearance-choice]")) {
+    const selected = item.dataset.appearanceChoice === choice
+    item.setAttribute("aria-pressed", String(selected))
+    if (selected) text("appearance-value", item.querySelector("strong")!.textContent!)
+  }
+}
+appearance(root.dataset.appearance || "auto")
+for (const item of document.querySelectorAll<HTMLButtonElement>("[data-appearance-choice]")) {
+  item.onclick = () => void action(async () => {
+    const previous = root.dataset.appearance!
+    const choice = item.dataset.appearanceChoice!
+    appearance(choice)
+    try { await api("appearance", { choice }) }
+    catch (e) { appearance(previous); throw e }
+  })
+}
+
 const pages = ["home", "paste", "connection", "queue", "waiting-list", "result", "history", "settings"]
 let page = "home"
 let unlocked = false

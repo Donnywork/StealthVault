@@ -251,7 +251,7 @@ button:disabled{cursor:default;opacity:.55}
 .rhd h4{margin:0}
 .rsub{text-align:center;color:var(--winmute);font-size:15px;margin:0 auto 12px}
 .rq{display:flex;gap:14px;align-items:center;justify-content:center}
-.qr{position:relative;background:#fff;border-radius:14px;padding:10px;width:min(176px,56%);flex:none;line-height:0}
+.qr{position:relative;background:#fff;border-radius:14px;box-shadow:0 0 0 1.5px var(--line);padding:10px;width:min(176px,56%);flex:none;line-height:0}
 .qr svg{width:100%;height:auto;display:block}
 .qr .id{position:absolute;left:50%;top:50%;width:22%;height:22%;transform:translate(-50%,-50%);box-shadow:0 0 0 4px #fff}
 .chunks{font:500 16px/1.6 ui-monospace,Menlo,monospace;color:var(--winmute);white-space:nowrap}
@@ -273,6 +273,10 @@ button:disabled{cursor:default;opacity:.55}
 .pd.n{border:2.5px dashed var(--go)}
 .pd.t{border:2px solid var(--line)}
 .t-bad{background:var(--badbg);color:var(--bad)}
+.themebar{position:fixed;top:max(10px,env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));z-index:50;display:flex;gap:2px;padding:3px;border-radius:20px;background:var(--bg);border:1.5px solid var(--line);box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.themebar span{align-self:center;padding:0 6px 0 8px;font-size:13px;font-weight:600;color:var(--mute)}
+.themebar button{border:0;background:transparent;color:var(--ink);border-radius:16px;padding:5px 12px;font-size:13px;font-weight:600}
+.themebar button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 /* legend */
 .legend{display:grid;gap:12px}
 .legend div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:12px;align-items:start;padding-bottom:12px;border-bottom:1px solid var(--line)}
@@ -325,6 +329,7 @@ th{font-weight:600;color:var(--mute)}
 <symbol id="fd" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
 </svg>
 
+<div class="themebar" role="group" aria-label="Page theme"><span>Theme</span><button type="button" data-theme-set="auto" aria-pressed="true">Auto</button><button type="button" data-theme-set="light" aria-pressed="false">Light</button><button type="button" data-theme-set="dark" aria-pressed="false">Dark</button></div>
 <section class="band hero">
 <div class="wrap">
 <h1>Every screen of StealthVault, with lock and connection always in view</h1>
@@ -357,7 +362,7 @@ th{font-weight:600;color:var(--mute)}
 <section class="band">
 <div class="wrap">
 <h2>All the screens</h2>
-<p class="note" style="margin-top:8px">87 screens in 8 groups. Group 5 is the browser wallet in Chrome, before and after you approve; group 6 is what StealthVault shows after it signs. Names, addresses and amounts are sample data. "Alice" assumes the address nicknames suggested at the end.</p>
+<p class="note" style="margin-top:8px">88 screens in 8 groups. Use Auto / Light / Dark at the top right to see every screen in both themes. Group 5 is the browser wallet in Chrome, before and after you approve; group 6 is what StealthVault shows after it signs. Names, addresses and amounts are sample data. "Alice" assumes the address nicknames suggested at the end.</p>
 
 <div class="group">
 <h2>1. First time</h2>
@@ -905,6 +910,7 @@ th{font-weight:600;color:var(--mute)}
 <h4>Settings</h4>
 <div class="list">
 <div>Network<i>Test money ›</i></div>
+<div>Appearance<i>Match computer ›</i></div>
 <div>Browser connection<i>On ›</i></div>
 <div>Lock itself after<i>10 minutes ›</i></div>
 <div>Fee safety limit<i>Normal ›</i></div>
@@ -912,7 +918,7 @@ th{font-weight:600;color:var(--mute)}
 <div>Change password<i>›</i></div>
 <div>Advanced<i>›</i></div>
 </div>
-</div></div><div class="cap"><em>8.1</em><b>Settings</b>Seven rows, plain values. "About" (8.9) is at the bottom.</div></div>
+</div></div><div class="cap"><em>8.1</em><b>Settings</b>Eight rows, plain values. "About" (8.9) is at the bottom.</div></div>
 
 <div class="mock"><div class="win" data-c="on" data-n="2"><div class="screen">
 <h4>Lock itself after</h4>
@@ -985,6 +991,14 @@ th{font-weight:600;color:var(--mute)}
 <div class="alert w"><strong>Use StealthVault on one computer at a time.</strong>Nothing was overwritten.</div>
 <div class="btns"><div class="btn">Decide later</div><div class="btn go">Open the newer copy</div></div>
 </div></div><div class="cap"><em>8.10</em><b>Backup conflict</b>Each save carries a counter, and StealthVault never writes over a copy newer than its own. Backups pause until she chooses.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="2"><div class="screen">
+<h4>Appearance</h4>
+<button class="opt sel" type="button" data-theme-set="auto"><b>Match this computer</b><small>Light by day, dark at night if your computer does that. Recommended</small></button>
+<button class="opt" type="button" data-theme-set="light"><b>Light</b><small>Dark text on white</small></button>
+<button class="opt" type="button" data-theme-set="dark"><b>Dark</b><small>Light text on dark grey</small></button>
+<p class="note" style="color:var(--winmute);margin:6px 0 0">Try it: this whole page switches too.</p>
+</div></div><div class="cap"><em>8.11</em><b>Appearance</b>Follows the computer unless she picks one. Both themes keep the same meaning colours (green go, amber attention, red danger, grey off) and pass contrast. The amber test strip and blue real strip stay distinct in both, and the QR card stays white in dark mode so phones can scan it.</div></div>
 </div>
 </div>
 </div>
@@ -1064,6 +1078,8 @@ th{font-weight:600;color:var(--mute)}
 
 <script>
 {
+const setTheme=v=>{const r=document.documentElement;if(v==="auto")delete r.dataset.theme;else r.dataset.theme=v;document.querySelectorAll("[data-theme-set]").forEach(b=>{const on=b.dataset.themeSet===v;if(b.classList.contains("opt"))b.classList.toggle("sel",on);else b.setAttribute("aria-pressed",String(on))})};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-theme-set]");if(b)setTheme(b.dataset.themeSet)});
 const P={on:["p-on","Connected"],wait:["p-wait","Waiting for Chrome"],off:["p-off","Browser requests off"],lock:["p-lock","Locked · requests wait"],setup:["p-setup","Not set up"]};
 const TABS=[["Home","home"],["History","clk"],["Settings","gear"]];
 const lockSvg=k=>`<svg class="ic" aria-hidden="true"><use href="#${k}"/></svg>`;
