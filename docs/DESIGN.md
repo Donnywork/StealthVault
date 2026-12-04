@@ -80,15 +80,20 @@ Invariants enforced in code:
 3. **Approval only from the terminal.** Passwords and approval codes come from
    `/dev/tty`, never argv, env or stdin. Each approval needs a fresh random
    4-character code; pending input is flushed before every prompt.
-4. **No network code.** `TestNoNetworkingPackages` fails if the binary links
+4. **No internet access.** `TestNoNetworkingPackages` fails if the binary links
    `net/http`, `crypto/tls`, `net/rpc`, `net/smtp`, `os/exec` or geth
-   `rpc`/`ethclient`/`p2p`. Base `net` is linked only via `google/uuid`.
+   `rpc`/`ethclient`/`p2p`. In the imported version, base `net` came from
+   `google/uuid`. P7 also uses it for the local AF_UNIX socket in §17.2.
 5. **Record before release.** Request, exact response bytes, time and
    effective policy are durably saved *before* the response is printed or
    written, so a failed delivery is recoverable from history.
 6. **Fail closed.** Unknown fields, duplicate keys, unknown methods,
    non-canonical encodings, unsupported calldata and over-limit fees are
    refused.
+
+While browser listening is enabled, other processes running as the same user
+can submit requests just as they can supply clipboard input. The vault treats
+those bytes as untrusted and requires local approval.
 
 Out of scope: a compromised OS or terminal; chain state (nonce, balances,
 recipient code — WalletChan rechecks before broadcast); the unrestricted
@@ -781,8 +786,8 @@ sequenceDiagram
   reviewed one at a time. Record before release is unchanged.
 - AF_UNIX works on all three OSes (Windows 10 1803+) through Go's `net`; no
   named-pipe library.
-- Same-user processes can reach the socket, like the clipboard today; covered
-  by "compromised OS out of scope" — add this to §2.
+- Same-user processes can submit requests over the socket. Signing and account
+  disclosure require local approval.
 - `ping`/`getAccounts` (M3) answer only while unlocked and listening;
   `getAccounts` asks the user once per session (it reveals addresses).
 - **GUI click rules:** Approve is never the default or focused button (Enter
@@ -792,6 +797,23 @@ sequenceDiagram
 - **Approve binds to what was shown:** `POST /api/approve` carries the request
   ID and the rendered review's digest; core signs only if both match the
   pending `Prepared`.
+
+P7 implements the relay in both desktop builds. An unlocked TUI enables
+the listener with `listen on`. A ping returns immediately. The TUI shows a
+notification at the main menu, and `requests` reviews the oldest waiting
+request. The queue holds 32. Account sharing remembers the user's decision
+until lock. Scans require confirmation before releasing public matches.
+Signing uses the same local review and approval code as a pasted request.
+Closing the browser port cancels its pending reviews. Lock, quit and
+`listen off` close the listener and discard waiting requests.
+
+On Unix the socket lives in an owner-only directory under
+`$XDG_RUNTIME_DIR`, or `/tmp/svault-<uid>` when it is unset. On Windows
+the directory under Local AppData has a protected current-user DACL inherited
+by the socket. A kernel lock serializes listeners across vaults and allows
+the next listener to reclaim the socket after an abrupt exit. Chrome's host
+manifest can point directly to the binary. Its origin argument selects the
+same relay as `svault native-host`.
 
 ### 17.3 Patterns adopted from magpie (github.com/yetone/magpie)
 

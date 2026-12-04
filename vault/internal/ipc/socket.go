@@ -1,0 +1,162 @@
+package ipc
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+)
+
+var ErrUnavailable = errors.New("StealthVault is not accepting requests")
+
+type Handler func(context.Context, []byte) []byte
+
+type Server struct {
+	listener *net.UnixListener
+	owner    *os.File
+	cancel   context.CancelFunc
+	workers  sync.WaitGroup
+}
+
+// Listen reserves the shared endpoint across vaults and processes. A kernel
+// lock lets the next owner safely remove a socket left behind by a crash.
+func Listen(handle Handler) (*Server, error) {
+	dir, err := runtimeDir()
+	if err != nil {
+		return nil, err
+	}
+	return listenIn(dir, handle)
+}
+
+func listenIn(dir string, handle Handler) (*Server, error) {
+	if err := makeDirectory(dir); err != nil && !errors.Is(err, os.ErrExist) {
+		return nil, err
+	}
+	if err := checkDirectory(dir); err != nil {
+		return nil, err
+	}
+	owner, err := os.OpenFile(filepath.Join(dir, "owner"), os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil {
+		return nil, err
+	}
+	listener, err := bind(dir, owner)
+	if err != nil {
+		owner.Close()
+		return nil, err
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	s := &Server{listener: listener, owner: owner, cancel: cancel}
+	s.workers.Go(func() { s.serve(ctx, handle) })
+	return s, nil
+}
+
+func bind(dir string, owner *os.File) (*net.UnixListener, error) {
+	if err := lockOwner(owner); err != nil {
+		return nil, fmt.Errorf("cannot claim browser listener (another vault may be listening): %w", err)
+	}
+	path := filepath.Join(dir, "link")
+	info, err := os.Lstat(path)
+	switch {
+	case err == nil && info.Mode()&os.ModeSocket == 0:
+		return nil, errors.New("unexpected file at local socket path")
+	case err == nil:
+		if err := os.Remove(path); err != nil {
+			return nil, err
+		}
+	case !errors.Is(err, os.ErrNotExist):
+		return nil, err
+	}
+	l, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
+	if err != nil {
+		return nil, err
+	}
+	if err := protectSocket(path); err != nil {
+		l.Close()
+		return nil, err
+	}
+	return l, nil
+}
+
+func (s *Server) Close() {
+	s.cancel()
+	s.listener.Close()
+	s.workers.Wait()
+	s.owner.Close()
+}
+
+func (s *Server) serve(ctx context.Context, handle Handler) {
+	// Bound idle or partial connections as well as pending approvals.
+	slots := make(chan struct{}, 64)
+	for {
+		select {
+		case slots <- struct{}{}:
+		case <-ctx.Done():
+			return
+		}
+		c, err := s.listener.AcceptUnix()
+		if err != nil {
+			return
+		}
+		s.workers.Go(func() {
+			defer func() { <-slots }()
+			defer c.Close()
+			serveOne(ctx, c, handle)
+		})
+	}
+}
+
+func serveOne(parent context.Context, c *net.UnixConn, handle Handler) {
+	ctx, cancel := context.WithCancel(parent)
+	defer cancel()
+	c.SetReadDeadline(time.Now().Add(5 * time.Second))
+	stop := context.AfterFunc(parent, func() { c.SetReadDeadline(time.Now()) })
+	defer stop()
+	request, err := ReadFrame(c)
+	if err != nil {
+		return
+	}
+	c.SetReadDeadline(time.Time{})
+	// Each relay opens one connection per request. Disconnects cancel a
+	// queued review, including when Chrome terminates its native host.
+	go func() {
+		var extra [1]byte
+		c.Read(extra[:])
+		cancel()
+	}()
+	response := handle(ctx, request)
+	if len(response) > 0 {
+		c.SetWriteDeadline(time.Now().Add(2 * time.Second))
+		WriteFrame(c, response)
+	}
+}
+
+func Exchange(ctx context.Context, body []byte) ([]byte, error) {
+	dir, err := runtimeDir()
+	if err != nil {
+		return nil, ErrUnavailable
+	}
+	return exchangeIn(ctx, dir, body)
+}
+
+func exchangeIn(ctx context.Context, dir string, body []byte) ([]byte, error) {
+	if err := checkDirectory(dir); err != nil {
+		return nil, ErrUnavailable
+	}
+	dialer := net.Dialer{Timeout: 2 * time.Second}
+	c, err := dialer.DialContext(ctx, "unix", filepath.Join(dir, "link"))
+	if err != nil {
+		return nil, ErrUnavailable
+	}
+	defer c.Close()
+	stop := context.AfterFunc(ctx, func() { c.Close() })
+	defer stop()
+	c.SetWriteDeadline(time.Now().Add(2 * time.Second))
+	if err := WriteFrame(c, body); err != nil {
+		return nil, err
+	}
+	return ReadFrame(c)
+}

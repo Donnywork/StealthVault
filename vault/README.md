@@ -152,6 +152,19 @@ keeps the previous response. Submitting a new request clears the previous
 response, even if the request is refused. Locking or quitting also clears it.
 Copies in the clipboard, saved files and terminal scrollback remain. `lock` releases the vault for another process.
 
+### Browser requests in the terminal
+
+Unlock the TUI and type `listen on` to accept native messages from the local
+relay. Type `requests` when the menu announces a waiting request. Check the
+decoded transaction or message, then type the displayed code to approve, or
+press Enter to reject. You can recover a signed transaction from history if
+the browser disconnects during delivery.
+
+The first account-list request asks whether to share ordinary addresses for
+this unlocked session. Locking clears that decision. Use `listen off` to stop
+accepting requests while you keep working. Browser integration in WalletChan
+and automatic host registration are tracked separately as P8 and P12.
+
 ### Transaction history
 
 Unlock the TUI and type `history` to see signatures from both the TUI and

@@ -190,6 +190,95 @@ class TestTUI(unittest.TestCase):
         self.assertNotIn(b"controlling terminal", result.stderr)
         self.assertIn(message, result.stderr.decode())
 
+    def test_native_host_session(self):
+        with tempfile.TemporaryDirectory(prefix="sv-", dir="/tmp") as tmp:
+            store = Path(tmp) / "vault.lvault"
+            with (
+                patch.dict(os.environ, XDG_RUNTIME_DIR=tmp),
+                Terminal(self.vault, store) as t,
+                subprocess.Popen(
+                    [self.vault, "chrome-extension://" + "a" * 32 + "/"],
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                ) as host,
+            ):
+
+                def send(body):
+                    host.stdin.write(len(body).to_bytes(4, sys.byteorder) + body)
+                    host.stdin.flush()
+
+                def receive():
+                    if not select.select([host.stdout], [], [], 10)[0]:
+                        self.fail("native host did not respond")
+                    header = host.stdout.read(4)
+                    self.assertEqual(len(header), 4)
+                    size = int.from_bytes(header, sys.byteorder)
+                    self.assertTrue(0 < size <= 32768)
+                    return json.loads(host.stdout.read(size))
+
+                ping = b'{"v":1,"id":"p","method":"ping"}'
+                accounts = b'{"v":1,"id":"a","method":"getAccounts"}'
+                send(ping)
+                self.assertEqual(receive()["error"]["code"], "unavailable")
+                t.menu(b"unlock")
+                for prompt in [b"New vault password: ", b"Repeat vault password: "]:
+                    t.answer(prompt, b"throwaway-test-password")
+                t.menu(b"new")
+                address = t.expect(rb"New account: (0x[0-9A-Fa-f]{40})")[1]
+                t.menu(b"listen on")
+                t.expect(rb"Browser listening is on.*?\r\n> ")
+                send(b'{"v":1,"id":"bad","method":"signTransaction","params":{}}')
+                self.assertEqual(receive()["error"]["code"], "invalid")
+                send(accounts)
+                t.expect(rb"Browser request waiting.*?\r\n> ")
+                send(ping)
+                self.assertEqual(receive(), {"v": 1, "id": "p", "result": {"ready": True}})
+                t.line(b"requests")
+                t.approval(True)
+                self.assertEqual(receive()["result"]["accounts"], [address.decode()])
+                send(accounts)
+                self.assertEqual(receive()["result"]["accounts"], [address.decode()])
+                t.expect(rb"\r\n> ")
+                tx = self.transfer_request(address)
+                send(tx)
+                t.expect(rb"Browser request waiting.*?\r\n> ")
+                t.line(b"requests")
+                t.approval(False)
+                self.assertEqual(receive()["error"]["code"], "rejected")
+                t.expect(rb"\r\n> ")
+                send(tx)
+                t.expect(rb"Browser request waiting.*?\r\n> ")
+                t.line(b"requests")
+                t.approval(True)
+                signed = receive()
+                self.assertEqual(signed["id"], json.loads(tx)["id"])
+                self.assertIn("signedTx", signed["result"])
+                t.menu(b"listen off")
+                t.expect(b"Browser listening is off")
+                send(ping)
+                self.assertEqual(receive()["error"]["code"], "unavailable")
+                t.menu(b"listen on")
+                t.expect(rb"Browser listening is on.*?\r\n> ")
+                send(tx)
+                t.expect(rb"Browser request waiting.*?\r\n> ")
+                t.line(b"lock")
+                self.assertEqual(receive()["error"]["code"], "unavailable")
+                t.menu(b"unlock")
+                t.answer(b"Vault password: ", b"throwaway-test-password")
+                t.menu(b"listen on")
+                t.expect(rb"Browser listening is on.*?\r\n> ")
+                send(accounts)
+                t.expect(rb"Browser request waiting.*?\r\n> ")
+                t.line(b"requests")
+                t.approval(False)
+                self.assertEqual(receive()["error"]["code"], "rejected")
+                send(accounts)
+                self.assertEqual(receive()["error"]["code"], "rejected")
+                t.menu(b"quit")
+                t.finish(0)
+                host.stdin.close()
+                self.assertEqual(host.wait(timeout=5), 0)
+
     def test_cli_usage_errors(self):
         for args, diagnostic in [
             (["sign", "--vault"], "flag needs an argument"),
