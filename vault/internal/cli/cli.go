@@ -53,6 +53,12 @@ func run(args []string) int {
 		return launchDefault()
 	}
 	name, rest := args[0], args[1:]
+	if chromeOrigin.MatchString(name) {
+		name = "native-host"
+		if len(rest) == 1 && chromeParent.MatchString(rest[0]) {
+			rest = nil
+		}
+	}
 	switch name {
 	case "help", "-h", "-help", "--help":
 		if len(rest) == 0 {

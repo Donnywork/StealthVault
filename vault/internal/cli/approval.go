@@ -8,6 +8,8 @@ import (
 	"github.com/Donnywork/localvault/internal/keystore"
 )
 
+var errUserRejected = fmt.Errorf("%w by user", errRejected)
+
 type approvalTerminal interface {
 	Printf(string, ...any) error
 	ConfirmCode(string) (bool, error)
@@ -20,21 +22,28 @@ func reviewForSigning(t approvalTerminal, v *keystore.Vault, req *envelope.Reque
 	if err != nil {
 		return nil, err
 	}
+	if err := confirmPending(t, p); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+func confirmPending(t approvalTerminal, p *core.Pending) error {
 	shown := p.Review()
 	if err := t.Printf("\n%s\n", shown); err != nil {
-		return nil, fmt.Errorf("cannot display transaction review: %w", err)
+		return fmt.Errorf("cannot display transaction review: %w", err)
 	}
 	if err := p.Ready(); err != nil {
-		return nil, err
+		return err
 	}
 	ok, err := t.ConfirmCode(p.Prepared.Review.ApprovalAction())
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if !ok {
-		return nil, fmt.Errorf("%w by user", errRejected)
+		return errUserRejected
 	}
-	return p, p.Approve(p.ID(), core.Digest(shown))
+	return p.Approve(p.ID(), core.Digest(shown))
 }
 
 func approvePersonalMessage(t approvalTerminal, keys core.MessageKeys, req *envelope.PersonalMessage) ([]byte, error) {
@@ -51,7 +60,7 @@ func approvePersonalMessage(t approvalTerminal, keys core.MessageKeys, req *enve
 		return nil, err
 	}
 	if !ok {
-		return nil, errRejected
+		return nil, errUserRejected
 	}
 	if err := p.Approve(p.ID(), core.Digest(shown)); err != nil {
 		return nil, err

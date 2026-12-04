@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"sync/atomic"
 
 	"github.com/Donnywork/localvault/internal/core"
 	"github.com/Donnywork/localvault/internal/envelope"
+	"github.com/Donnywork/localvault/internal/ipc"
 	"github.com/Donnywork/localvault/internal/keystore"
 	"github.com/Donnywork/localvault/internal/tty"
 	"github.com/Donnywork/localvault/internal/vaultlock"
@@ -18,6 +20,10 @@ import (
 // review and its approval live on the stack for exactly one sign operation.
 type vaultSession struct {
 	core.Session
+	browser     browserQueue
+	serverMu    sync.Mutex // protects listener startup and signal cleanup
+	server      *ipc.Server
+	interrupted bool
 	t           *tty.TTY
 	transaction atomic.Bool // read by the terminal signal handler
 	responseID  int64       // zero for personal messages
@@ -35,7 +41,7 @@ func cmdTUI(args []string) (err error) {
 		return usageErr("tui takes no positional arguments")
 	}
 	s := vaultSession{Session: core.Session{Store: st}}
-	t, closeTTY, err := openTerminal(sessionInterruptedMsg, &s.transaction, nil, true)
+	t, closeTTY, err := openTerminal(sessionInterruptedMsg, &s.transaction, s.interruptBrowser, true)
 	if err != nil {
 		return err
 	}
@@ -53,6 +59,9 @@ func (s *vaultSession) dismiss() {
 }
 
 func (s *vaultSession) lock() {
+	s.stopBrowser()
+	s.browser.accountsAllowed = nil
+	s.browser.addresses = nil
 	s.dismiss()
 	s.Lock()
 }
@@ -67,13 +76,13 @@ func (s *vaultSession) menu() string {
 	}
 	vault := fmt.Sprintf("Active vault: %q\n", s.Store.File)
 	if !s.Vault.HasAccounts() {
-		return vault + "[Unlocked]  new | import | verify | lock | quit (q)\nChoose new or import to add the first account."
+		return vault + "[Unlocked]  new | import | verify | lock | quit (q)\nChoose new or import to add the first account." + s.browserMenu()
 	}
 	menu := vault + "[Unlocked]  sign | history (Transaction history) | accounts | stealth | new | import | export | verify | config | lock | quit (q)"
 	if s.response != nil {
 		menu += "\nLast signed response (this session): show | copy | save | dismiss"
 	}
-	return menu
+	return menu + s.browserMenu()
 }
 
 func (s *vaultSession) run() error {
@@ -113,6 +122,8 @@ func (s *vaultSession) reportActionError(err error) error {
 }
 
 func (s *vaultSession) readCommand() (string, error) {
+	s.browserPrompt(true)
+	defer s.browserPrompt(false)
 	prompt := "\n" + s.menu() + "\n> "
 	for {
 		line, err := s.t.ReadLine(prompt)
@@ -144,6 +155,19 @@ func (s *vaultSession) action(choice string) error {
 	case "lock":
 		s.lock()
 		return nil
+	case "listen on", "listen off", "requests":
+		if s.Vault == nil {
+			return errors.New("choose unlock first")
+		}
+		switch choice {
+		case "listen on":
+			return s.startBrowser()
+		case "listen off":
+			s.stopBrowser()
+			return nil
+		default:
+			return s.reviewBrowser()
+		}
 	case "sign", "history", "accounts", "stealth", "new", "import", "export", "config", "show", "copy", "save", "dismiss":
 		if s.Vault == nil {
 			return errors.New("choose unlock first")

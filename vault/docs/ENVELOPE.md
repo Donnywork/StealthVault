@@ -9,8 +9,8 @@ and response verification).
 
 The Go CLI and WalletChan use v1 for copy-paste `signTransaction`. The unlocked TUI also accepts `stealthScan` in its Stealth menu. `ping`, `getAccounts` and
 error responses over native messaging are specified in
-[Native messaging (M3)](#native-messaging-m3); the Go parser still rejects
-`ping` and `getAccounts` until ROADMAP P7. Test vectors are in
+[Native messaging (M3)](#native-messaging-m3). The Go native host handles both methods while the TUI is listening.
+Test vectors are in
 [`fixtures/envelope/`](../../fixtures/envelope). The envelope version is independent of the
 [native vault format](../README.md#key-storage).
 

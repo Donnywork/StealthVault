@@ -18,6 +18,7 @@ type cliCommand struct {
 func commands() []cliCommand {
 	return []cliCommand{
 		{"tui", "", "Start an interactive vault session.", cmdTUI},
+		{"native-host", "", "Relay framed browser requests to the listening vault.", cmdNativeHost},
 		{"new", "", "Generate a key and save it in the vault. Creates the vault on first use.", cmdNew},
 		{"accounts", "", "List public addresses in the vault.", cmdAccounts},
 		{"stealth", "init|show ADDRESS", "Create a stealth profile or show its public meta-address.", cmdStealth},
