@@ -3565,6 +3565,13 @@ is added. Tests cover every account type at the shared submission boundary.
 
 ## SA1 Sepolia stealth controls
 
+Desktop vault review starts in the wallet page with an optional `nativeMessaging`
+permission and a fixed host name. No content-script or dapp message opens a port.
+Only the vault user authorizes address disclosure or signing. Native replies have
+the same byte limit and ID binding as pasted envelopes and go through the existing
+method-specific checks before applying a scan, sharing a signature or broadcasting.
+Disconnect fails pending requests, with no automatic retry.
+
 Background registration tracking reads saved transaction receipts through the owning LocalVault master session and enabled Sepolia endpoint. It can settle a journaled hash after canonical finality. Rebroadcast requires an explicit signed response.
 
 Data-bearing private ETH transfers commit to the displayed calldata and the public key of the one-time address. WalletChan checks for executable code at review and before sending. LocalVault derives the destination from the supplied public key and displays the exact data at every approval. Plain ETH quotes use 21,000 gas only after a bounded simulation to a code-free recipient succeeds.

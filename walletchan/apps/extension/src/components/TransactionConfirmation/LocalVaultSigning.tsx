@@ -8,6 +8,7 @@ import { Button, Heading, HStack, Text, Textarea, VStack } from "@chakra-ui/reac
 import { ViewOnlySigningNotice } from "@/components/shared/ViewOnlySigningNotice";
 import { shouldConfirmSimulationFailure } from "@/components/RequestConfirmation/simulationFailure";
 import { useTheme } from "@/theme";
+import { DesktopVaultAction } from "@/components/Stealth/DesktopVaultAction";
 import { ConfirmActionButton } from "./ConfirmationActions";
 import { CopyButton } from "./CopyButton";
 import type { LocalVaultSigning } from "./useLocalVaultSigning";
@@ -33,6 +34,7 @@ export function LocalVaultActionNotice({ signing, children }: { signing: LocalVa
   if (signing.unsupportedReason) {
     return <ViewOnlySigningNotice message={signing.unsupportedReason} />;
   }
+  const envelope = signing.envelope;
   const fieldProps = {
     fontFamily: "body",
     fontSize: "sm",
@@ -49,27 +51,29 @@ export function LocalVaultActionNotice({ signing, children }: { signing: LocalVa
       bg="surface.raised" border={tokens.borders.thin} borderColor="border.default"
       borderRadius={tokens.radii.modal} p={4}>
       {children}
-      {!signing.envelope ? (
+      {!envelope ? (
         <Text fontSize="sm" color="fg.secondary">
-          Sign this in StealthVault. Confirm creates a request to copy into
-          StealthVault; then paste its signed response here.
+          Confirm creates a request for desktop review or copy and paste.
         </Text>
       ) : (
         <>
+          <DesktopVaultAction key={envelope} label="Review in desktop vault"
+            disabled={signing.busy !== null || !!signing.response.trim()}
+            request={(client) => client.exchange(envelope)} onResult={signing.setResponse} />
           <HStack justify="space-between" flexWrap="wrap" rowGap={1}>
             <Heading {...stepHeadingProps} flex="1 1 13rem" ref={requestHeading} tabIndex={-1} scrollMarginTop={5}>
-              1. Copy this request into StealthVault
+              Request for StealthVault
             </Heading>
             <HStack spacing={1}>
-              <CopyButton label="Copy StealthVault request" value={signing.envelope} />
+              <CopyButton label="Copy StealthVault request" value={envelope} />
               <Button size="xs" variant="ghost" onClick={signing.edit} isDisabled={signing.busy !== null}>
                 Edit
               </Button>
             </HStack>
           </HStack>
-          <Textarea {...fieldProps} value={signing.envelope} isReadOnly rows={3}
+          <Textarea {...fieldProps} value={envelope} isReadOnly rows={3}
             aria-label="StealthVault request" onFocus={(event) => event.target.select()} />
-          <Heading {...stepHeadingProps}>2. Paste the signed response</Heading>
+          <Heading {...stepHeadingProps}>Signed response</Heading>
           <Textarea {...fieldProps} value={signing.response} rows={4}
             placeholder="Paste the response from StealthVault" aria-label="StealthVault signed response"
             isDisabled={signing.busy !== null}

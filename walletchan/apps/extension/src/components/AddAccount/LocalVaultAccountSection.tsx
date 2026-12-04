@@ -1,5 +1,6 @@
 import { Box, FormControl, FormErrorMessage, Input, Text, VStack } from "@chakra-ui/react";
 import { ScreenSection } from "@/components/ui";
+import { DesktopVaultAccounts } from "./DesktopVaultAccounts";
 
 export function LocalVaultAccountSection({
   address,
@@ -16,6 +17,7 @@ export function LocalVaultAccountSection({
         title="StealthVault address"
         description="The public address your StealthVault account uses"
       >
+        <DesktopVaultAccounts address={address} onSelect={onAddressChange} />
         <FormControl isInvalid={!!error}>
           <Input
             aria-label="StealthVault address"
@@ -38,8 +40,7 @@ export function LocalVaultAccountSection({
       >
         <Text fontSize="sm" color="status.info.fg" fontWeight="600">
           The wallet stores only this address. You approve and sign each
-          transaction in StealthVault, moving the request and response by copy
-          and paste. Only Sepolia ETH transfers are supported for now.
+          transaction in StealthVault. You can also copy and paste requests. Only Sepolia ETH transfers are supported for now.
         </Text>
       </Box>
     </VStack>

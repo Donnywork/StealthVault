@@ -19,6 +19,11 @@ changes touch upstream code.
 | 2026-12-01 | Sepolia stealth payments (ERC-5564/6538): send, discover and scan with LocalVault; private-send balance slider and fee-aware MAX; private calldata decoding; finalized block range for scans |
 | 2026-12-03 | Stealth registration tracked until Sepolia finality: Receive keeps the meta-address visible, background alarm checks receipts, Registered/failed outcomes with retry |
 | 2026-12-03 | Renamed to StealthVault Wallet in the manifest; our screens and messages say StealthVault instead of LocalVault and "the wallet" instead of WalletChan. Upstream screens and stored identifiers (`type: "localVault"`) are unchanged |
+| 2026-12-03 | Desktop vault review and ordinary account discovery over optional Chrome native messaging (P8) |
+
+## P8 file changes
+
+Under `apps/extension/`, the manifest `public/manifest.json` declares the optional permission. Existing hooks are `src/components/AddAccount/LocalVaultAccountSection.tsx`, `src/components/TransactionConfirmation/LocalVaultSigning.tsx`, `src/components/Stealth/EnvelopeExchange.tsx` and `src/components/Stealth/Receive.tsx`. The native client, desktop action, account picker and transport tests are new files. Updated `_docs/IMPLEMENTATION.md` and `_docs/SECURITY.md` describe the wallet-page transport.
 
 ## Where upstream files are touched
 

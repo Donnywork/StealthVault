@@ -55,6 +55,7 @@
       "all_frames": false
     }
   ],
+  "optional_permissions": ["nativeMessaging"],
   "permissions": [
     "activeTab",
     "alarms",
