@@ -200,7 +200,7 @@ func newPassword(t *tty.TTY, what string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if len(pw) < keystore.MinPasswordLength {
+	if !keystore.ValidPasswordLength(pw) {
 		return "", fmt.Errorf("%s must be at least %d characters", what, keystore.MinPasswordLength)
 	}
 	pw2, err := t.ReadPassword("Repeat " + what + ": ")

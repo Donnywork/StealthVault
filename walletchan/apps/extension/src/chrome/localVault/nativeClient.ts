@@ -1,9 +1,16 @@
+import type { AccountHoldings } from "./holdings";
 import { getAddress, isAddress } from "viem";
 import { createLocalVaultRequestId, LOCAL_VAULT_MAX_ENVELOPE_BYTES } from "./envelope";
 
-const HOST = "com.donnywork.stealthvault";
-const methods = new Set(["ping", "getAccounts", "signTransaction", "personal_sign", "stealthScan"]);
+import { parseMetaAddress } from "../stealth/metaAddress";
+
+export const NATIVE_VAULT_HOST = "com.donnywork.stealthvault";
+const methods = new Set(["pairViewingKey", "walletBalances", "walletAccounts", "ping", "getAccounts", "signTransaction", "personal_sign", "stealthScan"]);
 const validId = /^[A-Za-z0-9_-]{1,64}$/;
+export class DesktopVaultError extends Error {
+  constructor(readonly code: string, message: string) { super(message); }
+}
+
 type Pending = { resolve(text: string): void; reject(error: Error): void };
 type NativePort = Pick<chrome.runtime.Port, "postMessage" | "onMessage" | "onDisconnect" | "disconnect">;
 
@@ -16,8 +23,8 @@ function checkSize(text: string) {
     throw new Error("StealthVault envelope exceeds 32 KiB.");
 }
 
-// One port per open review. Chrome serializes and frames the objects. Only the
-// wallet page opens the port, and leaving the review closes it at both ends.
+// Chrome serializes and frames messages. A review owns its port so cancelling
+// a review is independent of a background readiness check.
 export class NativeVaultClient {
   private readonly pending = new Map<string, Pending>();
   private closed = false;
@@ -26,6 +33,10 @@ export class NativeVaultClient {
     port.onMessage.addListener((message: unknown) => this.receive(message));
     port.onDisconnect.addListener(() => {
       const reason = chrome.runtime.lastError?.message;
+      if (reason?.includes("Specified native messaging host not found") || reason?.includes("Access to the specified native messaging host is forbidden")) {
+        this.close(new DesktopVaultError("setup", "Open StealthVault and choose Browser wallet → Set up again. Check the wallet extension ID in Chrome."));
+        return;
+      }
       this.close(reason
         ? `StealthVault disconnected: ${reason}. Check the browser host registration and vault history before retrying.`
         : "StealthVault disconnected. Check vault history before retrying.");
@@ -69,8 +80,7 @@ export class NativeVaultClient {
             typeof error.code !== "string" || typeof error.message !== "string")
           throw new Error("Malformed StealthVault error.");
         this.pending.delete(message.id);
-        const hint = error.code === "unavailable" ? " Unlock the vault and enter “listen on”." : "";
-        pending.reject(new Error(`${error.code.slice(0, 64)}: ${error.message.slice(0, 500)}${hint}`));
+        pending.reject(new DesktopVaultError(error.code, `${error.code.slice(0, 64)}: ${error.message.slice(0, 500)}`));
       } else {
         if (!record(message.result)) throw new Error("Malformed StealthVault result.");
         this.pending.delete(message.id);
@@ -81,13 +91,51 @@ export class NativeVaultClient {
     }
   }
 
-  async accounts(): Promise<string[]> {
-    const request = (method: string) =>
-      this.exchange(JSON.stringify({ v: 1, id: createLocalVaultRequestId(), method }));
-    const ping = JSON.parse(await request("ping")).result;
+  async ping(): Promise<void> {
+    const request = { v: 1, id: createLocalVaultRequestId(), method: "ping" };
+    const ping = JSON.parse(await this.exchange(JSON.stringify(request))).result;
     if (Object.keys(ping).length !== 1 || ping.ready !== true)
       throw new Error("StealthVault returned an invalid readiness response.");
-    const result = JSON.parse(await request("getAccounts")).result;
+  }
+
+  async reportWalletAccounts(accounts: string[]) {
+    const reply = await this.exchange(JSON.stringify({ v: 1, id: createLocalVaultRequestId(), method: "walletAccounts", params: { accounts } }));
+    const result = JSON.parse(reply).result;
+    const shared: string[] = result.shared ?? [];
+    const enrolled = new Set(accounts.map(a => a.toLowerCase()));
+    if (!Array.isArray(shared) || !shared.every(a => typeof a === "string" && isAddress(a) && enrolled.has(a.toLowerCase())))
+      throw new Error("Invalid shared account in desktop reply.");
+    const profiles: Record<string, string> = {};
+    if (result.profiles !== undefined) {
+      if (!record(result.profiles)) throw new Error("Invalid public profiles.");
+      const allowed = new Set(shared.map(a => a.toLowerCase()));
+      for (const [address, meta] of Object.entries(result.profiles)) {
+        if (!allowed.has(address.toLowerCase()) || typeof meta !== "string" || !meta.startsWith("st:eth:"))
+          throw new Error("Unexpected public profile.");
+        profiles[address.toLowerCase()] = "st:eth:" + parseMetaAddress(meta);
+      }
+    }
+    return { shared, profiles, ...(result.holdings === true ? { holdings: true } : {}) };
+  }
+
+  async reportBalance(account: string, eth: bigint, usdc: bigint, holdings?: AccountHoldings) {
+    await this.exchange(JSON.stringify({ v: 1, id: createLocalVaultRequestId(), method: "walletBalances",
+      params: { chainId: 11155111, account, ethWei: eth.toString(), usdcUnits: usdc.toString(), holdings } }));
+  }
+
+  async review<T>(request: (client: NativeVaultClient) => Promise<T>): Promise<T> {
+    const timer = setTimeout(() => this.close(new DesktopVaultError("timeout", "StealthVault didn’t answer")), 5 * 60 * 1000);
+    try {
+      return await request(this);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async accounts(): Promise<string[]> {
+    await this.ping();
+    const request = { v: 1, id: createLocalVaultRequestId(), method: "getAccounts" };
+    const result = JSON.parse(await this.exchange(JSON.stringify(request))).result;
     if (Object.keys(result).length !== 1 || !Array.isArray(result.accounts) ||
         !result.accounts.every((address: unknown) =>
           typeof address === "string" && isAddress(address) && getAddress(address) === address) ||
@@ -96,10 +144,11 @@ export class NativeVaultClient {
     return result.accounts;
   }
 
-  close(reason = "StealthVault review closed.") {
+  close(reason: string | Error = "StealthVault review closed.") {
     if (this.closed) return;
     this.closed = true;
-    for (const pending of this.pending.values()) pending.reject(new Error(reason));
+    const error = typeof reason === "string" ? new Error(reason) : reason;
+    for (const pending of this.pending.values()) pending.reject(error);
     this.pending.clear();
     this.port.disconnect();
   }
@@ -110,5 +159,5 @@ export async function connectNativeVault(signal: AbortSignal): Promise<NativeVau
   if (!await chrome.permissions.request({ permissions: ["nativeMessaging"] }))
     throw new Error("Allow native messaging to connect to StealthVault.");
   signal.throwIfAborted();
-  return new NativeVaultClient(chrome.runtime.connectNative(HOST));
+  return new NativeVaultClient(chrome.runtime.connectNative(NATIVE_VAULT_HOST));
 }

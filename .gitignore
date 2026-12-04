@@ -12,3 +12,6 @@ go.work.sum
 
 # Release staging
 dist/
+
+# Local drafts and acceptance notes
+/drafts/

@@ -10,11 +10,11 @@ as a backstop for the moment a review is not read carefully.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `maxGas` | `100000` | Highest gas limit accepted |
+| `maxGas` | `300000` | Highest gas limit accepted |
 | `maxFeePerGasGwei` | `50` | Highest max fee per gas accepted, in whole gwei |
 
 With the defaults, the most a single transaction can pay in fees is
-0.005 ETH.
+0.015 ETH. Existing vaults keep their saved limit, including 100,000 gas on older vaults.
 
 ## Reading the fee lines {#review}
 
@@ -22,11 +22,9 @@ You pay *gas used × (base fee + tip)*, never more than *gas limit × max fee
 per gas*. The review shows that worst case as **Max network fee**, and **Max
 total cost** adds the amount.
 
-A plain ETH transfer uses 21 000 gas; the extension adds 20%, giving 25 200.
-If the extension cannot estimate gas, it falls back to a 200 000 gas limit,
-which the default `maxGas` refuses. Retry once the RPC answers, or raise the
-limit only if you know why the transaction needs it. The vault cannot see
-chain state, so it judges only the numbers in the request.
+A transfer to an already funded address without code typically estimates at 21,000 gas. The wallet’s 20% margin gives 25,200. Funding a new Sepolia address can require more. For example, a request for 248,869 gas fits the new default and exceeds an older 100,000 limit. A missing estimate may produce a 200,000 fallback. Check the recipient, gas estimate and maximum fee before approving. The desktop shows the requested and permitted gas when it refuses a request.
+
+In the desktop app, open **Settings → Fee safety limits** to inspect or change the limits you chose. Prepare a fresh request after a change.
 
 ## Changing a limit {#change}
 

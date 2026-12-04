@@ -84,6 +84,11 @@ StealthVault/
   fixtures, `vault/docs/ENVELOPE.md`, Go and TS in one PR.
 - **The site reads Markdown, images and checksums only**, never code.
 
+## Getting started
+
+- [Build and open the desktop app](site/content/docs/get-started/desktop.md) to create a Sepolia account, back it up, and review a transfer.
+- [Run the website locally](site/README.md) to preview documentation changes and build the site for GitHub Pages.
+
 ## Commands
 
 ```sh
@@ -209,16 +214,6 @@ Audience: people who want to **understand** StealthVault and **download** it.
   to a release or use object storage, and reference it by URL.
 - **Diagrams:** Mermaid fences render with the theme's local runtime, so the
   diagrams in `docs/DESIGN.md` can be reused.
-- **Setup:** start from [`pgsty/oink-starter`](https://github.com/pgsty/oink-starter)
-  copied into `site/` (not as a template repo), set `github_subdir: site`,
-  and pin the theme:
-
-  ```sh
-  cd site
-  hugo mod init github.com/Donnywork/StealthVault/site
-  hugo mod get github.com/pgsty/oink@v1.8.0
-  ```
-
 - **Upgrades:** OINK releases often (v1.5 → v1.8 in November 2026). Pin the
   exact tag in `site/go.mod`; upgrade in its own PR after reading the OINK
   upgrade guide.

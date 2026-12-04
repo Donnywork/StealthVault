@@ -42,4 +42,8 @@ func lockOwner(f *os.File) error {
 	return unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB)
 }
 
+func lockOffMarker(f *os.File) error { return unix.Flock(int(f.Fd()), unix.LOCK_SH|unix.LOCK_NB) }
+
+func isLockBusy(err error) bool { return errors.Is(err, unix.EWOULDBLOCK) }
+
 func protectSocket(path string) error { return os.Chmod(path, 0600) }

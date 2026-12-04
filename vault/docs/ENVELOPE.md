@@ -9,7 +9,7 @@ and response verification).
 
 The Go CLI and WalletChan use v1 for copy-paste `signTransaction`. The unlocked TUI also accepts `stealthScan` in its Stealth menu. `ping`, `getAccounts` and
 error responses over native messaging are specified in
-[Native messaging (M3)](#native-messaging-m3). The Go native host handles both methods while the TUI is listening.
+[Native messaging (M3)](#native-messaging-m3). The Go native host forwards these methods to the listening desktop or TUI.
 Test vectors are in
 [`fixtures/envelope/`](../../fixtures/envelope). The envelope version is independent of the
 [native vault format](../README.md#key-storage).
@@ -72,7 +72,7 @@ signs only if all of these hold, and otherwise fails closed:
 - `21000 ≤ gasLimit ≤ maxGas`. The fee cap must be positive and at most
   `maxFeePerGasGwei × 10⁹` wei per gas.
   These are the user's limits from the selected encrypted vault file (creation defaults
-  100 000 gas and 50 gwei; see README "Gas and fee limits"). Nothing in
+  300 000 gas and 50 gwei for new vaults; see README "Gas and fee limits"). Nothing in
   the envelope can change them;
 - `maxPriorityFeePerGas ≤ maxFeePerGas`;
 - `nonce < 2^64 − 1` (EIP-2681), all integers ≤ 256 bits.
@@ -178,8 +178,7 @@ are the same v1 JSON as copy-paste.
   nothing and closes the connection; the extension fails every outstanding
   request.
 - **Availability.** `ping` and `getAccounts` are answered only while the app
-  is unlocked and listening. When the app is not running or listening is off,
-  the relay answers every request with `unavailable` and never starts the app.
+  is unlocked and listening. An open desktop with an explicit Off preference answers `browser_off` immediately. A closed app answers `unavailable`. The relay never starts the app.
 
 ### `ping`
 
@@ -192,7 +191,34 @@ are the same v1 JSON as copy-paste.
 ```
 
 No `params`. Success means the app is unlocked and listening; otherwise the
-response is `unavailable` or `locked`.
+relay can return `browser_off` for an explicit Off or `unavailable` when there is no listener.
+
+### `walletAccounts`
+
+After a successful check-in, Chrome sends the saved ordinary addresses in `params.accounts`. The desktop intersects those addresses with its account-sharing grants. The optional `result.shared` lists that intersection. Optional `result.profiles` maps its EIP-55 addresses to public `st:eth:0x…` receiving profiles (two compressed public keys). When at least one address is shared, updated desktops also send `result.holdings: true` to advertise support for detailed balance reports. An empty report clears enrollment and balances. An empty result is compatible with earlier desktops. This exchange requires no approval and creates no grants.
+
+### `pairViewingKey`
+
+Desktop native messaging only. The request has `v: 1`, an ID, and exactly two fields in `params`:
+
+| Field | Encoding |
+| --- | --- |
+| `account` | Enrolled, shared ordinary Ethereum address with a local private receiving profile |
+| `recipient` | Standard base64 of canonical DER SubjectPublicKeyInfo for a fresh RSA-2048 public key with exponent 65537 |
+
+The desktop computes the pairing code from the first six bytes of SHA-256 of the DER, displayed as three groups of four uppercase hex digits. The user compares this with the code in their extension before approving. On approval, the desktop rechecks enrollment and returns `result.metaAddress` (canonical lowercase `st:eth:0x…`) and `result.ciphertext` (standard base64). RSA-OAEP with SHA-256 and MGF1-SHA-256 encrypts exactly the 32-byte viewing scalar. The UTF-8 OAEP label is `stealthvault/viewing/v1/<id>/<lowercase 0x account>/<canonical metaAddress>`. The recipient verifies the derived public viewing key against the finalized registered profile before storing it. The relay handles public fields and ciphertext. Rejection, cancellation and unsupported terminal sessions release no key.
+
+### `walletBalances`
+
+Chrome may report one enrolled, shared account at a time. The desktop accepts only Sepolia chain ID 11155111, a 20-byte account address and two unsigned decimal strings in canonical uint256 format (zero is `"0"`). `ethWei` uses 18 decimals and `usdcUnits` uses 6 decimals for Sepolia USDC at `0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238`. When the desktop advertises holdings support, the wallet may include `params.holdings`. Its required `tokens` array lists additional Sepolia ERC-20 contracts (`asset`) with optional `symbol`, `decimals` and `ready` base units. Optional `portfolioAt` is the portfolio snapshot time in Unix milliseconds. Optional `privateAddresses` contains unique matched addresses, their announcement block and scanned balances (`asset` is `eth` or a contract, `units` is a decimal uint256 string). An absent array means there is no private report. `scanBlock` identifies the last completed scan checkpoint when available. The desktop accepts private rows only for an account with a local receiving profile. All values are display-only.
+
+The existing 32 KiB envelope limit applies. `partial: true` identifies a report that could fit only part of the wallet’s holdings. A desktop without the capability receives the original ETH/USDC report. Success returns an empty result. A revoked or unenrolled address is refused. Older hosts and terminal sessions may reject these optional reports.
+
+```json
+{"v":1,"id":"balance-1","method":"walletBalances","params":{"chainId":11155111,"account":"0x1111111111111111111111111111111111111111","ethWei":"1234567890123456789","usdcUnits":"1000000"}}
+```
+
+The desktop timestamps receipt locally. These figures are for display and never enter transaction preparation or signing. Missing reports retain their original timestamp while the session is open. Off, lock, unenrollment or revoked sharing clears the corresponding in-memory amounts.
 
 ### `getAccounts`
 
@@ -204,7 +230,7 @@ response is `unavailable` or `locked`.
 {"v":1,"id":"5c8e2a7f9b0d4e6a8c1f3b5d7e9a2c4f","result":{"accounts":["0xeD8d1d9b6995297bCEB0D42Ac782d4bF15E4103c","0x7f7d3Bae345AE700dCdA65D1b1f98F43835a17c4"]}}
 ```
 
-No `params`. The app asks the user once per unlocked session before
+No `params`. The desktop remembers the selected addresses for this vault, computer and wallet extension. Only selected addresses are returned. A terminal session asks once per unlock before
 revealing addresses; a refusal is `rejected`. `accounts` lists the vault's
 ordinary accounts in vault order as EIP-55 addresses, and may be empty.
 Stealth addresses are never listed.
@@ -213,8 +239,9 @@ Stealth addresses are never listed.
 
 | `code` | Sent by | Meaning |
 | --- | --- | --- |
-| `unavailable` | relay | App not running, or listening is off |
+| `unavailable` | relay | No listener is available and no running desktop has reported an explicit Off |
 | `locked` | app | Vault is locked |
+| `browser_off` | relay | The running desktop has explicitly turned off the browser wallet |
 | `rejected` | app | User rejected the request |
 | `refused` | app | Policy or limits refuse the request, or a swap quote expired |
 | `invalid` | app | Request is malformed or uses an unsupported method |

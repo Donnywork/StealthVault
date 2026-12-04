@@ -843,7 +843,7 @@ class TestTUI(unittest.TestCase):
                     b"Setting to change (maxGas or maxFeePerGasGwei; Enter to go back): ", b"maxGas"
                 )
                 t.answer(b"New maxGas: ", b"30000")
-                t.expect(re.escape(b"Change maxGas from 100000 to 30000 (recommended: 100000)."))
+                t.expect(re.escape(b"Change maxGas from 300000 to 30000 (recommended: 300000)."))
                 t.approval(True)
                 t.expect(b"Saved ")
                 # A request above the limit is still reviewed in full, then
@@ -857,7 +857,7 @@ class TestTUI(unittest.TestCase):
                     b"Setting to change (maxGas or maxFeePerGasGwei; Enter to go back): ", b"maxGas"
                 )
                 t.answer(b"New maxGas: ", b"500000")
-                t.expect(b"WARNING: maxGas is above the recommended 100000")
+                t.expect(b"WARNING: maxGas is above the recommended 300000")
                 t.approval(False)
                 t.expect(b"Error: rejected by user; limits unchanged")
                 t.menu(b"lock")

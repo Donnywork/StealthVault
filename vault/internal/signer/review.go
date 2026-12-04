@@ -124,28 +124,9 @@ func (r Review) ApprovalAction() string {
 	return "sign this transaction"
 }
 
-// Format renders the review for a terminal. It contains only values decoded
-// by the vault, so no caller-supplied text can reach the screen.
-func (r Review) Format() string {
-	var b strings.Builder
-	row := func(k, v string) { fmt.Fprintf(&b, "  %-24s %s\n", k, v) }
-	b.WriteString("Transaction request (decoded by LocalVault from the request bytes)\n")
-	row("Network:", fmt.Sprintf("%s, chain ID %d", r.Network, r.ChainID))
-	switch {
-	case r.To == nil:
-		row("Type:", "EIP-1559 contract creation")
-	case r.DataLen > 0:
-		row("Type:", fmt.Sprintf("EIP-1559 contract call (%d bytes of data)", r.DataLen))
-	default:
-		row("Type:", "EIP-1559 ETH transfer")
-	}
-	row("From:", r.From.Hex())
-	if r.To == nil {
-		row("To:", "none (creates a contract)")
-	} else {
-		row("To:", r.To.Hex())
-	}
-	row("Amount:", fmt.Sprintf("%s ETH  (%s wei)", FormatUnits(r.Value, 18), r.Value))
+// OperationFields visits all operation-specific values shown before approving
+// a contract or private transaction, in the same order as the signing review.
+func (r Review) OperationFields(row func(string, string)) {
 	if r.Operation == registerOperation {
 		row("Action:", "Register stealth meta-address")
 		if len(r.MetaAddress) != 0 {
@@ -193,6 +174,31 @@ func (r Review) Format() string {
 			row("UNKNOWN TOKEN:", t.Amount.String()+" raw units")
 		}
 	}
+}
+
+// Format renders the review for a terminal. It contains only values decoded
+// by the vault, so no caller-supplied text can reach the screen.
+func (r Review) Format() string {
+	var b strings.Builder
+	row := func(k, v string) { fmt.Fprintf(&b, "  %-24s %s\n", k, v) }
+	b.WriteString("Transaction request (decoded by LocalVault from the request bytes)\n")
+	row("Network:", fmt.Sprintf("%s, chain ID %d", r.Network, r.ChainID))
+	switch {
+	case r.To == nil:
+		row("Type:", "EIP-1559 contract creation")
+	case r.DataLen > 0:
+		row("Type:", fmt.Sprintf("EIP-1559 contract call (%d bytes of data)", r.DataLen))
+	default:
+		row("Type:", "EIP-1559 ETH transfer")
+	}
+	row("From:", r.From.Hex())
+	if r.To == nil {
+		row("To:", "none (creates a contract)")
+	} else {
+		row("To:", r.To.Hex())
+	}
+	row("Amount:", fmt.Sprintf("%s ETH  (%s wei)", FormatUnits(r.Value, 18), r.Value))
+	r.OperationFields(row)
 	if r.OwnedDestination {
 		dest := r.Recipient()
 		fmt.Fprintf(&b, "  WARNING: This sends to your vault account %s, which publicly links this stealth payment to it.\n", dest.Hex())

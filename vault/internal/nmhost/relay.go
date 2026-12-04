@@ -49,6 +49,8 @@ func Run(in io.ReadCloser, out io.Writer) error {
 				defer func() { <-slots }()
 				resp, e := ipc.Exchange(ctx, body)
 				switch {
+				case errors.Is(e, ipc.ErrBrowserOff):
+					resp = Error(header.ID, "browser_off", e.Error())
 				case errors.Is(e, ipc.ErrUnavailable):
 					resp = Error(header.ID, "unavailable", e.Error())
 				case e != nil:

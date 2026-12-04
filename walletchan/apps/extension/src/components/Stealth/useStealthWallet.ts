@@ -6,13 +6,18 @@ import type { PaymentProof } from "@/chrome/stealth/paymentProof";
 
 export interface WalletState {
   receivedProofs?: PaymentProof[];
+  pairing?: { code: string; expires: number; waitingForDesktop: boolean };
+  walletScan?: {
+    meta: string; checkedAt?: number; paused?: boolean; issue?: "registration" | "check";
+    nextBlock?: number; recent?: { latestBlock: number; floorBlock: number }; checkpoint: number | null;
+  };
   enabled: boolean;
   rpcUrl: string;
   startBlock: number | null;
   checkpoint: number | null;
   pendingScan?: Extract<ScanResult, { envelope: string }> | null;
   hasMoreScanBlocks?: boolean;
-  scanProgress?: { nextBlock: number; endBlock: number } | null;
+  scanProgress?: { nextBlock: number; endBlock: number; recent?: { latestBlock: number; floorBlock: number } } | null;
   matches: Match[];
   pendingSends: SendPreview[];
   withdrawals: (Submission & { kind: "register" | "withdraw" | "swap" | "approve"; account: string; from: string; metaAddress?: string; transfer?: {asset: import("./model").Asset; amount: string; recipient: string} })[];
@@ -53,11 +58,10 @@ export function useStealthWallet(accountId: string) {
     if (generation === active.current && read === latestRead.current) setState(current);
   }, [call]);
   const run = useCallback(
-    async (work: () => Promise<void>) => {
-      if (inFlight.current) return;
+    async (work: () => Promise<void>, independent = false) => {
+      if (!independent && inFlight.current) return;
       const generation = active.current;
-      inFlight.current = true;
-      setBusy(true);
+      if (!independent) { inFlight.current = true; setBusy(true); }
       setError("");
       try {
         await work();
@@ -76,7 +80,7 @@ export function useStealthWallet(accountId: string) {
                   (cause instanceof Error ? cause.message : "Could not read Stealth settings."),
               );
           }
-          if (generation === active.current) {
+          if (!independent && generation === active.current) {
             inFlight.current = false;
             setBusy(false);
           }
@@ -104,6 +108,13 @@ export function useStealthWallet(accountId: string) {
       inFlight.current = false;
     };
   }, [refresh]);
+  const pendingCode = state?.pairing?.code;
+  useEffect(() => {
+    if (!pendingCode) return;
+    // Pairing is deliberately transient worker memory, so storage changes alone miss cancellation or expiry.
+    const timer = setInterval(() => void refresh().catch(() => {}), 1500);
+    return () => clearInterval(timer);
+  }, [pendingCode, refresh]);
   return { state, busy, error, call, run, refresh };
 }
 export type Wallet = ReturnType<typeof useStealthWallet>;

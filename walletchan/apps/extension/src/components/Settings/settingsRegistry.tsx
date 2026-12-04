@@ -1,3 +1,4 @@
+import { terminalModeEntry, TerminalModeSettingsRow } from "./TerminalModeSetting";
 import { DATA_SETTINGS_ENTRIES, renderDataSettingsRow } from "./dataSettingsRegistry";
 import { Badge } from "@chakra-ui/react";
 import { InfoOutlineIcon } from "@chakra-ui/icons";
@@ -18,6 +19,7 @@ export type LeafId =
   | "about"
   | "appearance"
   | "sounds"
+  | "terminalMode"
   | "changePassword"
   | "agentPassword"
   | "biometricUnlock"
@@ -136,6 +138,7 @@ export const LEAF_ENTRIES: readonly LeafEntry[] = [
     keywords: ["agent", "ai", "password", "unlock", "security"],
     group: "security",
   },
+  terminalModeEntry,
   ...DATA_SETTINGS_ENTRIES,
 ];
 
@@ -164,6 +167,8 @@ export interface RowContext {
 
 export function renderLeafRow(id: LeafId, ctx: RowContext) {
   switch (id) {
+    case "terminalMode":
+      return <TerminalModeSettingsRow key={id} onOpen={() => ctx.onNavigate(id)} />;
     case "about":
       return (
         <SettingsRow

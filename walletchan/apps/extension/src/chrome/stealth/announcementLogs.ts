@@ -29,6 +29,8 @@ import {
 } from "./scanState";
 import { stealthReadFailure, type StealthClient } from "./rpc";
 
+import { recentScanStart } from "./recentScan";
+
 const BLOCK_CHUNK = 10;
 const MAX_RANGES_PER_REQUEST = 12;
 const topics = encodeEventTopics({
@@ -95,7 +97,7 @@ function validRows(
       viewTag: Number.parseInt(args.metadata.slice(2, 4), 16),
     });
   }
-  return rows.sort((a, b) => a.blockNumber - b.blockNumber || a.logIndex - b.logIndex);
+  return rows;
 }
 function readChunk(client: StealthClient, from: number, to: number) {
   return client.request({
@@ -108,18 +110,23 @@ function readChunk(client: StealthClient, from: number, to: number) {
 
 export async function prepareScanBatch(
   client: StealthClient,
-  startBlock: number,
+  startBlock: number | null,
   cursor?: ScanCursor | null,
-): Promise<PendingScan | { done: true; throughBlock: number }> {
-  if (!validInt(startBlock) || startBlock < ANNOUNCER_START_BLOCK)
+  checkpoint: number | null = null,
+): Promise<PendingScan | { done: true; throughBlock: number; fromBlock?: number }> {
+  if (startBlock !== null && (!validInt(startBlock) || startBlock < ANNOUNCER_START_BLOCK))
     throw new Error("Start block precedes the Sepolia announcer deployment");
   await assertStealthDeployments(client);
   let start: ScanCursor;
   if (cursor) {
     assertScanCursor(cursor);
-    if (cursor.nextBlock < startBlock) throw new Error("Scan cursor precedes the selected start");
+    if (startBlock !== null && cursor.nextBlock < startBlock) throw new Error("Scan cursor precedes the selected start");
     await verifySnapshot(client, cursor.endBlock, cursor.endHash);
     start = { ...cursor };
+  } else if (startBlock === null) {
+    const recent = await recentScanStart(client, checkpoint);
+    if ("done" in recent) return recent;
+    start = recent;
   } else {
     const head = await client.getBlock({ blockTag: "finalized" });
     if (
@@ -146,13 +153,18 @@ export async function prepareScanBatch(
       nextCursor,
       endBlock: start.endBlock,
       endHash: start.endHash,
-      throughBlock: nextCursor ? nextCursor.nextBlock - 1 : start.endBlock,
+      throughBlock: nextCursor ? nextCursor.nextBlock + (start.recent ? 1 : -1) : start.endBlock,
     };
   }
-  let size = BLOCK_CHUNK;
+  const recent = start.recent;
+  let size = recent?.rangeSize ?? BLOCK_CHUNK;
+  function continuation(nextBlock: number, afterLogIndex = -1) {
+    return batch({ ...start, nextBlock, afterLogIndex, ...(recent && { recent: { ...recent, rangeSize: size } }) });
+  }
   let rangesRead = 0;
-  for (let from = start.nextBlock; from <= start.endBlock;) {
-    const to = Math.min(start.endBlock, from + size - 1);
+  for (let block = start.nextBlock; ;) {
+    const from = recent ? Math.max(recent.floorBlock, block - size + 1) : block;
+    const to = recent ? block : Math.min(start.endBlock, block + size - 1);
     let logs;
     try {
       logs = await readChunk(client, from, to);
@@ -162,8 +174,11 @@ export async function prepareScanBatch(
       size = Math.floor(span / 2);
       continue;
     }
-    for (const row of validRows(logs, from, to)) {
-      if (!after(row, start)) continue;
+    const ordered = validRows(logs, from, to);
+    ordered.sort((a, b) => (recent ? b.blockNumber - a.blockNumber : a.blockNumber - b.blockNumber) || a.logIndex - b.logIndex);
+    for (const row of ordered) {
+      // Read from the live tip, but defer its unfinalized announcements to the next scan.
+      if (row.blockNumber > start.endBlock || !after(row, start)) continue;
       // A response identifies an address, so split colliding addresses into
       // different requests before retaining their distinct ephemeral keys.
       if (
@@ -171,19 +186,18 @@ export async function prepareScanBatch(
         seen.has(row.stealthAddress) ||
         (rows.length > 0 && metadataChars + row.metadata.length > 256_000)
       ) {
-        return batch({ ...start, nextBlock: row.blockNumber, afterLogIndex: row.logIndex - 1 });
+        return continuation(row.blockNumber, row.logIndex - 1);
       }
       rows.push(row);
       seen.add(row.stealthAddress);
       metadataChars += row.metadata.length;
     }
-    from = to + 1;
+    block = recent ? from - 1 : to + 1;
+    if (recent ? block < recent.floorBlock : block > start.endBlock) return batch(null);
     // Persist a continuation even across empty history so closing the popup or
     // a later RPC failure only repeats the current short range of work.
-    if (++rangesRead >= MAX_RANGES_PER_REQUEST && from <= start.endBlock)
-      return batch({ ...start, nextBlock: from, afterLogIndex: -1 });
+    if ((recent && rows.length) || ++rangesRead >= MAX_RANGES_PER_REQUEST) return continuation(block);
   }
-  return batch(null);
 }
 
 export async function restoreMatchedRow(client: StealthClient, row: ScanRow) {

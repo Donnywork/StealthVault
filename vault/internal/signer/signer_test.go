@@ -253,7 +253,7 @@ func TestPrepareRejects(t *testing.T) {
 			tx.AccessList = types.AccessList{{Address: recipient}}
 		}), ErrUnsupported},
 		{"gas below 21000", from.Hex(), SepoliaChainID, mod(func(tx *types.DynamicFeeTx) { tx.Gas = 20999 }), ErrInvalid},
-		{"gas above maxGas", from.Hex(), SepoliaChainID, mod(func(tx *types.DynamicFeeTx) { tx.Gas = 100_001 }), ErrUnsupported},
+		{"gas above maxGas", from.Hex(), SepoliaChainID, mod(func(tx *types.DynamicFeeTx) { tx.Gas = 300_001 }), ErrUnsupported},
 		{"max nonce", from.Hex(), SepoliaChainID, mod(func(tx *types.DynamicFeeTx) { tx.Nonce = math.MaxUint64 }), ErrInvalid},
 		{"fee cap above limit", from.Hex(), SepoliaChainID, mod(func(tx *types.DynamicFeeTx) {
 			tx.GasFeeCap = new(big.Int).Add(DefaultLimits().MaxFeePerGas, big.NewInt(1))
@@ -306,7 +306,9 @@ func TestRefusedRequestIsReviewable(t *testing.T) {
 	tx.Gas = 248_869
 	tx.GasFeeCap = big.NewInt(1_254_400_008)
 	tx.GasTipCap = big.NewInt(1_254_399_984)
-	p, err := Prepare(request(from, SepoliaChainID, unsignedBytes(t, tx)), DefaultLimits())
+	lim := DefaultLimits()
+	lim.MaxGas = 100_000 // A vault created before the default changed.
+	p, err := Prepare(request(from, SepoliaChainID, unsignedBytes(t, tx)), lim)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -347,16 +349,20 @@ func TestLimits(t *testing.T) {
 	if err := prepareErr(request(from, SepoliaChainID, unsignedBytes(t, tx)), DefaultLimits()); err != nil {
 		t.Fatal(err)
 	}
-	tx.Gas = 200_000 // WalletChan's fallback when estimation fails
+	tx.Gas = 248_869
 	raw := unsignedBytes(t, tx)
-	if err := prepareErr(request(from, SepoliaChainID, raw), DefaultLimits()); !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("default limits accepted 200000 gas: %v", err)
-	}
 	lim := DefaultLimits()
-	lim.MaxGas = 200_000
-	if err := prepareErr(request(from, SepoliaChainID, raw), lim); err != nil {
-		t.Fatalf("raised maxGas still refused: %v", err)
+	if lim.MaxGas != 300_000 {
+		t.Fatal("unexpected new-vault gas limit", lim.MaxGas)
 	}
+	if err := prepareErr(request(from, SepoliaChainID, raw), lim); err != nil {
+		t.Fatal(err)
+	}
+	lim.MaxGas = 100_000
+	if err := prepareErr(request(from, SepoliaChainID, raw), lim); !errors.Is(err, ErrUnsupported) {
+		t.Fatalf("saved ceiling not enforced: %v", err)
+	}
+	lim = DefaultLimits()
 	lim.MaxFeePerGas = big.NewInt(29_000_000_000) // below the tx's 30 gwei
 	if err := prepareErr(request(from, SepoliaChainID, raw), lim); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("lowered fee limit accepted 30 gwei: %v", err)

@@ -36,12 +36,12 @@ func (v *Vault) Export(addr common.Address, format, password string) ([]byte, er
 	defer Wipe(k)
 	switch format {
 	case FormatV3:
-		if len(password) < MinPasswordLength {
+		if !ValidPasswordLength(password) {
 			return nil, fmt.Errorf("password must be at least %d characters", MinPasswordLength)
 		}
 		return gethkeystore.EncryptKey(&gethkeystore.Key{Id: uuid.New(), Address: addr, PrivateKey: k}, password, scryptN, 1)
 	case FormatLocalVault:
-		if len(password) < MinPasswordLength {
+		if !ValidPasswordLength(password) {
 			return nil, fmt.Errorf("password must be at least %d characters", MinPasswordLength)
 		}
 		h, master, err := snapshot.New(snapshot.KeyMagic, password, scryptN)

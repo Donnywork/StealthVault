@@ -40,7 +40,7 @@ export function LocalVaultAccountSection({
       >
         <Text fontSize="sm" color="status.info.fg" fontWeight="600">
           The wallet stores only this address. You approve and sign each
-          transaction in StealthVault. You can also copy and paste requests. Only Sepolia ETH transfers are supported for now.
+          transaction in StealthVault. Only Sepolia ETH transfers are supported for now.
         </Text>
       </Box>
     </VStack>

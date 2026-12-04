@@ -17,7 +17,7 @@ import (
 const fixtureDir = "../../../fixtures/envelope"
 
 // Error codes from docs/ENVELOPE.md, "Error codes".
-var errorCodes = []string{"unavailable", "locked", "rejected", "refused", "invalid", "busy", "internal"}
+var errorCodes = []string{"unavailable", "browser_off", "locked", "rejected", "refused", "invalid", "busy", "internal"}
 
 func readFixture(t *testing.T, name string) []byte {
 	t.Helper()

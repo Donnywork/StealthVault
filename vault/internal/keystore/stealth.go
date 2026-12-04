@@ -3,6 +3,7 @@ package keystore
 import (
 	"bytes"
 	"crypto/ecdsa"
+	"crypto/rsa"
 	"errors"
 	"fmt"
 	"slices"
@@ -111,6 +112,18 @@ func (v *Vault) profile(account common.Address) (*stealth.Profile, error) {
 		return nil, ErrNotFound
 	}
 	return v.file.profileAt(v.master, i)
+}
+
+func (v *Vault) WrapStealthViewingKey(account common.Address, recipient *rsa.PublicKey, label []byte) ([]byte, error) {
+	if v.master == nil {
+		return nil, errors.New("vault is locked")
+	}
+	p, err := v.profile(account)
+	if err != nil {
+		return nil, err
+	}
+	defer p.Close()
+	return p.WrapViewingKey(recipient, label)
 }
 
 func (v *Vault) StealthKey(account common.Address, ephemeral []byte, expected common.Address) (*ecdsa.PrivateKey, error) {

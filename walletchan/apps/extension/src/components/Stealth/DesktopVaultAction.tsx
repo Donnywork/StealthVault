@@ -1,7 +1,7 @@
 import { Button, Text, VStack } from "@chakra-ui/react";
 import { useEffect, useRef, useState } from "react";
 import { getCurrentExtensionViewKind } from "@/app/extensionSurface";
-import { connectNativeVault, type NativeVaultClient } from "@/chrome/localVault/nativeClient";
+import { connectNativeVault, DesktopVaultError, type NativeVaultClient } from "@/chrome/localVault/nativeClient";
 
 export function DesktopVaultAction<T>({ label, disabled, request, onResult }: {
   label: string;
@@ -11,7 +11,7 @@ export function DesktopVaultAction<T>({ label, disabled, request, onResult }: {
 }) {
   const active = useRef<AbortController | null>(null);
   const [waiting, setWaiting] = useState(false);
-  const [error, setError] = useState("");
+  const [failure, setFailure] = useState<{ code: string; message: string }>();
   useEffect(() => () => active.current?.abort(), []);
 
   async function run() {
@@ -20,16 +20,16 @@ export function DesktopVaultAction<T>({ label, disabled, request, onResult }: {
     const { signal } = controller;
     active.current = controller;
     setWaiting(true);
-    setError("");
+    setFailure(undefined);
     let client: NativeVaultClient | undefined;
     try {
       client = await connectNativeVault(signal);
       signal.throwIfAborted();
       signal.addEventListener("abort", () => client?.close(), { once: true });
-      const result = await request(client);
+      const result = await client.review(request);
       if (!signal.aborted) onResult(result);
     } catch (err) {
-      if (!signal.aborted) setError(err instanceof Error ? err.message : "Could not connect to StealthVault.");
+      if (!signal.aborted) setFailure({ code: err instanceof DesktopVaultError ? err.code : "connection", message: err instanceof Error ? err.message : "Could not connect to StealthVault." });
     } finally {
       client?.close();
       if (active.current === controller) active.current = null;
@@ -40,7 +40,7 @@ export function DesktopVaultAction<T>({ label, disabled, request, onResult }: {
   if (typeof window === "undefined" || !globalThis.chrome?.runtime?.getManifest?.().optional_permissions?.includes("nativeMessaging"))
     return null;
 
-  // The action popup disappears when the user switches to the terminal.
+  // The action popup disappears when the user switches to the desktop app.
   if (getCurrentExtensionViewKind() === "action-popup") {
     return <VStack align="stretch" spacing={1}>
       <Button variant="outline" onClick={() => chrome.tabs.create({ url: chrome.runtime.getURL("index.html") })}>
@@ -49,15 +49,47 @@ export function DesktopVaultAction<T>({ label, disabled, request, onResult }: {
       <Text fontSize="xs">Open this request in the wallet tab so it stays open during desktop review.</Text>
     </VStack>;
   }
+  if (failure) {
+    let heading = "Couldn’t complete the desktop request";
+    let hint = failure.message;
+    if (failure.code === "browser_off") {
+      heading = "StealthVault’s browser wallet is off";
+      hint = "Nothing was sent. Open StealthVault and press Turn on.";
+    } else if (failure.code === "refused") {
+      heading = "StealthVault stopped this request";
+      hint = failure.message.replace(/^refused: /, "");
+      const gas = /^unsupported request: gas limit (\d+) is above your maxGas limit of (\d+)/.exec(hint);
+      if (gas) hint = `This request needs a limit of ${BigInt(gas[1]).toLocaleString()} gas. Your vault allows ${BigInt(gas[2]).toLocaleString()}. Nothing was signed. Check the expected fee in your wallet. Your saved limit is in StealthVault’s Settings → Fee safety limits.`;
+    } else if (failure.code === "setup") {
+      heading = "Set up browser wallet";
+    } else if (failure.code === "unavailable") {
+      heading = "Open StealthVault on this computer";
+      hint = "Unlock it and check Browser wallet at the top. Then try again.";
+    } else if (failure.code === "timeout") {
+      heading = failure.message;
+      hint = "If you requested a payment, check History before retrying.";
+    }
+    return <VStack align="stretch" spacing={1}>
+      <Text role="alert" fontWeight="semibold">{heading}</Text>
+      {failure.code === "timeout" && <ol style={{ paddingInlineStart: "1.5em" }}>
+        <li>Is StealthVault open on this computer?</li>
+        <li>Is it unlocked?</li>
+        <li>Does the top say “Browser wallet: On”?</li>
+        <li>Still stuck? Open Settings → Browser wallet → Set up again.</li>
+      </ol>}
+      <Text fontSize="sm">{hint}</Text>
+      <Button variant="outline" onClick={() => setFailure(undefined)}>{failure.code === "refused" ? "OK" : "Cancel"}</Button>
+      {failure.code !== "refused" && <Button isDisabled={disabled} onClick={() => void run()}>Try again</Button>}
+    </VStack>;
+  }
   return <VStack align="stretch" spacing={1}>
     {waiting ? <>
-      <Text role="status" fontSize="sm">In the unlocked StealthVault terminal, enter “requests” to review.</Text>
+      <Text role="status" fontSize="sm">Check the request in StealthVault on this computer.</Text>
       <Button variant="outline" onClick={() => {
         active.current?.abort();
         active.current = null;
         setWaiting(false);
       }}>Cancel desktop request</Button>
     </> : <Button variant="outline" isDisabled={disabled} onClick={() => void run()}>{label}</Button>}
-    {error && <Text role="alert" color="status.error.emphasis" fontSize="sm">{error}</Text>}
   </VStack>;
 }

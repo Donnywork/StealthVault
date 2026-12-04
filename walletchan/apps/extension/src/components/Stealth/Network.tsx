@@ -90,7 +90,7 @@ export function Network({ wallet, state }: { wallet: Wallet; state: WalletState 
                   setIssue("");
                 }}
               />
-              <InputRightElement w={11}>
+              <InputRightElement w={12} h="full">
                 <IconButton
                   type="button"
                   aria-label={visible ? "Hide RPC URL" : "Show RPC URL"}

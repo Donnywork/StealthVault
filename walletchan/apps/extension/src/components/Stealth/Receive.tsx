@@ -127,6 +127,7 @@ export function Receive({
             registration?.hash,
             registration?.status,
           ])}
+          owner={owner}
           wallet={wallet}
           state={state}
           submitting={submittingRegistration}

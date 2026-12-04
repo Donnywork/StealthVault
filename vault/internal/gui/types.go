@@ -1,7 +1,8 @@
 package gui
 
-// JSON bodies of the API. The TypeScript mirror (api.ts) arrives with the UI
-// in ROADMAP P10.
+import "github.com/Donnywork/localvault/internal/nmhost"
+
+// JSON bodies used by the desktop UI in web/api.ts.
 
 // Error is the body of every non-200 response.
 type Error struct {
@@ -9,20 +10,38 @@ type Error struct {
 }
 
 type Status struct {
-	Vault    string `json:"vault"`
-	Unlocked bool   `json:"unlocked"`
-	Accounts int    `json:"accounts"`
-	Pending  int    `json:"pending"`
+	Backup            *BackupStatus             `json:"backup,omitempty"`
+	MinPasswordLength int                       `json:"minPasswordLength"`
+	Vault             string                    `json:"vault"`
+	Unlocked          bool                      `json:"unlocked"`
+	Accounts          int                       `json:"accounts"`
+	Pending           int                       `json:"pending"`
+	Listening         bool                      `json:"listening"`
+	ExtensionID       string                    `json:"extensionId,omitempty"`
+	Missing           bool                      `json:"missing"`
+	LastContact       string                    `json:"lastContact,omitempty"`
+	Sharing           bool                      `json:"sharing"`
+	BrowserOff        bool                      `json:"browserOff"`
+	SetupError        string                    `json:"setupError,omitempty"`
+	SharedAccounts    []string                  `json:"sharedAccounts,omitempty"`
+	Balances          map[string]AccountBalance `json:"balances,omitempty"`
+	AccountsToAdd     []string                  `json:"accountsToAdd,omitempty"`
+	ConfirmedAccounts []string                  `json:"confirmedAccounts,omitempty"`
 }
 
 // Unlock opens the vault. Confirm is required only to create a new vault.
 type Unlock struct {
-	Password string `json:"password"`
-	Confirm  string `json:"confirm,omitempty"`
+	Password     string `json:"password"`
+	Confirm      string `json:"confirm,omitempty"`
+	FirstAccount bool   `json:"firstAccount,omitempty"`
 }
 
 type Accounts struct {
 	Accounts []string `json:"accounts"`
+}
+
+type Profiles struct {
+	Profiles map[string]string `json:"profiles"`
 }
 
 type NewAccount struct {
@@ -32,10 +51,39 @@ type NewAccount struct {
 // Request is a pending request. Review is the exact text to show; Digest is
 // its SHA-256 in hex and must be sent back with the approval.
 type Request struct {
-	ID     string `json:"id"`
-	Kind   string `json:"kind"` // "transaction" or "message"
-	Review string `json:"review"`
-	Digest string `json:"digest"`
+	Ticket   uint64         `json:"ticket"`
+	Browser  bool           `json:"browser"`
+	ID       string         `json:"id"`
+	Kind     string         `json:"kind"` // transaction, message, accounts or scan
+	Review   string         `json:"review"`
+	Digest   string         `json:"digest"`
+	Viewing  []ReviewDetail `json:"viewing,omitempty"`
+	Transfer *Transfer      `json:"transfer,omitempty"`
+	Accounts []string       `json:"accounts,omitempty"`
+}
+
+// Transfer contains amounts and details decoded by the signer from the exact request.
+type Transfer struct {
+	Amount    string         `json:"amount"`
+	From      string         `json:"from"`
+	To        string         `json:"to"`
+	Fee       string         `json:"fee"`
+	Total     string         `json:"total"`
+	Contract  bool           `json:"contract"`
+	Operation []ReviewDetail `json:"operation,omitempty"`
+	Money     []ReviewDetail `json:"money"`
+	Technical []ReviewDetail `json:"technical"`
+	Warnings  []string       `json:"warnings,omitempty"`
+}
+type ReviewDetail struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+	Hint  string `json:"hint,omitempty"`
+}
+
+type ReceiveCode struct {
+	Address string   `json:"address"`
+	Rows    []string `json:"rows"`
 }
 
 type Requests struct {
@@ -50,12 +98,15 @@ type Submitted struct {
 }
 
 type Approve struct {
-	ID     string `json:"id"`
-	Digest string `json:"digest"`
+	Ticket   uint64    `json:"ticket,omitempty"`
+	ID       string    `json:"id"`
+	Digest   string    `json:"digest"`
+	Accounts *[]string `json:"accounts,omitempty"`
 }
 
 type Reject struct {
-	ID string `json:"id"`
+	Ticket uint64 `json:"ticket,omitempty"`
+	ID     string `json:"id"`
 }
 
 // Signed carries the response envelope; HistoryID is zero for messages.
@@ -83,6 +134,7 @@ type HistoryEntry struct {
 }
 
 type Settings struct {
+	MaxGasText                  string `json:"maxGasText"`
 	MaxGas                      uint64 `json:"maxGas"`
 	MaxFeePerGasGwei            string `json:"maxFeePerGasGwei"`
 	RecommendedMaxGas           uint64 `json:"recommendedMaxGas"`
@@ -93,4 +145,11 @@ type Settings struct {
 type SetLimit struct {
 	Key   string `json:"key"`
 	Value uint64 `json:"value"`
+}
+
+type AccountBalance struct {
+	Holdings *nmhost.AccountHoldings `json:"holdings,omitempty"`
+	ETH      string                  `json:"ethWei"`
+	USDC     string                  `json:"usdcUnits"`
+	Seen     string                  `json:"seen"`
 }

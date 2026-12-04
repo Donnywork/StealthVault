@@ -1,0 +1,1354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StealthVault Grandma UX</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design proposal for the maintainer, calm and exact
+   IDEA a screen-by-screen storyboard of the desktop app and the browser wallet around it, every page grandma can reach
+   PICTURE a working prototype of the app window: lock/unlock, the Browser wallet button, requests, receive
+   COLOUR ice ground, deep ink, hot pink annotations; mock app uses white, green = connected/send, amber = needs attention, red = danger
+   TYPE Space Grotesk 500/600 display + Inter text
+   LAYOUT laptop: title, prototype left + connection legend right, then storyboard rows of 3; phone: one column */
+:root{color-scheme:light dark;--ice:light-dark(#dff1f7,#0b2c3a);--bg:light-dark(#ffffff,#06222e);--ink:light-dark(#06222e,#dff1f7);--mute:light-dark(#4a6470,#9fbac4);--pink:#ff2e7e;--line:light-dark(#c4dde6,#1d4252);--win:light-dark(#ffffff,#0f1b21);--winink:light-dark(#14212a,#eef4f6);--winmute:light-dark(#4f5f67,#a9bac2);--soft:light-dark(#f2f6f8,#16262e);--go:light-dark(#157347,#2fa86a);--gobg:light-dark(#e3f4ea,#12301f);--warn:light-dark(#8a5200,#f0b45a);--warnbg:light-dark(#fff1d6,#2e2410);--bad:light-dark(#b3261e,#ff8a80);--badbg:light-dark(#fdecea,#3a1715);--grey:light-dark(#4f5f67,#a9bac2);--greybg:light-dark(#eceff1,#1c2a31);--eth:light-dark(#5b4fc4,#a99cff);--usdc:light-dark(#1f7a8c,#5fc6d8);--ext:light-dark(#efeafd,#221b3a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,4.4vw,48px);font-weight:600}
+h2{font-size:clamp(24px,2.6vw,30px);font-weight:600}
+h3{font:600 19px/1.25 "Space Grotesk",Inter,sans-serif;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+button{font:inherit;color:inherit;cursor:pointer}
+button:disabled{cursor:default;opacity:.55}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--ice);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 2.5rem)}
+.lede{font-size:18px;max-width:66ch;margin-top:14px}
+.note{color:var(--mute);font-size:14px}
+.top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:32px;margin-top:28px;align-items:start}
+.ic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* app window */
+.win{background:var(--win);color:var(--winink);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.08);display:flex;flex-direction:column}
+.net{background:var(--warnbg);color:var(--warn);font-size:14px;font-weight:600;padding:4px 10px;display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap}
+.netsw{display:inline-flex;align-items:center;gap:5px;min-height:30px;border:1.5px solid currentColor;background:transparent;color:inherit;border-radius:15px;padding:0 11px;font:600 13px Inter,sans-serif;white-space:nowrap}
+.netsw::before{content:"⇄"}
+.net.real{background:light-dark(#dbe6ff,#14233f);color:light-dark(#1d3f8f,#a9c4ff)}
+.bar{display:flex;align-items:center;gap:8px;padding:9px 12px;background:var(--soft);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px;margin-right:auto}
+.brand .ic{color:var(--go)}
+.win.ext .bar{background:var(--ext)}
+.xchip{font-size:13px;font-weight:600;color:var(--winmute);border:1px solid var(--line);border-radius:12px;padding:2px 9px}
+.pill{display:inline-flex;align-items:center;gap:7px;border-radius:20px;padding:5px 12px;font-size:14px;font-weight:600;border:0;white-space:nowrap}
+.pill::before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor}
+.p-on{background:var(--gobg);color:var(--go)}
+.p-on::before{box-shadow:0 0 0 3px color-mix(in srgb,var(--go) 30%,transparent)}
+.p-wait,.p-setup{background:var(--warnbg);color:var(--warn)}
+.p-off,.p-lock{background:var(--greybg);color:var(--grey)}
+.p-off::before,.p-lock::before{background:transparent;border:2px solid currentColor;width:8px;height:8px}
+.lockbtn{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);background:var(--win);border-radius:20px;padding:5px 12px;font-size:14px;font-weight:600;white-space:nowrap}
+.lockbtn.is{border-color:transparent;background:transparent;color:var(--grey)}
+.screen{padding:clamp(16px,2.4vw,24px);font-size:16px;flex:1}
+.screen h4{font:700 21px/1.2 Inter,sans-serif;letter-spacing:-.01em;margin:0 0 12px}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);background:var(--soft)}
+.tabs span{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;font-size:14px;font-weight:600;color:var(--winmute)}
+.tabs .ic{width:20px;height:20px}
+.tabs span.on{color:var(--go);box-shadow:inset 0 3px 0 var(--go)}
+.big{font:700 clamp(32px,3.6vw,42px)/1 Inter,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.who{display:flex;align-items:center;gap:12px;margin:12px 0}
+.id{width:38px;height:38px;border-radius:50%;flex:none}
+.id.a{background:conic-gradient(#e85d75 0 25%,#ffd166 0 50%,#118ab2 0 75%,#06d6a0 0)}
+.id.b{background:conic-gradient(#7b2cbf 0 30%,#f4a261 0 60%,#2a9d8f 0)}
+.id.c{background:conic-gradient(#264653 0 40%,#e9c46a 0 70%,#e76f51 0)}
+.id.d{background:conic-gradient(#ef476f 0 35%,#073b4c 0 65%,#ffd166 0)}
+.id.p{background:repeating-linear-gradient(45deg,var(--go) 0 3px,transparent 3px 6px);border:2px solid var(--go)}
+.ft{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;align-items:center;margin:10px 0 4px;border-top:1px solid var(--line)}
+.ftl{font-size:14px;font-weight:600;color:var(--winmute);width:3em}
+.ft .who{margin:8px 0;min-width:0;overflow-wrap:anywhere}
+.ft .who b{font-size:16px}
+.alld>summary{list-style:none;cursor:pointer}
+.alld>summary::-webkit-details-marker{display:none}
+.alld[open]>summary{font-size:0}
+.alld[open]>summary::before{content:"Hide details";font-size:15px}
+.det{margin:-6px 0 6px}
+.det h5{margin:12px 0 0;font-size:14px;color:var(--go);font-weight:700}
+.det div{padding:7px 0;border-bottom:1px solid var(--line)}
+.det span{display:block;font-size:14px;color:var(--winmute)}
+.det b{display:block;overflow-wrap:anywhere;font-size:15px}
+.det b.mono{font-size:15px;color:var(--winink)}
+.det small{display:block;font-size:14px;color:var(--winmute)}
+.det .sbtn{margin-top:10px}
+.who small,.mono{color:var(--winmute);font-size:15px;font-family:ui-monospace,Menlo,monospace;display:block}
+.rows{border-top:1px solid var(--line);margin:4px 0 0}
+.rows div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.rows span{color:var(--winmute)}
+.rows b{white-space:nowrap}
+.ok{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-size:15px;color:var(--go)}
+.ok::before{content:"";flex:none;width:20px;height:20px;border-radius:50%;background:var(--go) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3 3 7-7' fill='none' stroke='white' stroke-width='2.4'/%3E%3C/svg%3E");margin-top:1px}
+.alert{border-radius:10px;padding:10px 12px;margin:10px 0;font-size:15px}
+.alert strong{display:block}
+.alert.w{background:var(--warnbg);color:var(--warn)}
+.alert.d{background:var(--badbg);color:var(--bad)}
+.alert.g{background:var(--gobg);color:var(--go)}
+.alert.n{background:var(--greybg);color:var(--grey)}
+.nb{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:0}
+.nb .btn{min-height:44px;padding:4px 16px;flex:none}
+.more{color:var(--winmute);font-size:15px;text-decoration:underline;margin:2px 0 14px;display:inline-block}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.btns.one{grid-template-columns:1fr}
+.btn{min-height:50px;border-radius:12px;font:600 17px Inter,sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;border:2px solid var(--line);background:var(--win);color:var(--winink);text-align:center;padding:8px}
+.btn.go{background:var(--go);border-color:var(--go);color:#fff}
+.btn.bad{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.dark{background:var(--winink);border-color:var(--winink);color:var(--win)}
+.field{border:2px solid var(--line);border-radius:10px;padding:10px 12px;font-size:17px;margin:6px 0 10px;display:flex;justify-content:space-between;gap:8px;color:var(--winmute)}
+.lab{font-size:15px;font-weight:600}
+.steps{display:flex;gap:6px;margin-bottom:14px}
+.steps i{height:6px;flex:1;border-radius:3px;background:var(--line)}
+.steps i.on{background:var(--go)}
+.meter{display:flex;gap:4px;margin:-4px 0 4px}
+.meter i{flex:1;height:6px;border-radius:3px;background:var(--line)}
+.meter i.on{background:var(--warn)}
+.conn{display:flex;align-items:center;gap:14px;padding:14px;border-radius:12px;margin-bottom:12px}
+.conn .lamp{width:46px;height:46px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff}
+.conn .lamp .ic{width:24px;height:24px}
+.conn b{display:block;font-size:18px}
+.conn small{font-size:15px;color:var(--winmute)}
+.c-on{background:var(--gobg)}.c-on .lamp{background:var(--go);box-shadow:0 0 0 7px color-mix(in srgb,var(--go) 22%,transparent)}
+.c-wait,.c-setup{background:var(--warnbg)}.c-wait .lamp,.c-setup .lamp{background:var(--warn)}
+.c-off{background:var(--greybg)}.c-off .lamp{background:var(--grey)}
+.sw{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;margin-bottom:10px;width:100%;background:var(--win);color:var(--winink);text-align:left;font-size:16px}
+.sw small{display:block;color:var(--winmute);font-size:14px}
+.toggle{width:54px;height:30px;border-radius:15px;background:var(--grey);position:relative;flex:none;transition:background .2s}
+.toggle::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
+.toggle.on{background:var(--go)}
+.toggle.on::after{left:27px}
+.padlock{width:84px;height:84px;border-radius:50%;background:var(--soft);display:grid;place-items:center;margin:4px auto 12px;color:var(--winink)}
+.padlock .ic{width:38px;height:38px}
+.ctr{text-align:center}
+.rec{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.rec small{display:block;color:var(--winmute);font-size:14px}
+.rec b{white-space:nowrap}
+.list div{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);font-weight:600}
+.list small{display:block;font-weight:400;color:var(--winmute);font-size:14px}
+.list i{font-style:normal;color:var(--winmute);white-space:nowrap}
+.opt{display:block;width:100%;text-align:left;border:2px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:var(--win);color:var(--winink);font-size:16px}
+.opt b{display:block}
+.opt.sel{border-color:var(--go);background:var(--gobg)}
+.opt small{display:block;color:var(--winmute);font-size:14px}
+.opt.r{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;padding:8px 12px}
+.opt.r .ic{width:22px;height:22px;color:var(--winmute)}
+.opt.r.sel .ic{color:var(--go)}
+.chk{display:flex;gap:10px;align-items:center;font-size:15px;margin:10px 0 0}
+.chk::before{content:"";flex:none;width:20px;height:20px;border-radius:5px;background:var(--go) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3 3 7-7' fill='none' stroke='white' stroke-width='2.4'/%3E%3C/svg%3E")}
+.conn.c-off{color:var(--winink);border:0}
+.chk.off::before{background:transparent;border:2px solid var(--line)}
+.pk{display:flex;gap:12px;align-items:center;padding:8px 0;font-size:16px;cursor:pointer}
+.pk input{width:22px;height:22px;margin:0;flex:none;accent-color:var(--go)}
+.pk small{display:block}
+.ok.n{color:var(--winink);margin:6px 0}
+.rhd.bk{justify-content:flex-start;gap:12px}
+.dl{font-size:15px;color:var(--winmute);margin:10px 0 0}
+.dl summary{cursor:pointer;text-decoration:underline;list-style:none}
+.dl summary::-webkit-details-marker{display:none}
+.dl[open] summary{margin-bottom:6px}
+.tabs button{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;font-size:14px;font-weight:600;color:var(--winmute)}
+.tabs button.on{color:var(--go);box-shadow:inset 0 3px 0 var(--go)}
+.tabs button:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+.list button{all:unset;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%}
+.queue{display:inline-block;background:var(--greybg);color:var(--grey);border-radius:6px;font-size:14px;font-weight:600;padding:2px 8px;margin-bottom:8px}
+.ring{width:132px;height:132px;margin:6px auto 10px;position:relative}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:10}
+.ring .trk{stroke:var(--line)}
+.ring .arc{stroke:var(--go);stroke-linecap:round;transition:stroke-dashoffset 1s linear}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font:700 44px Inter,sans-serif;font-variant-numeric:tabular-nums}
+.ol{margin:6px 0 0;padding-left:22px;font-size:15px}
+.ol li{margin:5px 0}
+.backup-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.backup-head h4{margin:0}.backup-head span{font-size:22px}
+/* home */
+.acct{border:1.5px solid var(--line);border-radius:12px;margin-bottom:10px;background:var(--win)}
+.ahead{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:10px 12px}
+.ahead b{font-size:17px}
+.card-controls{grid-column:1/4;display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap}.card-controls .chips{margin-top:0}.adr-row{display:flex;align-items:center;gap:4px;margin-top:2px}
+.adr-row .mono{margin-right:4px;white-space:nowrap}
+.adr-row .ib{width:40px;height:40px}
+.adr-row .ib:last-child::after{left:auto;right:0;transform:none}
+.pa>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px}
+.pa>summary::-webkit-details-marker{display:none}
+.cnt{display:block;font-size:14px;color:var(--winmute)}
+.val{display:grid;gap:2px;justify-items:end;text-align:right}
+.val b{font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.val b.s{font-size:15px}
+.ab{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--win);color:var(--winink);font-weight:600;font-size:15px;white-space:nowrap}
+.ab .ic{width:18px;height:18px}
+.ib{position:relative;display:inline-grid;place-items:center;width:42px;height:44px;flex:none;border:1.5px solid var(--line);border-radius:10px;background:var(--win);color:var(--winink);padding:0}
+.ib .ic{width:21px;height:21px}
+.ib[aria-expanded=true]{border-color:var(--go);background:var(--gobg);color:var(--go)}
+.ib::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);background:var(--winink);color:var(--win);font:600 14px/1.3 Inter,sans-serif;padding:5px 9px;border-radius:6px;white-space:nowrap;z-index:5;pointer-events:none;opacity:0;transition:opacity .12s}
+.ib:hover::after,.ib:focus-visible::after,.ib.show::after{opacity:1}
+.nm{display:block}
+.nm .ib.sm{display:inline-grid;vertical-align:middle;margin:-6px 0 -6px 2px}
+.ib.sm{width:36px;height:36px;border-color:transparent;background:transparent;color:var(--winmute)}
+.ib.sm .ic{width:18px;height:18px}
+.ib.sm:hover,.ib.sm[aria-expanded=true]{border-color:var(--line)}
+.chips{grid-column:1/4;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{min-height:38px;border-radius:19px;padding:4px 13px;font:600 14px Inter,sans-serif;border:1.5px solid;white-space:nowrap}
+.c-ok{background:var(--gobg);color:var(--go);border-color:color-mix(in srgb,var(--go) 45%,transparent)}
+.c-warn{background:var(--warnbg);color:var(--warn);border-color:var(--warn)}
+.c-off{background:var(--greybg);color:var(--grey);border-color:var(--line)}
+.chip[aria-expanded=true]{outline:2.5px solid var(--go);outline-offset:2px}
+.ib .lb{display:none}
+.learn .adr-row{margin-bottom:18px}
+.learn .adr-row .ib+.ib{margin-left:14px}
+.learn .adr-row .ib .lb{display:block;position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:2px;font-size:13px;font-weight:600;color:var(--winmute);white-space:nowrap}
+.ahead>.chev{grid-column:1/4;justify-content:center;margin:6px -12px -10px;border-top:1px dashed var(--line)}
+.chev{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:0 2px;border:0;background:none;font-size:15px;font-weight:600;color:var(--go);white-space:nowrap}
+.chev::before{content:"More"}
+.acct.open .chev::before{content:"Less"}
+.chev::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-top:-4px;transition:transform .15s}
+.acct.open .chev::after{transform:rotate(-135deg);margin-top:4px}
+.acct .body{display:none;padding:0 12px 12px;border-top:1px solid var(--line);background:var(--soft);border-radius:0 0 11px 11px}
+.acct.open .body{display:block}
+.pop{margin:0 12px 12px;padding:10px 12px;border:1.5px solid var(--go);border-radius:10px;background:var(--soft);font-size:15px}
+.pop b{display:block}
+.pop p{margin:4px 0 10px;font-size:15px}
+.pop .btns{margin-top:10px}
+.inp{width:100%;font:inherit;font-size:17px;border:2px solid var(--line);border-radius:10px;padding:9px 12px;margin-top:4px;background:var(--win);color:var(--winink)}
+.legend2 div{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.legend2 .ib{pointer-events:none}
+.legend2 small{display:block;color:var(--winmute);font-size:14px}
+.rcv{padding:10px 0 4px;font-size:15px}
+.rcv small{display:block;color:var(--winmute);font-size:14px}
+.pa{background:var(--win);border:1px solid var(--line);border-radius:10px;margin-top:8px}
+.pa>summary{padding:8px 10px;font-size:15px}
+.pa .id{width:28px;height:28px}
+.more-d{padding:2px 10px 10px;font-size:15px;border-top:1px dashed var(--line)}
+.more-d .mono{margin-top:8px}
+.tagS{font-size:13px;font-weight:600;border-radius:6px;padding:1px 7px;white-space:nowrap}
+.t-new{background:var(--gobg);color:var(--go)}
+.t-spent{background:var(--greybg);color:var(--grey)}
+.t-warn{background:var(--warnbg);color:var(--warn)}
+.sbtn{min-height:40px;border:1.5px solid var(--line);background:var(--win);color:var(--winink);border-radius:8px;padding:5px 12px;font-size:15px;font-weight:600}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.tot{border:1.5px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px;background:var(--soft)}
+.tot .lbl{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;font-size:14px;font-weight:600;color:var(--winmute)}
+.tot .sum{font:700 30px/1.15 Inter,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin:6px 0 10px}
+.tot .sum.t{font-size:22px}
+.tot .hint{font-size:14px;color:var(--winmute);margin:8px 0 0}
+.mix{display:flex;gap:2px;height:10px;border-radius:5px;overflow:hidden;margin-bottom:8px}
+.mix i{display:block;min-width:4px}
+.tb{width:28px;height:28px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font:700 13px Inter,sans-serif}
+.tok{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px;padding:5px 0;border-top:1px solid var(--line)}
+.tok small{display:block;color:var(--winmute);font-size:14px}
+.tok b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.tg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
+.tg>div{display:flex;gap:8px;align-items:center;background:var(--win);border-radius:10px;padding:8px}
+.tg small{display:block;font-size:14px;color:var(--winmute)}
+.tg b{font-variant-numeric:tabular-nums}
+.tg em{font-style:normal;font-size:13px;color:var(--winmute);margin-left:4px}
+.ht{width:100%;margin:8px 0 4px;font-size:14px;font-variant-numeric:tabular-nums;border-collapse:collapse}
+.ht th,.ht td{padding:6px 3px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.ht th{font-size:13px;color:var(--winmute);font-weight:600}
+.ht td:first-child{font:600 14px Inter,sans-serif}
+.ht th+th,.ht td+td{text-align:right}
+.ht td:first-child span{display:inline-flex;align-items:center;gap:6px}
+.ht .tb{width:20px;height:20px;font-size:10px}
+/* receive pop-up */
+.win{position:relative}
+.modal{position:absolute;inset:0;z-index:20;background:rgba(4,16,22,.6);display:flex;justify-content:center;align-items:flex-start;padding:92px 12px 12px}
+.dlg{width:100%;max-width:380px;max-height:100%;overflow:auto;background:var(--win);color:var(--winink);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 14px 40px rgba(0,0,0,.35)}
+.dlg .rhd{margin-top:0}
+.dlg .opt:last-child{margin-bottom:0}
+.rhd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-4px 0 12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.rhd h4{margin:0}
+.rsub{text-align:center;color:var(--winmute);font-size:15px;margin:0 auto 12px}
+.rq{display:flex;gap:14px;align-items:center;justify-content:center}
+.qr{position:relative;background:#fff;border-radius:14px;box-shadow:0 0 0 1.5px var(--line);padding:10px;width:min(176px,56%);flex:none;line-height:0}
+.qr svg{width:100%;height:auto;display:block}
+.qr .id{position:absolute;left:50%;top:50%;width:22%;height:22%;transform:translate(-50%,-50%);box-shadow:0 0 0 4px #fff}
+.chunks{font:500 16px/1.6 ui-monospace,Menlo,monospace;color:var(--winmute);white-space:nowrap}
+.chunks b{color:var(--winink);font-weight:700}
+.chunks.w{margin-top:12px;font-size:15px;line-height:1.55;white-space:normal;overflow-wrap:anywhere;text-align:center}
+.lnk{display:flex;align-items:center;gap:8px;margin:12px auto 0;border:0;background:none;color:var(--go);font-weight:600;font-size:16px;padding:8px;min-height:44px}
+/* browser wallet */
+.mini{border:1.5px solid var(--line);border-radius:10px;overflow:hidden;margin:10px 0;font-size:14px}
+.mini-b{background:var(--soft);padding:4px 8px;font-weight:700;display:flex;gap:5px;align-items:center}
+.mini-b .ic{width:14px;height:14px;color:var(--go)}
+.mini-s{padding:8px;display:flex;align-items:center;gap:8px}
+.mini-s b{font-size:18px}
+.mini-s i{margin-left:auto;font-style:normal;background:var(--go);color:#fff;border-radius:6px;padding:3px 10px;font-weight:600}
+.prog>div{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.prog small{display:block;color:var(--winmute);font-size:14px}
+.pd{width:24px;height:24px;border-radius:50%;flex:none;display:grid;place-items:center}
+.pd .ic{width:14px;height:14px;stroke-width:3}
+.pd.d{background:var(--go);color:#fff}
+.pd.n{border:2.5px dashed var(--go)}
+.pd.t{border:2px solid var(--line)}
+.t-bad{background:var(--badbg);color:var(--bad)}
+.themebar{position:fixed;top:max(10px,env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));z-index:50;display:flex;gap:2px;padding:3px;border-radius:20px;background:var(--bg);border:1.5px solid var(--line);box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.themebar span{align-self:center;padding:0 6px 0 8px;font-size:13px;font-weight:600;color:var(--mute)}
+.themebar button{border:0;background:transparent;color:var(--ink);border-radius:16px;padding:5px 12px;font-size:13px;font-weight:600}
+.themebar button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+/* legend */
+.legend{display:grid;gap:12px}
+.legend div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:12px;align-items:start;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.legend .pill{justify-self:start}
+.legend p{margin:0;font-size:15px}
+.try{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px;font-size:14px;color:var(--mute)}
+.try button{border:1.5px solid var(--ink);background:transparent;border-radius:20px;padding:5px 12px;font-size:14px;font-weight:600}
+.try button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+/* storyboard */
+.group{margin-top:clamp(36px,5vw,56px)}
+.group>p{color:var(--mute)}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:18px}
+.mock{display:flex;flex-direction:column}
+.mock .win{flex:1}
+.cap{margin-top:10px;font-size:15px}
+.cap b{font-family:"Space Grotesk",Inter,sans-serif;font-size:17px;display:block}
+.cap em{font-style:normal;color:var(--pink);font-weight:700;margin-right:6px}
+.alt{background:var(--ice)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute)}
+.stack td:first-child{font-family:ui-monospace,Menlo,monospace;font-size:14px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+.pri{list-style:none;padding:0;margin:0}
+.pri li{padding:12px 0;border-bottom:1px solid var(--line)}
+.pri li b{display:block;font-size:17px}
+@media(max-width:1000px){.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.top,.grid3,.grid2{grid-template-columns:1fr}.legend div{grid-template-columns:1fr;gap:6px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flex;justify-content:space-between;gap:12px;border:0}.stack td::before{content:attr(data-l);color:var(--mute);font-family:Inter,sans-serif}}
+@media(prefers-reduced-motion:reduce){.toggle,.toggle::after,.ring .arc,.chev::after,.ib::after{transition:none}}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="lk" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+<symbol id="ul" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></symbol>
+<symbol id="sh" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol>
+<symbol id="pl" viewBox="0 0 24 24"><path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/></symbol>
+<symbol id="ck" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></symbol>
+<symbol id="clk" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+<symbol id="qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM21 14v.01M14 21h.01M17 21h4v-4"/></symbol>
+<symbol id="cp" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
+<symbol id="pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
+<symbol id="web" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M6.5 6.5h.01M9.5 6.5h.01"/></symbol>
+<symbol id="eye" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-2.9 3.5M6.6 6.6C4.3 8.1 3 12 3 12s4 6 9 6a9 9 0 0 0 4.4-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="cl" viewBox="0 0 24 24"><path d="M7 19h10a4.5 4.5 0 0 0 .6-8.96A6 6 0 0 0 6.1 9.5 4.75 4.75 0 0 0 7 19z"/></symbol>
+<symbol id="fd" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+</svg>
+
+<div class="themebar" role="group" aria-label="Page theme"><span>Theme</span><button type="button" data-theme-set="auto" aria-pressed="true">Auto</button><button type="button" data-theme-set="light" aria-pressed="false">Light</button><button type="button" data-theme-set="dark" aria-pressed="false">Dark</button></div>
+<section class="band hero">
+<div class="wrap">
+<h1>Every screen of StealthVault, with lock and connection always in view</h1>
+<p class="lede">The top of every window has the same two things: a Browser wallet button that says in words whether Chrome can send payments here, and a Lock button. Payments start in Chrome and are approved here: click Send, then you have 15 seconds to cancel. Home shows the total of all your accounts and one card per account with Copy and Receive. The strip at the very top says amber "Test money" or blue "Real money", with a Switch button right in it. Try the working window below.</p>
+<div class="top">
+<div>
+<div class="win" id="proto" aria-live="polite">
+<div class="net" id="pNet">Test money only · not real</div>
+<div class="bar"><span class="brand"><svg class="ic"><use href="#sh"/></svg>StealthVault</span><button class="pill" id="pPill"></button><button class="lockbtn" id="pLock"></button></div>
+<div class="screen" id="pScreen" style="min-height:330px"></div>
+<div class="tabs" id="pTabs"></div>
+</div>
+<div class="try">Try:<button id="tChrome" aria-pressed="true">Chrome is open</button><button id="tReq">Simulate a request</button><span>Click "Browser wallet" at the top (then ‹ Back), the tabs, Lock, Open, Copy, Receive, and "Switch" in the top strip.</span></div>
+</div>
+<div>
+<h3>What the Browser wallet button says</h3>
+<div class="legend">
+<div><span class="pill p-on">Browser wallet: On</span><p>Chrome can send you payments to approve, and your browser wallet has checked in. This is how it starts.</p></div>
+<div><span class="pill p-wait">Open Chrome</span><p>On, but Chrome or the browser wallet isn't open. Open Chrome and it turns green.</p></div>
+<div><span class="pill p-off">Browser wallet: Off</span><p>Only when you turned it off yourself. Your browser wallet is told at once. Home shows one grey line with Turn on.</p></div>
+<div><span class="pill p-lock">Unlock to approve</span><p>Nothing can be approved. A new payment waits on the lock screen until you open it. Clicking this goes to the password box.</p></div>
+<div><span class="pill p-setup">Set up browser wallet</span><p>Chrome hasn't been connected yet. Clicking it opens the one-button setup.</p></div>
+</div>
+<p class="note" style="margin-top:12px">Clicking it opens the Browser wallet page (3.10); ‹ Back or Esc returns to where you were. The on/off switch lives there and nowhere else. It starts On and remembers your choice.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>All the screens</h2>
+<p class="note" style="margin-top:8px">90 screens in 8 groups. Use Auto / Light / Dark at the top right to see every screen in both themes. Group 5 is the browser wallet in Chrome, before and after you approve; group 6 is what StealthVault shows after it signs. Names, addresses and amounts are sample data. "Alice" assumes the address nicknames suggested at the end.</p>
+
+<div class="group">
+<h2>1. First time</h2>
+<p>Shown once, on a computer with no StealthVault. Four steps, each one question. People who used it before take the second button.</p>
+<div class="grid3">
+<div class="mock"><div class="win" data-c="none"><div class="screen ctr">
+<div class="padlock"><svg class="ic" style="color:var(--go)"><use href="#sh"/></svg></div>
+<h4>Welcome to StealthVault</h4>
+<p>It keeps your money's keys on this computer, away from the internet. Payments start in Chrome; you approve them here.</p>
+<div class="btns one"><div class="btn go">Start fresh</div><div class="btn">I've used StealthVault before</div></div>
+<p class="note" style="margin-top:10px;color:var(--winmute)">You'll also need StealthVault Wallet in Chrome. We'll help you connect it.</p>
+</div></div><div class="cap"><em>1.1</em><b>Welcome</b>Two plain choices. "Used it before" goes to 1.7.</div></div>
+
+<div class="mock"><div class="win" data-c="none"><div class="screen">
+<div class="steps"><i class="on"></i><i></i><i></i><i></i></div>
+<h4>Choose a password</h4>
+<p style="font-size:15px">At least 8 characters. Four random words work well.</p>
+<div class="lab">Password</div><div class="field">••••••• <span>Show</span></div>
+<div class="meter"><i class="on"></i><i class="on"></i><i></i><i></i></div>
+<p style="font-size:14px;color:var(--warn);margin:0 0 8px">Add at least one more character.</p>
+<div class="lab">Type it again</div><div class="field">••••••• <span>Show</span></div>
+<div class="alert w"><strong>Write it down and keep it safe.</strong>Nobody, not even us, can reset it.</div>
+<div class="btns"><div class="btn">Back</div><div class="btn go" style="opacity:.5">Next</div></div>
+</div></div><div class="cap"><em>1.2</em><b>Password</b>The rule is shown before typing. Continue when both entries match and have at least 8 characters.</div></div>
+
+<div class="mock"><div class="win" data-c="none"><div class="screen">
+<div class="steps"><i class="on"></i><i class="on"></i><i></i><i></i></div>
+<h4>Your first account is ready</h4>
+<div class="who"><span class="id a"></span><div><b>My main account</b><small>0x12a4 E0c9 … e8F2 77e0</small></div></div>
+<div class="lab">Give it a name</div><div class="field" style="color:var(--winink)">My main account</div>
+<div class="btns"><div class="btn">Back</div><div class="btn go">Next</div></div>
+</div></div><div class="cap"><em>1.3</em><b>First account</b>Created automatically. Today a new vault starts empty.</div></div>
+
+<div class="mock"><div class="win" data-c="none"><div class="screen">
+<div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+<h4>Connect to your browser wallet</h4>
+<p>Lets StealthVault Wallet in Chrome send you payments to approve.</p>
+<div class="conn c-on"><span class="lamp"><svg class="ic"><use href="#ck"/></svg></span><div><b>Connected to Chrome</b><small>StealthVault Wallet found</small></div></div>
+<div class="btns"><div class="btn">Skip for now</div><div class="btn go">Next</div></div>
+</div></div><div class="cap"><em>1.4</em><b>Connect to Chrome</b>One button writes the native-messaging manifest; then the top button says "Browser wallet: On". It starts On and remembers whatever she chooses later.</div></div>
+
+<div class="mock"><div class="win" data-c="none"><div class="screen">
+<div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+<div class="conn c-setup"><span class="lamp"><svg class="ic"><use href="#pl"/></svg></span><div><b>StealthVault Wallet not found</b><small>It needs to be added to Chrome first.</small></div></div>
+<ol class="ol"><li>Open Chrome.</li><li>Go to the Chrome Web Store and search for <b>StealthVault Wallet</b>.</li><li>Click <b>Add to Chrome</b>.</li><li>Come back here and click Try again.</li></ol>
+<div class="btns"><div class="btn">Skip for now</div><div class="btn go">Try again</div></div>
+</div></div><div class="cap"><em>1.5</em><b>Browser wallet missing</b>Also shown when Chrome isn't installed ("Install Google Chrome first"). The app never opens a web page itself. Edge and Brave come later.</div></div>
+
+<div class="mock"><div class="win" data-c="none"><div class="screen">
+<div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+<h4>Save a backup copy</h4>
+<p style="font-size:15px">If this computer breaks, the copy and your password bring everything back. Pick a place that isn't only this computer.</p>
+<div class="opt r sel"><svg class="ic"><use href="#cl"/></svg><span><b>Google Drive</b><small>Found on this computer</small></span></div>
+<div class="opt r"><svg class="ic"><use href="#cl"/></svg><span><b>Dropbox</b><small>Found on this computer</small></span></div>
+<div class="opt r"><svg class="ic"><use href="#fd"/></svg><span><b>Another folder or USB stick…</b><small>iCloud Drive, OneDrive, a memory stick</small></span></div>
+<div class="chk">Keep this copy up to date after every change</div>
+<p class="note" style="color:var(--winmute);margin:8px 0 0">The copy is locked with your password, so the cloud company can't open it.</p>
+<div class="btns"><div class="btn">Skip for now</div><div class="btn go">Save copy</div></div>
+</div></div><div class="cap"><em>1.6</em><b>Backup</b>Lists the cloud-synced folders it finds on this disk, or any folder or USB stick. StealthVault only writes the locked file there and the sync app uploads it, so StealthVault itself stays offline. Skipping leaves an amber reminder on Home.</div></div>
+
+<div class="mock"><div class="win" data-c="none"><div class="screen">
+<h4>Bring back your StealthVault</h4>
+<p style="font-size:15px">We looked in the cloud folders on this computer:</p>
+<div class="opt r sel"><svg class="ic"><use href="#cl"/></svg><span><b>Google Drive</b><small>Saved Dec 1, 2:14 PM · 2 accounts</small></span></div>
+<div class="opt r"><svg class="ic"><use href="#fd"/></svg><span><b>Choose another file…</b><small>A USB stick or another folder</small></span></div>
+<p style="font-size:15px;margin-top:10px">Next you'll type the password you used when this copy was made.</p>
+<div class="btns"><div class="btn">Back</div><div class="btn go">Use this copy</div></div>
+</div></div><div class="cap"><em>1.7</em><b>Bring back a backup</b>Then the password (2.1), then Connect to Chrome (1.4), then it re-checks for private payments that arrived after the copy was saved. On the old computer: Settings, Advanced, "Remove from this computer".</div></div>
+</div>
+</div>
+
+<div class="group">
+<h2>2. Lock and open</h2>
+<p>Lock is always one click away at the top right. While locked nothing can be approved, but requests aren't lost: they wait on the lock screen.</p>
+<div class="grid3">
+<div class="mock"><div class="win" data-c="lock"><div class="screen ctr">
+<div class="padlock"><svg class="ic"><use href="#lk"/></svg></div>
+<h4>Welcome back</h4>
+<div class="field" style="text-align:left">•••••••• <span>Show</span></div>
+<div class="btns one"><div class="btn go"><svg class="ic"><use href="#ul"/></svg>Open</div></div>
+<p class="more" style="margin-top:10px">Forgot your password?</p>
+</div></div><div class="cap"><em>2.1</em><b>Locked</b>One field, one button. Enter submits here; it is not an approval.</div></div>
+
+<div class="mock"><div class="win" data-c="lock"><div class="screen ctr">
+<div class="padlock"><svg class="ic"><use href="#lk"/></svg></div>
+<h4>Welcome back</h4>
+<div class="field" style="text-align:left;border-color:var(--bad)">•••••••• <span>Show</span></div>
+<div class="alert d" style="text-align:left"><strong>That password didn't work.</strong>Caps Lock is on. Try again.</div>
+<div class="btns one"><div class="btn go">Open</div></div>
+<p class="more" style="margin-top:10px">Forgot your password?</p>
+</div></div><div class="cap"><em>2.2</em><b>Wrong password</b>Says what to check, keeps the field focused.</div></div>
+
+<div class="mock"><div class="win" data-c="lock"><div class="screen ctr">
+<div class="alert g" style="text-align:left;margin-top:0"><strong>Your browser wallet is waiting</strong>A payment to approve. Type your password to see it.</div>
+<div class="padlock"><svg class="ic"><use href="#lk"/></svg></div>
+<div class="field" style="text-align:left">•••••••• <span>Show</span></div>
+<div class="btns one"><div class="btn go">Open</div></div>
+</div></div><div class="cap"><em>2.3</em><b>Request waiting while locked</b>Requests wait up to 5 minutes, then the browser wallet says it timed out (5.6). One that waited long gets the fee check (4.19) after Open. Lock never asks first and never cancels a request; it does cancel a running countdown.</div></div>
+
+<div class="mock"><div class="win" data-c="lock"><div class="screen ctr">
+<div class="padlock"><svg class="ic"><use href="#lk"/></svg></div>
+<h4>Locked itself after 10 minutes</h4>
+<p>Nobody was using it, so it locked to stay safe. You can change the time or turn this off in Settings.</p>
+<div class="field" style="text-align:left">Password</div>
+<div class="btns one"><div class="btn go">Open</div></div>
+</div></div><div class="cap"><em>2.4</em><b>Auto-locked</b>Time set in Settings (8.2): 5, 10, 30 minutes, 1 hour, or Never.</div></div>
+
+<div class="mock"><div class="win" data-c="lock"><div class="screen">
+<div class="alert w"><strong>Locked to be safe</strong>Something else changed StealthVault's file, or the computer didn't finish saving.</div>
+<p>Open it again. Before approving the last payment again, check History to see if it already went.</p>
+<div class="btns one"><div class="btn go">Open again</div></div>
+</div></div><div class="cap"><em>2.5</em><b>Forced lock</b>Covers core's <code>ErrChanged</code> and <code>ErrUncertain</code>.</div></div>
+
+<div class="mock"><div class="win" data-c="none"><div class="screen">
+<h4>StealthVault is already open</h4>
+<p>Another StealthVault window is open on this computer. Use that one, or close it and try again.</p>
+<div class="btns one"><div class="btn go">Try again</div></div>
+</div></div><div class="cap"><em>2.6</em><b>Already open</b>The file lock allows one owner (GUI, TUI or CLI).</div></div>
+
+<div class="mock"><div class="win" data-c="lock"><div class="screen">
+<h4>Forgot your password?</h4>
+<p style="font-size:15px">Nobody can reset it, not even us. That's what keeps your money safe.</p>
+<ol class="ol"><li>Check where you wrote it down.</li><li>Try passwords you often use. Is Caps Lock on?</li><li>An older backup copy opens with the password you had when it was saved.</li></ol>
+<div class="alert n">If it's truly lost, the money in StealthVault can't be reached.</div>
+<div class="btns one"><div class="btn go">Back to password</div></div>
+</div></div><div class="cap"><em>2.7</em><b>Forgot password</b>Honest dead end, with the only real ways out.</div></div>
+</div>
+</div>
+
+<div class="group">
+<h2>3. Home, receiving and connection</h2>
+<p>Home shows the total of all accounts and one card per account: name, what it holds, the address, and labelled Copy and Receive buttons. "Show more" opens the holdings and the private addresses it controls. The cards and buttons below work.</p>
+<div class="grid3">
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-dash=""></div></div><div class="cap"><em>3.1</em><b>Home (test network)</b>Test coins have no price, so the total is what you hold of each token, with "Test coins · no real value". Each Sepolia account shows "$0.00 · Testnet" under its name. Token amounts and the last check-in come from the browser wallet. Each card: a pencil beside the name to rename it; two status buttons that say their state in words ("Browser sharing: On" or "Browser sharing: Off", "✓ Private: On" or "Private: Off"). Green means on and grey means off. The sharing button reflects your permission immediately. Copy and Receive (QR) sit right beside the address they act on. "More" along the bottom only opens holdings and private addresses.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-dash="A"></div></div><div class="cap"><em>3.2</em><b>An account opened</b>Holdings split into "Ready to spend" (the main address) and "In private addresses", so she can see where each token is held. A token appears only when at least one reported amount is positive.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-dash="A p1 p3"></div></div><div class="cap"><em>3.3</em><b>Private addresses opened</b>What arrived, when, and whether it was spent. No Copy button: a one-time address must not be shared again. Private address 2 is tagged "needs ETH": it holds USDC but nothing to pay the fee (3.15).</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0" data-net="real"><div class="screen" data-dash="real"></div></div><div class="cap"><em>3.4</em><b>Later, on a real network</b>Only with real money: a dollar total, a split by token, and Price and Value columns. Prices come from your browser wallet.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-recv="choose:A"></div></div><div class="cap"><em>3.5</em><b>Receive: which kind?</b>A pop-up over Home, not a new page. Close, Esc or a click outside returns to Home exactly as it was. Only asked for accounts with private receiving on; others open straight to 3.6.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-recv="A"></div></div><div class="cap"><em>3.6</em><b>Receive</b>The address is shown in the same groups of four as everywhere else, with the start and end in bold. The QR is drawn in the window, never fetched; this pattern is a placeholder.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-recv="Ast"></div></div><div class="cap"><em>3.7</em><b>Receive privately</b>The private receiving address. Payments to it are found automatically while Chrome is connected (7.4).</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-dash="req"></div></div><div class="cap"><em>3.8</em><b>A request arrives</b>A banner, not a screen swap, so a click meant for Home can't land on the review. The window comes forward without taking the keyboard.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-dash="empty learn"></div></div><div class="cap"><em>3.9</em><b>Nothing here yet</b>A new account tells her how to get money: Receive, then show the code. For the first week Copy and Receive show their names underneath; after that, hover or click. The status buttons always use words.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-panel="on"></div></div><div class="cap"><em>3.10</em><b>Browser wallet</b>A page, opened from the button at the top or from Settings. ‹ Back (or Esc) returns to where she came from. The only on/off switch; it takes effect at once, no password, because nothing can be signed without her approval. The account ticks are the same setting as each card's "Browser sharing" button. Paste lives only here.</div></div>
+
+<div class="mock"><div class="win" data-c="off" data-n="0"><div class="screen" data-dash="off"></div></div><div class="cap"><em>3.11</em><b>Browser wallet off</b>Only when she turned it off herself; it starts On. One grey line, not a warning, because off is a choice. Turn on works right here. Stays off after Lock and Open until she turns it on.</div></div>
+
+<div class="mock"><div class="win" data-c="wait" data-n="0"><div class="screen">
+<div class="conn c-wait"><span class="lamp"><svg class="ic"><use href="#pl"/></svg></span><div><b>Open Chrome</b><small>Your browser wallet is on. Open Chrome and click the StealthVault Wallet icon.</small></div></div>
+<p class="more">Still not working? Set up again</p>
+</div></div><div class="cap"><em>3.12</em><b>Chrome not seen</b>The browser wallet is on, but nothing has checked in yet. The top button says "Open Chrome".</div></div>
+
+<div class="mock"><div class="win" data-c="setup" data-n="0"><div class="screen">
+<div class="conn c-setup"><span class="lamp"><svg class="ic"><use href="#pl"/></svg></span><div><b>Browser wallet not set up</b><small>Your browser wallet can't reach StealthVault yet.</small></div></div>
+<div class="btns one"><div class="btn go">Set up browser wallet</div></div>
+</div></div><div class="cap"><em>3.13</em><b>Not set up</b>Same button as 1.4, same help as 1.5.</div></div>
+
+<div class="mock"><div class="win" data-c="off" data-n="0"><div class="screen">
+<h4>Paste a request</h4>
+<p>In your browser wallet, click "Copy request", then click below.</p>
+<div class="alert w"><strong>Only paste a request you just made yourself.</strong>Never paste one someone sent you.</div>
+<div class="btns one"><div class="btn go">Paste from clipboard</div></div>
+</div></div><div class="cap"><em>3.14</em><b>Paste instead</b>Only from the small link on 3.10. Works with the browser wallet off. The review that follows is labelled "Pasted request".</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
+<h4>Private address 2 can't move its money yet</h4>
+<p style="font-size:15px">It holds 15 USDC but no ETH, and the network fee must be paid in ETH.</p>
+<div class="opt sel"><b>Ask the sender to add a little ETH</b><small>Keeps it private.</small></div>
+<div class="opt"><b>Send it ETH from My main account</b><small>Anyone can then see both belong to you.</small></div>
+<div class="btns"><div class="btn">Not now</div><div class="btn go">Next</div></div>
+</div></div><div class="cap"><em>3.15</em><b>Needs ETH to move</b>From the "needs ETH" tag (3.3). The second choice becomes a normal send with the privacy warning (4.18). Our own browser wallet adds the ETH by default when paying privately (5.7), so this should be rare.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
+<div class="backup-head"><h4>Back up your vault</h4><span aria-label="Close" role="img">×</span></div>
+<p>Save an encrypted copy so you can recover this account if you lose this computer.</p>
+<div class="btns one"><div class="btn go">Save backup…</div><div class="btn">Continue without backup</div></div>
+</div></div><div class="cap"><em>3.16</em><b>Backup before receiving</b>Shown on Receive while there's no backup, and again when money first arrives. "Without" keeps the amber reminder on Home.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-dash="popB-share tipA-pen"></div></div><div class="cap"><em>3.17</em><b>Hover and click</b>Hovering (or keyboard focus) names an icon, as on the Rename pencil here. Clicking a status button opens a small panel right on the card with one clear button, as on Savings' "Browser sharing: Off". Try them on any Home screen.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-netdlg=""></div></div><div class="cap"><em>3.18</em><b>Switch to real money</b>From "Switch to real" in the top strip of every unlocked screen. A pop-up with the password, so it can't happen by a stray click. Switching back to test is one click. Not offered while a request is being reviewed or counting down, nor while locked.</div></div>
+</div>
+</div>
+
+<div class="group">
+<h2>4. Requests to approve</h2>
+<p>One request at a time. "Send" is never focused, Enter never sends, and buttons ignore clicks for 1 second after a screen appears. Click Send, then 15 seconds to cancel. Saying no takes one click.</p>
+<div class="grid3">
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-rv="q"></div></div><div class="cap"><em>4.1</em><b>Send money</b>From and To each show name, picture and address. "Change" beside From opens 4.20. "1 of 3 waiting" opens 4.15; the count only shows when two or more are waiting.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-rv="open"></div></div><div class="cap"><em>4.2</em><b>All details opened</b>Who, Money, Technical: full addresses, wei, gas, nonce, chain ID, your limit and the signing hash, each with a plain hint. Values come only from the decoded transaction.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-rv="p1"></div></div><div class="cap"><em>4.3</em><b>Sending from a private address</b>From names the private address and the account that controls it.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen ctr">
+<h4>Sending 0.05 ETH to Alice</h4>
+<div class="ring"><svg viewBox="0 0 120 120"><circle class="trk" cx="60" cy="60" r="52"/><circle class="arc" cx="60" cy="60" r="52" stroke-dasharray="326.7" stroke-dashoffset="130.7"/></svg><b>9</b></div>
+<p>Sends by itself in 9 seconds. Changed your mind? Cancel now.</p>
+<div class="btns"><div class="btn dark">Cancel</div><div class="btn">Send now</div></div>
+</div></div><div class="cap"><em>4.4</em><b>15-second countdown</b>Cancel is the big, focused button; Enter and Esc cancel. It pauses while she's in another window. Lock, closing the window, or the request ending also cancels.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
+<h4>Let your browser wallet see these accounts?</h4>
+<label class="pk"><input type="checkbox" checked><span class="id a"></span><span><b>My main account</b><small class="mono">0x12a4 E0c9 … e8F2 77e0</small></span></label>
+<label class="pk"><input type="checkbox" checked><span class="id c"></span><span><b>Savings</b><small class="mono">0x9b07 21Ae … 4c3D 1803</small></span></label>
+<p class="ok n">It can show your balances and ask you to approve payments.</p>
+<p class="ok n">It can't move money. You approve every payment here.</p>
+<p class="ok n">Your secret keys never leave this computer.</p>
+<div class="btns"><div class="btn">Not now</div><div class="btn go">Allow</div></div>
+<p class="dl" style="margin-bottom:0">You can change this any time: click Browser wallet at the top.</p>
+<details class="dl"><summary>Details ›</summary>Request 6aa9 334f … 0b75 507 · from StealthVault Wallet in Chrome<br><button class="sbtn" type="button" style="margin-top:6px">Copy technical review</button></details>
+</div></div><div class="cap"><em>4.5</em><b>Share accounts</b>Asked once per computer, the first time the browser wallet asks; never after every lock. Every account starts ticked; the same ticks are on 3.10 and on each card. "Not now" shares nothing; the browser wallet can ask again next time Chrome starts, never twice in one session (5.11). Details stays closed and uses normal text. No waiting count when this is the only request.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
+<h4>example.app wants you to sign in</h4>
+<div class="rows"><div><span>Website</span><b>example.app</b></div></div>
+<div class="alert n" style="font-family:ui-monospace,Menlo,monospace;font-size:15px;color:var(--winink)">Sign in to example.app<br>Code: 8812</div>
+<p style="font-size:15px">This only proves it's you. It doesn't move money. Only sign in if you were logging in to example.app just now.</p>
+<div class="btns"><div class="btn">Don't sign in</div><div class="btn go">Sign in…</div></div>
+</div></div><div class="cap"><em>4.6</em><b>Sign in to a website</b>Only for a plain message. Anything that grants spending goes to 4.7.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
+<h4>Careful: this lets a website take your money</h4>
+<div class="rows"><div><span>Website</span><b>swap-deals.app</b></div><div><span>Can take</span><b>All your USDC</b></div><div><span>For how long</span><b>Forever</b></div></div>
+<div class="alert d"><strong>Scammers use this to empty wallets.</strong>Only allow it if you started a swap on this website a moment ago.</div>
+<div class="btns"><div class="btn bad">Don't allow</div><div class="btn">I'm sure, review again</div></div>
+</div></div><div class="cap"><em>4.7</em><b>Permission to spend, risky</b>Typed-data permits (EIP-2612, Permit2) and token approvals that are unlimited, long-lived, or for a spender StealthVault doesn't know. The safe button is the main one. A small, exact permission for a known exchange gets the calm 4.16 instead, so real swaps don't train her to click through red.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
+<h4>Swap ETH for USDC</h4>
+<div class="big" style="font-size:clamp(26px,3vw,34px)">0.10 ETH → at least 245.80 USDC</div>
+<div class="rows" style="margin-top:12px"><div><span>Exchange</span><b>Uniswap</b></div><div><span>Fee, at most</span><b>0.0031 ETH</b></div><div><span>Price good until</span><b>2:31 PM</b></div></div>
+<div class="btns"><div class="btn">Don't swap</div><div class="btn go">Swap…</div></div>
+</div></div><div class="cap"><em>4.8</em><b>Swap</b>After the deadline it goes to 4.11.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
+<span class="queue">Step 1 of 3</span>
+<h4>Send a private payment</h4>
+<div class="big">20 USDC</div>
+<p style="margin-top:8px;font-size:15px">to Bob, through a one-time address nobody can link to him. You'll be asked 3 times: a little ETH for his fees, the USDC, then a note so his wallet finds it.</p>
+<div class="rows"><div><span>This step</span><b>0.0008 ETH for fees</b></div><div><span>Fees, all 3 steps</span><b>0.0012 ETH</b></div></div>
+<p class="note" style="color:var(--winmute);margin-top:8px">If you stop early, what's sent is already Bob's, but he may not see it until step 3. Your browser wallet can finish later.</p>
+<div class="btns"><div class="btn">Don't send</div><div class="btn go">Send step 1…</div></div>
+</div></div><div class="cap"><em>4.9</em><b>Private payment</b>Each step is approved on its own (DESIGN: fund, transfer, announce).</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
+<h4>Be careful: you've never sent money here</h4>
+<div class="big" style="font-size:34px">250 USDC</div>
+<div class="ft"><span class="ftl">From</span><div class="who"><span class="id a"></span><div><b>My main account</b><small class="mono">0x12a4 E0c9 … e8F2 77e0</small></div></div><span class="ftl">To</span><div class="who"><span class="id b"></span><div><b>A new address</b><small class="mono">0x3E9a 07Cd … 5b21 Fe08</small></div></div></div>
+<div class="alert d"><strong>If someone asked you to by phone or message, it's probably a scam.</strong></div>
+<div class="btns"><div class="btn bad">Don't send</div><div class="btn">I'm sure, review again</div></div>
+</div></div><div class="cap"><em>4.10</em><b>Danger</b>One warning per screen; an unknown token gets its own screen of the same shape. "Review again" goes back to 4.1.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
+<h4>This request was stopped</h4>
+<div class="alert w"><strong>The fee is much higher than usual.</strong>Up to 0.0042 ETH. Your safety limit is 0.0021 ETH.</div>
+<p>Nothing was signed. Try again later from your browser wallet.</p>
+<div class="btns one"><div class="btn go">OK</div></div>
+</div></div><div class="cap"><em>4.11</em><b>Stopped</b>Only OK; the limit is changed in Settings, never here. Same screen for an expired price, an unsupported request, the wrong network, or a request that ended during the countdown.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
+<h4>Approved. Your browser wallet is sending it now.</h4>
+<div class="ok">Signed and saved in History first.</div>
+<div class="rows"><div><span>Sending</span><b>0.05 ETH to Alice</b></div><div><span>Time</span><b>2:14 PM</b></div></div>
+<p style="margin-top:12px;font-size:15px">Chrome shows when it arrives (5.3). History here will say so too.</p>
+<div class="btns"><div class="btn">Next request (2)</div><div class="btn go">OK</div></div>
+</div></div><div class="cap"><em>4.12</em><b>Approved</b>Not "Done": the money moves only once the browser wallet sends it. In paste mode the left button is "Copy reply".</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
+<h4>You said no</h4>
+<p>Your browser wallet has been told. Nothing was signed or sent.</p>
+<div class="btns one"><div class="btn go">OK</div></div>
+</div></div><div class="cap"><em>4.13</em><b>Refused</b>One click on "Don't send" lands here. The friction belongs on sending.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-rv="dup"></div></div><div class="cap"><em>4.14</em><b>Same request twice</b>Same amount and recipient as one approved in the last 10 minutes. "Don't send" becomes the main button.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
+<h4>3 requests waiting</h4>
+<div class="list">
+<div><span>Send 0.05 ETH to Alice<small>2:14 PM · showing now</small></span></div>
+<div><span>Send 0.05 ETH to Alice<small>2:14 PM · same as above</small></span><span class="tagS t-warn">Twice?</span></div>
+<div><span>Swap 0.10 ETH for USDC<small>2:16 PM</small></span></div>
+</div>
+<div class="btns"><div class="btn">Refuse all</div><div class="btn go">Back to the first</div></div>
+</div></div><div class="cap"><em>4.15</em><b>Waiting list</b>Opened from "1 of 3 waiting". Still one at a time; this only shows what's next.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
+<span class="queue">Step 1 of 2</span>
+<h4>Let Uniswap use 50 USDC for this swap</h4>
+<div class="rows"><div><span>Exchange</span><b>Uniswap <span class="tagS t-new">Known</span></b></div><div><span>Can use</span><b>Exactly 50 USDC</b></div><div><span>For how long</span><b>30 minutes</b></div></div>
+<p style="font-size:15px;margin-top:10px">Next you'll approve the swap itself.</p>
+<div class="btns"><div class="btn">Don't allow</div><div class="btn go">Allow…</div></div>
+</div></div><div class="cap"><em>4.16</em><b>Permission for a known exchange</b>Exact amount, short time, a spender on StealthVault's list (the Uniswap router in DESIGN). A normal screen, shown as step 1 of the swap.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
+<h4>Stop: this isn't Alice's address</h4>
+<p style="font-size:15px">It starts and ends like Alice's, but the middle is different. Scammers make addresses like this.</p>
+<div class="rows"><div><span>Alice</span><b class="mono" style="color:var(--winink)">0x8f3C 5b7A … E4f6 91aB</b></div><div><span>This payment</span><b class="mono" style="color:var(--winink)">0x8f3C <span style="color:var(--bad)">9a02</span> … <span style="color:var(--bad)">71d4</span> 91aB</b></div></div>
+<div class="alert d"><strong>It probably came from a tiny payment a stranger sent you,</strong>so it would show up in your history and get copied by mistake.</div>
+<div class="btns"><div class="btn bad">Don't send</div><div class="btn">I'm sure, review again</div></div>
+</div></div><div class="cap"><em>4.17</em><b>Look-alike address</b>Compared against saved names and everyone she has paid. Showing 8 characters at each end defeats cheap fakes, which only match about 4.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
+<h4>This links your private money to you</h4>
+<div class="ft"><span class="ftl">From</span><div class="who"><span class="id p"></span><div><b>Private address 1</b><small class="mono">0x7c21 9e0A … 3B5d a90F</small></div></div><span class="ftl">To</span><div class="who"><span class="id a"></span><div><b>My main account</b><small class="mono">0x12a4 E0c9 … e8F2 77e0</small></div></div></div>
+<div class="alert w"><strong>After this, anyone can see Private address 1 belongs to My main account.</strong>Private money stays most private when you spend it straight to someone else.</div>
+<div class="btns"><div class="btn go">Don't move it</div><div class="btn">I understand, review</div></div>
+</div></div><div class="cap"><em>4.18</em><b>Moving private money home</b>Also when funding a private address from her own account (3.15). Amber, not red: it isn't a scam, just a privacy cost.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
+<h4>This request waited 6 minutes</h4>
+<div class="alert w"><strong>Fees may have changed.</strong>An old fee can leave the payment stuck for a long time.</div>
+<p style="font-size:15px">Ask your browser wallet for a fresh one. It comes straight back here.</p>
+<div class="btns"><div class="btn">Review anyway</div><div class="btn go">Get a fresh one</div></div>
+</div></div><div class="cap"><em>4.19</em><b>Old request</b>Before the review, when a request is older than 3 minutes (for example it waited on the lock screen, 2.3). "Fresh one" refuses with a code the browser wallet answers by rebuilding it.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-from="A"></div></div><div class="cap"><em>4.20</em><b>Pay from another account</b>From "Change" on a review. StealthVault can't edit the payment itself (what's shown is what's signed), so it asks the browser wallet to redo it. An account not yet in the browser wallet is shared first, with her click as consent.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
+<h4>Asking your browser wallet to redo this from Savings</h4>
+<div class="prog"><div><span class="pd n"></span><span>Waiting for the new request<small>Usually a second or two</small></span></div></div>
+<div class="alert n"><strong>The first request was refused. Nothing was signed.</strong>The new one comes back here for you to check, marked "Redone from Savings".</div>
+<div class="btns one"><div class="btn">Cancel</div></div>
+</div></div><div class="cap"><em>4.21</em><b>Redoing</b>The browser wallet rebuilds the payment from Savings (its own nonce, fee and balance check). If Savings can't afford it, Chrome says so and nothing comes back.</div></div>
+</div>
+</div>
+
+<div class="group">
+<h2>5. In Chrome: before and after you approve</h2>
+<p>The browser wallet's side of the same payment. It always says which window to look at, and it reports back what happened after StealthVault approved.</p>
+<div class="grid3">
+<div class="mock"><div class="win" data-c="ext"><div class="screen">
+<h4>Check and approve in StealthVault</h4>
+<p style="font-size:15px">The StealthVault window has opened with this payment. Check the amount there and click Send.</p>
+<div class="mini"><div class="mini-b"><svg class="ic"><use href="#sh"/></svg>StealthVault</div><div class="mini-s"><b>0.05 ETH</b><span>to Alice</span><i>Send…</i></div></div>
+<div class="btns"><div class="btn">Cancel request</div><div class="btn go">Show StealthVault</div></div>
+</div></div><div class="cap"><em>5.1</em><b>Waiting for you</b>Shown the moment Chrome hands the request over. "Show StealthVault" brings the window to the front.</div></div>
+
+<div class="mock"><div class="win" data-c="ext"><div class="screen">
+<h4>Open StealthVault to continue</h4>
+<div class="conn c-wait"><span class="lamp"><svg class="ic"><use href="#lk"/></svg></span><div><b>Your payment is waiting</b><small>StealthVault is locked. Type your password in its window.</small></div></div>
+<p style="font-size:15px">Waits up to 5 minutes.</p>
+<div class="btns one"><div class="btn">Cancel request</div></div>
+</div></div><div class="cap"><em>5.2</em><b>Locked or closed</b>If the app isn't running: "Open StealthVault on this computer (the green shield). We'll send this as soon as it opens." Chrome retries; the relay still never starts the app.</div></div>
+
+<div class="mock"><div class="win" data-c="ext"><div class="screen">
+<h4>Sending 0.05 ETH to Alice</h4>
+<div class="prog">
+<div><span class="pd d"><svg class="ic"><use href="#ck"/></svg></span><span>Approved in StealthVault<small>2:14 PM</small></span></div>
+<div><span class="pd d"><svg class="ic"><use href="#ck"/></svg></span><span>Sent to the network</span></div>
+<div><span class="pd n"></span><span>Arriving…<small>Usually under a minute</small></span></div>
+</div>
+<div class="btns one"><div class="btn">Close, keep going</div></div>
+</div></div><div class="cap"><em>5.3</em><b>After approval</b>Ends with "Arrived" and a check. The result is sent back to StealthVault and shows in its History.</div></div>
+
+<div class="mock"><div class="win" data-c="ext"><div class="screen">
+<h4>You said no in StealthVault</h4>
+<p>Nothing was sent.</p>
+<div class="btns one"><div class="btn go">OK</div></div>
+</div></div><div class="cap"><em>5.4</em><b>Refused or cancelled</b>Same for "Cancel" during the countdown, Lock, or "Refuse all".</div></div>
+
+<div class="mock"><div class="win" data-c="ext"><div class="screen">
+<h4>The payment wasn't sent</h4>
+<div class="alert w"><strong>No money left your account.</strong>The network didn't take it: the fee was too low for how busy it is.</div>
+<div class="btns"><div class="btn">Close</div><div class="btn go">Try again</div></div>
+</div></div><div class="cap"><em>5.5</em><b>Not sent</b>"Try again" makes a new request that she approves again in StealthVault. If the network ran it and it failed, the wording changes: the fee was paid (6.7).</div></div>
+
+<div class="mock"><div class="win" data-c="ext"><div class="screen">
+<h4>StealthVault didn't answer</h4>
+<ol class="ol"><li>Is StealthVault open on this computer?</li><li>Is it unlocked?</li><li>Does the top of StealthVault say "Browser wallet: On"? If not, click it and turn it on.</li><li>Still stuck? In StealthVault: Settings, Browser wallet, Set up again.</li></ol>
+<div class="btns"><div class="btn">Cancel</div><div class="btn go">Try again</div></div>
+</div></div><div class="cap"><em>5.6</em><b>No answer</b>After 5 minutes. When the browser wallet is switched off, 5.10 shows instead, straight away.</div></div>
+
+<div class="mock"><div class="win" data-c="ext"><div class="screen">
+<h4>Send privately to Bob</h4>
+<div class="rows"><div><span>Amount</span><b>20 USDC</b></div><div><span>To</span><b>Bob's private address</b></div></div>
+<div class="chk">Add a little ETH so Bob can move it (0.0008 ETH)</div>
+<p class="note" style="color:var(--winmute);margin:8px 0 0">Without it, Bob can't move the USDC until someone sends him ETH.</p>
+<div class="btns"><div class="btn">Cancel</div><div class="btn go">Continue in StealthVault</div></div>
+</div></div><div class="cap"><em>5.7</em><b>Paying privately</b>The ETH top-up is ticked by default for tokens; StealthVault shows it as step 1 (4.9). Unticking shows the warning in amber. Sending ETH itself needs no top-up.</div></div>
+
+<div class="mock"><div class="win" data-c="ext"><div class="screen">
+<h4>StealthVault needs an update</h4>
+<p style="font-size:15px">The StealthVault app on this computer is older than this browser wallet, so some payments won't work.</p>
+<ol class="ol"><li>Open the StealthVault download page.</li><li>Install it over the old one. Your accounts and History stay.</li></ol>
+<div class="btns"><div class="btn">Later</div><div class="btn go">Open download page</div></div>
+</div></div><div class="cap"><em>5.8</em><b>Versions don't match</b>Chrome updates the browser wallet by itself; the app can't go online. Both compare versions every time they connect, and StealthVault says the same thing in its own words (8.9).</div></div>
+
+<div class="mock"><div class="win" data-c="ext"><div class="screen">
+<h4>Send money</h4>
+<div class="lab">Pay from</div>
+<div class="opt r sel"><span class="id a" style="width:30px;height:30px"></span><span><b>My main account</b><small>0.62 ETH ready to spend</small></span></div>
+<div class="opt r"><span class="id p" style="width:30px;height:30px"></span><span><b>Private address 1</b><small>of My main account · 0.2 ETH</small></span></div>
+<div class="opt r" style="opacity:.65"><span class="id c" style="width:30px;height:30px"></span><span><b>Savings</b><small>Not shared yet. Share it in StealthVault.</small></span></div>
+<div class="lab" style="margin-top:6px">To</div><div class="field" style="color:var(--winink)">Alice <span class="mono" style="font-size:14px">0x8f3C 5b7A … E4f6 91aB</span></div>
+<div class="lab">Amount</div><div class="field" style="color:var(--winink)">0.05 ETH</div>
+<div class="btns"><div class="btn">Cancel</div><div class="btn go">Continue in StealthVault</div></div>
+</div></div><div class="cap"><em>5.9</em><b>Pay from, in Chrome</b>The paying account is chosen first, with what each can spend. Private addresses are listed under the account that controls them. Accounts StealthVault hasn't shared are greyed with how to fix it (7.5).</div></div>
+
+<div class="mock"><div class="win" data-c="ext"><div class="screen">
+<h4>StealthVault's browser wallet is off</h4>
+<div class="conn c-off"><span class="lamp"><svg class="ic"><use href="#pl"/></svg></span><div><b>Nothing was sent</b><small>StealthVault isn't taking payments from Chrome right now.</small></div></div>
+<p style="font-size:15px">Open StealthVault and press <b>Turn on</b>. Then try again.</p>
+<div class="btns"><div class="btn">Cancel</div><div class="btn go">Try again</div></div>
+</div></div><div class="cap"><em>5.10</em><b>Browser wallet off</b>The relay's "not accepting requests" reply, in her words, at once instead of waiting 5 minutes. If StealthVault isn't running at all, 5.2 shows instead ("Open StealthVault on this computer"); the relay never starts the app.</div></div>
+
+<div class="mock"><div class="win" data-c="ext"><div class="screen">
+<h4>No accounts here yet</h4>
+<p style="font-size:15px">You chose "Not now" in StealthVault, so your browser wallet can't see any accounts.</p>
+<div class="alert n"><strong>To share them</strong>In StealthVault, click "Browser wallet" at the top and tick the accounts.</div>
+<div class="btns one"><div class="btn go">Ask StealthVault again</div></div>
+</div></div><div class="cap"><em>5.11</em><b>No accounts shared</b>After "Not now" on 4.5. "Ask StealthVault again" shows 4.5 there; the browser wallet never asks again by itself in the same session.</div></div>
+</div>
+</div>
+
+<div class="group">
+<h2>6. After you approve: status and History</h2>
+<p>StealthVault can't see the network, so the browser wallet reports back: on its way, arrived, final, failed, or not sent. Each status says who said it. StealthVault checks one thing itself: that the payment Chrome sent is exactly the one you approved.</p>
+<div class="grid3">
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen" data-dash="way"></div></div><div class="cap"><em>6.1</em><b>Home while a payment is on its way</b>A quiet banner and "0.05 ETH on its way" on the account. When it arrives the banner turns green ("Arrived at Alice · 2:14 PM", OK) and the amounts update.</div></div>
+
+<div class="mock" style="grid-column:span 2"><div class="win" data-c="on" data-n="1"><div class="screen">
+<h4>What you've approved</h4>
+<div class="rec"><span class="id d"></span><div>Sent to Alice<small>Today, 2:14 PM · from My main account</small></div><span style="text-align:right"><b>−0.05 ETH</b><br><span class="tagS t-warn">On its way</span></span></div>
+<div class="rec"><span class="id d"></span><div>Sent to Alice<small>Yesterday, 6:40 PM · from My main account</small></div><span style="text-align:right"><b>−0.02 ETH</b><br><span class="tagS t-new">Final ✓</span></span></div>
+<div class="rec"><span class="id b"></span><div>Swap ETH for USDC<small>Yesterday, 9:02 AM · Uniswap</small></div><span style="text-align:right"><b>−0.0006 ETH fee</b><br><span class="tagS t-bad">Failed, fee paid</span></span></div>
+<div class="rec"><span class="id c"></span><div>Send to Bob<small>Nov 30, 11:20 AM · from Savings</small></div><span style="text-align:right"><b>0 ETH</b><br><span class="tagS t-spent">Not sent</span></span></div>
+<div class="rec"><span class="id c"></span><div>Private payment to Bob<small>Nov 28, 4:45 PM · 3 steps</small></div><span style="text-align:right"><b>−20 USDC</b><br><span class="tagS t-new">Final ✓</span></span></div>
+<span class="more" style="margin-top:10px">Show older</span>
+</div></div><div class="cap"><em>6.2</em><b>History list</b>Reads like a bank statement. The amount is what actually left: a failed payment shows only the fee, a payment that wasn't sent shows 0. Each step of a private payment is one line in its record (6.10).</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="1"><div class="screen">
+<h4>Sent to Alice</h4>
+<div class="big" style="font-size:32px">0.05 ETH</div>
+<div class="prog" style="margin-top:8px">
+<div><span class="pd d"><svg class="ic"><use href="#ck"/></svg></span><span>Approved by you<small>2:14:05 PM · saved here first</small></span></div>
+<div><span class="pd d"><svg class="ic"><use href="#ck"/></svg></span><span>Sent to the network<small>2:14:07 PM · checked: exactly what you approved</small></span></div>
+<div><span class="pd d"><svg class="ic"><use href="#ck"/></svg></span><span>Arrived<small>2:14:20 PM · your browser wallet says</small></span></div>
+<div><span class="pd d"><svg class="ic"><use href="#ck"/></svg></span><span>Final<small>2:27 PM · can't be undone now</small></span></div>
+</div>
+<div class="btns"><div class="btn">Full details</div><div class="btn">Name this address</div></div>
+</div></div><div class="cap"><em>6.3</em><b>One record</b>A timeline instead of one status word. "Checked" means StealthVault matched the network's fingerprint to its own signature; the later steps are labelled as reported.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="1"><div class="screen">
+<h4>Still on its way</h4>
+<div class="big" style="font-size:32px">0.05 ETH to Alice</div>
+<div class="alert w"><strong>Waiting for 8 minutes.</strong>The network is busy and this fee is low. It may still go through.</div>
+<p style="font-size:15px">To speed it up or cancel it, open your browser wallet. You'll approve the change here.</p>
+<div class="alert n"><strong>Don't send it again.</strong>Both could go through.</div>
+<div class="btns one"><div class="btn">OK</div></div>
+</div></div><div class="cap"><em>6.4</em><b>Stuck</b>After 5 minutes on its way. StealthVault can't send anything itself, so the fix starts in Chrome and comes back as 6.5 or 6.6.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
+<h4>Speed up your payment to Alice</h4>
+<div class="big" style="font-size:34px">0.05 ETH</div>
+<p style="font-size:15px;margin-top:8px">Same payment, higher fee. It replaces the one that's waiting; only one of them can go through.</p>
+<div class="rows"><div><span>Fee, at most</span><b>0.0011 ETH <s style="color:var(--winmute);font-weight:400">0.0004</s></b></div><div><span>Replaces</span><b>2:14 PM payment</b></div></div>
+<div class="btns"><div class="btn">Don't change</div><div class="btn go">Speed up…</div></div>
+</div></div><div class="cap"><em>6.5</em><b>Speed up</b>Recognised because it reuses the waiting payment's number (nonce), so it isn't flagged as "sent twice". Same countdown as any send.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
+<h4>Cancel your payment to Alice</h4>
+<p style="font-size:15px">This sends nothing to yourself with a higher fee, so the waiting payment can't go through.</p>
+<div class="rows"><div><span>Fee, at most</span><b>0.0011 ETH</b></div><div><span>Cancels</span><b>0.05 ETH to Alice</b></div></div>
+<p class="note" style="color:var(--winmute);margin-top:8px">If the payment already went through, this does nothing and costs nothing.</p>
+<div class="btns"><div class="btn">Keep waiting</div><div class="btn go">Cancel payment…</div></div>
+</div></div><div class="cap"><em>6.6</em><b>Cancel a waiting payment</b>A 0 ETH send to her own address with the same number. History shows the original as "Cancelled" once this arrives.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="1"><div class="screen">
+<h4>The swap failed</h4>
+<div class="alert d"><strong>You didn't get the USDC, and your 0.10 ETH stayed with you.</strong>The network still charged the fee: 0.0006 ETH.</div>
+<p style="font-size:15px">Reason: the price moved too much before it ran.</p>
+<div class="btns one"><div class="btn go">OK</div></div>
+</div></div><div class="cap"><em>6.7</em><b>Failed on the network</b>It ran and was refused, so the fee was paid. Never "nothing left your account" here. To try again, start over in Chrome.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="1"><div class="screen">
+<h4>Not sent</h4>
+<div class="big" style="font-size:32px">0.02 ETH to Bob</div>
+<div class="alert n"><strong>Nothing left your account.</strong>The network never took it.</div>
+<p style="font-size:15px">To send it, start again in your browser wallet.</p>
+<div class="btns one"><div class="btn go">OK</div></div>
+</div></div><div class="cap"><em>6.8</em><b>Not sent</b>Also "Replaced by the faster payment" (after 6.5) and "Cancelled" (after 6.6), each pointing to the record that won.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="1"><div class="screen">
+<h4>No news about this payment</h4>
+<div class="big" style="font-size:32px">0.05 ETH to Alice</div>
+<div class="alert w"><strong>Approved 20 minutes ago. Your browser wallet hasn't said what happened.</strong>Chrome may have been closed.</div>
+<p style="font-size:15px">Open Chrome and look in your browser wallet. If the payment isn't there, click below and paste the reply into it.</p>
+<div class="btns"><div class="btn">OK</div><div class="btn go">Copy reply again</div></div>
+</div></div><div class="cap"><em>6.9</em><b>No news</b>Don't approve the same payment again until she knows: the first may still arrive (4.14 warns if she tries).</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="1"><div class="screen">
+<h4>Private payment to Bob</h4>
+<div class="big" style="font-size:32px">20 USDC</div>
+<div class="prog" style="margin-top:8px">
+<div><span class="pd d"><svg class="ic"><use href="#ck"/></svg></span><span>Step 1: ETH for Bob's fees<small>Arrived 4:45 PM</small></span></div>
+<div><span class="pd d"><svg class="ic"><use href="#ck"/></svg></span><span>Step 2: the 20 USDC<small>Arrived 4:46 PM</small></span></div>
+<div><span class="pd n"></span><span>Step 3: note so Bob finds it<small>Waiting for you to approve</small></span></div>
+</div>
+<div class="alert n">The money is already Bob's. He may not see it until step 3.</div>
+</div></div><div class="cap"><em>6.10</em><b>Private payment progress</b>Each step is asked for only after the one before it arrived, so a failed step 1 never strands step 2.</div></div>
+</div>
+</div>
+
+<div class="group">
+<h2>7. Account actions</h2>
+<p>No Accounts tab: these open from an account card on Home.</p>
+<div class="grid3">
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
+<h4>What's on an account card</h4>
+<div class="legend2">
+<div><span class="ib sm" style="border-color:var(--line)"><svg class="ic"><use href="#pen"/></svg></span><span><b>Rename</b><small>Beside the name. Change what the account is called</small></span></div>
+<div><span class="chip c-ok">Browser sharing: On</span><span><small>The wallet may see this address. Choose the button to change sharing</small></span></div>
+<div><span class="chip c-off">Private: Off</span><span><small>Click to turn private receiving on. "✓ Private: On" when it is</small></span></div>
+<div><span class="ib"><svg class="ic"><use href="#cp"/></svg></span><span><b>Copy</b><small>Copies the address</small></span></div>
+<div><span class="ib"><svg class="ic"><use href="#qr"/></svg></span><span><b>Receive</b><small>Shows the QR code to give the person paying you</small></span></div>
+</div>
+</div></div><div class="cap"><em>7.1</em><b>Card guide</b>Every account action is on the card itself. This guide opens from "What's on a card?" under the cards; Copy and Receive also show their names in the first week (3.9). The secret key stays in Advanced (8.6), behind a scam check.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
+<h4>Turn on private receiving for Savings</h4>
+<p style="font-size:15px">You get a private address to share. Each payment to it lands in a new address that only you can link to Savings.</p>
+<p style="font-size:15px">To let senders find it, your browser wallet publishes it once. That's a normal request with a small fee, which you approve here.</p>
+<div class="btns"><div class="btn">Not now</div><div class="btn go">Turn on</div></div>
+</div></div><div class="cap"><em>7.2</em><b>Turn on private receiving</b>Creates the stealth profile; the cost and the extra approval are said before she starts.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
+<h4>Add an account</h4>
+<div class="opt sel"><b>Create a new one</b><small>Recommended</small></div>
+<div class="opt"><b>Bring one in from a key file</b><small>From another wallet, with that file's password</small></div>
+<div class="btns"><div class="btn">Cancel</div><div class="btn go">Next</div></div>
+</div></div><div class="cap"><em>7.3</em><b>Add account</b>New key or import.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
+<p class="more">‹ Back</p><h4>Find private payments</h4>
+<div class="card"><strong>Check in your browser wallet</strong><p>Open your account in StealthVault Wallet and choose Stealth payments → Scan → Check now.</p>
+<p>Latest scan block reported by your browser wallet: 12,254,211.</p>
+<details><summary>Set up automatic checks</summary><p>Open Receive for a registered account, tick Let this wallet scan for private payments and match the code in StealthVault.</p></details></div>
+<p class="more" style="margin-top:10px">Paste a scan request</p>
+</div></div><div class="cap"><em>7.4</em><b>Find private payments</b>The extension shows scan progress and the last successful check. The desktop shows the most recent reported scan block and offers manual scanning.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="0"><div class="screen">
+<h4>Show Savings in your browser wallet?</h4>
+<p style="font-size:15px">Your browser wallet will see this account's address so you can pay from it. It still can't spend anything without you approving here.</p>
+<div class="who"><span class="id c"></span><div><b>Savings</b><small>0x9b07 21Ae … 4c3D 1803</small></div></div>
+<div class="btns"><div class="btn">Not now</div><div class="btn go">Show it</div></div>
+</div></div><div class="cap"><em>7.5</em><b>Share an account</b>After Add account (7.3). On a card the same choice opens from "Browser sharing: Off" (3.17). Choosing Share immediately changes it to "Browser sharing: On".</div></div>
+</div>
+</div>
+
+<div class="group">
+<h2>8. Settings</h2>
+<div class="grid3">
+<div class="mock"><div class="win" data-c="on" data-n="2"><div class="screen">
+<h4>Settings</h4>
+<div class="list">
+<div>Network<i>Test money ›</i></div>
+<div>Appearance<i>Match computer ›</i></div>
+<div>Browser wallet<i>On ›</i></div>
+<div>Lock itself after<i>10 minutes ›</i></div>
+<div>Fee safety limit<i>Normal ›</i></div>
+<div>Backup<i>Google Drive · today ›</i></div>
+<div>Change password<i>›</i></div>
+<div>Advanced<i>›</i></div>
+</div>
+</div></div><div class="cap"><em>8.1</em><b>Settings</b>Eight rows, plain values. "Browser wallet" opens 3.10, whose ‹ Back returns here. "About" (8.9) is at the bottom.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="2"><div class="screen">
+<h4>Lock itself after</h4>
+<div class="opt">5 minutes</div>
+<div class="opt sel"><b>10 minutes</b><small>Recommended</small></div>
+<div class="opt">30 minutes</div>
+<div class="opt">1 hour</div>
+<div class="opt"><b>Never</b><small>Anyone using this computer could approve payments. Click Lock when you step away.</small></div>
+</div></div><div class="cap"><em>8.2</em><b>Auto-lock</b>Choose the time or turn it off. Also locks when the computer sleeps, unless set to Never.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="2"><div class="screen">
+<h4>Fee safety limit</h4>
+<p style="font-size:15px">Payments with higher fees are stopped before you see them.</p>
+<div class="opt sel"><b>Normal</b><small>Fine for everyday payments</small></div>
+<div class="opt"><b>Higher</b><small>For busy times on the network</small></div>
+<div class="opt"><b>Custom</b><small>For experts</small></div>
+</div></div><div class="cap"><em>8.3</em><b>Fee limit</b>Replaces <code>maxGas</code> and <code>maxFeePerGasGwei</code>. Changing it is never offered on a stopped request.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="2"><div class="screen">
+<p class="more">‹ Settings</p><h4>Backup</h4>
+<div class="alert g"><strong>Backup is up to date</strong>Last saved today at 2:14 PM.</div>
+<div class="rows"><div><span>Backup folder<br><b>Google Drive</b></span><span class="btn">Change folder</span></div></div>
+<details><summary>File details</summary><code>/Volumes/Google Drive/StealthVault-example.lvault</code></details>
+<button class="sw" type="button" tabindex="-1" style="margin-top:12px"><span><b>Update after every change</b></span><span class="toggle on"></span></button>
+<div class="btns one"><div class="btn go">Back up now</div></div>
+</div></div><div class="cap"><em>8.4</em><b>Backup</b>Home turns amber when the copy is old or the folder is gone. Restore is 1.7.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="2"><div class="screen">
+<h4>Change password</h4>
+<div class="lab">Current password</div><div class="field">•••••••• <span>Show</span></div>
+<div class="lab">New password</div><div class="field">•••••••••••••• <span>Show</span></div>
+<div class="alert n">Your Google Drive copy is updated to the new password. Copies you saved anywhere else still open with the old one, so delete them.</div>
+<div class="btns"><div class="btn">Cancel</div><div class="btn go">Change</div></div>
+</div></div><div class="cap"><em>8.5</em><b>Change password</b>Same rules as 1.2; new password typed twice on the next step.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="2"><div class="screen">
+<h4>Advanced</h4>
+<div class="list">
+<div><span>Where the file is<small>~/Library/Application Support/…</small></span><i>›</i></div>
+<div>Check the file is healthy<i>›</i></div>
+<div>Delete old history<i>›</i></div>
+<div>Remove from this computer<i>›</i></div>
+<div style="color:var(--bad)">Show secret key<i>›</i></div>
+</div>
+</div></div><div class="cap"><em>8.6</em><b>Advanced</b>Verify, history clear, retire a computer, export. Remove asks for a recent backup first.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="2"><div class="screen">
+<h4>Stop. Is someone asking you to do this?</h4>
+<div class="alert d"><strong>Anyone who sees your secret key can take all the money in that account.</strong>Nobody from StealthVault, a bank or support will ever ask for it.</div>
+<p style="font-size:15px">If someone on the phone or in a message told you to come here, close this and hang up.</p>
+<div class="btns"><div class="btn go">Close, I'm safe</div><div class="btn" style="opacity:.5">Continue in 30 s</div></div>
+</div></div><div class="cap"><em>8.7</em><b>Show secret key</b>30-second wait, then password again, then the account picker. Exports today's key file.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="2"><div class="screen">
+<h4>Network</h4>
+<div class="opt sel"><b>Test money</b><small>Sepolia. Coins with no value, for practice.</small></div>
+<div class="opt"><b>Real money</b><small>Ethereum. Mistakes cost real money.</small></div>
+<p style="font-size:15px">Your browser wallet switches with it. Requests for the other network are stopped.</p>
+</div></div><div class="cap"><em>8.8</em><b>Test or real</b>Same accounts on both; balances, History and prices are kept per network. The same switch sits in the top strip of every screen (3.18). Switching to Real asks for the password and turns the strip blue (see 3.4). Real money comes after Sepolia; DESIGN is Sepolia-only today.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="2"><div class="screen">
+<h4>About StealthVault</h4>
+<div class="rows"><div><span>This app</span><b>1.4.0</b></div><div><span>Browser wallet</span><b>1.5.2</b></div></div>
+<div class="alert w"><strong>An update is available: 1.5.0</strong>Your browser wallet told us. StealthVault can't download it itself.</div>
+<ol class="ol"><li>In Chrome, open the StealthVault download page.</li><li>Install it over this one. Your accounts and History stay.</li></ol>
+</div></div><div class="cap"><em>8.9</em><b>Updates</b>The operating system checks the installer's signature. When versions are too far apart to work, Home shows this as an amber banner.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="2"><div class="screen">
+<h4>The backup was changed on another computer</h4>
+<p style="font-size:15px">The copy in Google Drive is newer than this StealthVault (Dec 3, 9:10 AM).</p>
+<div class="alert w"><strong>Use StealthVault on one computer at a time.</strong>Nothing was overwritten.</div>
+<div class="btns"><div class="btn">Decide later</div><div class="btn go">Open the newer copy</div></div>
+</div></div><div class="cap"><em>8.10</em><b>Backup conflict</b>Each save carries a counter, and StealthVault never writes over a copy newer than its own. Backups pause until she chooses.</div></div>
+
+<div class="mock"><div class="win" data-c="on" data-n="2"><div class="screen">
+<h4>Appearance</h4>
+<button class="opt sel" type="button" data-theme-set="auto"><b>Match this computer</b><small>Light by day, dark at night if your computer does that. Recommended</small></button>
+<button class="opt" type="button" data-theme-set="light"><b>Light</b><small>Dark text on white</small></button>
+<button class="opt" type="button" data-theme-set="dark"><b>Dark</b><small>Light text on dark grey</small></button>
+<p class="note" style="color:var(--winmute);margin:6px 0 0">Try it: this whole page switches too.</p>
+</div></div><div class="cap"><em>8.11</em><b>Appearance</b>Follows the computer unless she picks one. Both themes keep the same meaning colours (green go, amber attention, red danger, grey off) and pass contrast. The amber test strip and blue real strip stay distinct in both, and the QR card stays white in dark mode so phones can scan it.</div></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="wrap">
+<h2>Words to change</h2>
+<div class="scroll" style="margin-top:14px">
+<table class="stack">
+<thead><tr><th>Today</th><th>Say instead</th></tr></thead>
+<tbody>
+<tr><td data-l="Today">unlock / lock vault</td><td data-l="Say">Open / Lock</td></tr>
+<tr><td data-l="Today">vault, vault file</td><td data-l="Say">StealthVault, StealthVault's file</td></tr>
+<tr><td data-l="Today">WalletChan, extension, wallet</td><td data-l="Say">your browser wallet (StealthVault Wallet only when pointing at its icon)</td></tr>
+<tr><td data-l="Today">listening on / off</td><td data-l="Say">Accept requests from my browser wallet</td></tr>
+<tr><td data-l="Today">sign, approve, type code</td><td data-l="Say">Send / Swap / Sign in / Don't send</td></tr>
+<tr><td data-l="Today">envelope, JSON</td><td data-l="Say">a request from your browser wallet</td></tr>
+<tr><td data-l="Today">nonce, gas, gwei, tip</td><td data-l="Say">Fee, at most X ETH (details folded)</td></tr>
+<tr><td data-l="Today">chain ID 11155111, Sepolia</td><td data-l="Say">Test money only · not real</td></tr>
+<tr><td data-l="Today">stealth address / meta-address / scan</td><td data-l="Say">Private address / Receive → Private / Find private payments</td></tr>
+<tr><td data-l="Today">permit, approve(spender)</td><td data-l="Say">Lets a website take your [token]</td></tr>
+<tr><td data-l="Today">export, verify, history clear</td><td data-l="Say">Show secret key / Check the file is healthy / Delete old history</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap grid2">
+<div>
+<h2>What the back end would need</h2>
+<p class="note" style="margin-top:8px">No code changed. Notes for P7 and P10, plus extension work.</p>
+<ol class="pri">
+<li><b>Connection status in <code>/api/status</code></b>Listening on/off, manifest installed, last check-in time from the relay, so the Browser wallet button can show all five states. The switch starts On for a new vault (DESIGN decision to confirm).</li>
+<li><b>Requests wait while locked</b>The app keeps listening while locked; a request waits up to 5 minutes and shows on the lock screen. If the app isn't running, the relay still never starts it; the extension shows 5.2 and retries. Changes DESIGN §17.2.</li>
+<li><b>Countdown stays in the window</b><code>POST /api/approve</code> goes out only at 0 or on Send now. Pauses while the window is in the background; Lock, closing, or the request ending cancels. Replaces "Approve enabled after ~1 s" in §17.2; the 1-second click guard stays for every new screen.</li>
+<li><b>Status back from the extension</b>After broadcasting, the extension reports: sent (transaction hash), arrived (block, time), final (finalized checkpoint), failed (reverted: fee paid), not sent (rejected or dropped), replaced or cancelled (by which hash). StealthVault checks the reported hash against the bytes it signed; the rest is shown as "your browser wallet says". Updates are appended to the History record and never change what was signed. No report for 20 minutes shows 6.9.</li>
+<li><b>Speed up and cancel</b>The extension builds a same-nonce replacement; the vault recognises a nonce held by a still-pending signed transaction and shows 6.5 or 6.6 instead of the duplicate warning. Policy must allow that replacement.</li>
+<li><b>Choosing who pays</b>Extension: a "Pay from" picker on its send screen (5.9), listing shared accounts and their private addresses. Vault: a refusal code asking the extension to rebuild the same payment from a chosen account (4.20); the extension rebuilds with that account's nonce, fee and balance, resubmits, and the review marks it "Redone from …". The vault never edits a request.</li>
+<li><b>Accounts shared with the extension</b>The card shows the saved permission. When balances are missing, a recent wallet account list tells the user whether to add the account or wait for balances. Without a recent list, ask them to open StealthVault Wallet.</li>
+<li><b>Network setting, synced</b>Test or Real per vault, sent to the extension on connect; requests for the other chain refused with a plain code. Balances, History and prices kept per network. Mainnet itself is later work.</li>
+<li><b>Version handshake</b><code>ping</code> carries app and protocol versions; the extension reports the newest desktop version it knows, for 5.8 and 8.9.</li>
+<li><b>Backup counter and restore re-check</b>A save counter in the copy so a newer copy is never overwritten (8.10); after restore, re-scan announcements since the copy's date.</li>
+<li><b>More review checks</b>Look-alike recipient (same start and end as a known address, different middle); private-to-own-account transfers; permission classification (exact, short, known spender vs anything else); request age for 4.19; private addresses with tokens but no ETH.</li>
+<li><b>Private payment steps in order</b>The extension asks for step N+1 only after step N arrived; the vault tracks the steps as one record.</li>
+<li><b>Bring the window forward</b>"Show StealthVault" in 5.1 asks the app to raise its window; only on the user's click.</li>
+<li><b>Duplicates and the waiting list</b>Flag a request matching one approved in the last 10 minutes (same to, value, data); expose the queue for 4.15 and a "refuse all".</li>
+<li><b>Permit detection</b>Decode typed data and token approvals into "can take X of token Y, until Z" so 4.6 is only shown for plain messages.</li>
+<li><b>Find private payments</b>The extension’s Scan now starts at the latest Sepolia block and works back up to 7 days. After registration, “Let this wallet scan for private payments” offers a one-time viewing-key pairing. Compare the code in both windows and allow in StealthVault. The unlocked wallet then checks finalized payments locally. Reopen Receive or Scan to recover or cancel a pending pairing. Scan shows the last successful check, range, errors, and Pause or Resume. Turning off removes the key even with Sepolia disabled. Older payments can be searched explicitly.</li>
+<li><b>Balances from the extension, prices only on real networks</b>A one-way message: balances per address, the time, and USD prices except on test networks. Never part of a review or the approval digest; kept in memory, cleared on Lock. Needs <code>vault/docs/ENVELOPE.md</code> and DESIGN updates.</li>
+<li><b>QR codes drawn locally</b>A small QR encoder, vendored in the webview or a Go library (a new dependency, so it needs approval).</li>
+<li><b>Backup and restore through a folder</b>Remember the folder, find cloud-synced folders by local path only, write atomically, optionally after every save, re-encrypt the copy on password change, and find copies there on a new computer. The sync app uploads; StealthVault never does.</li>
+<li><b>Settings</b>Auto-lock time including Never and lock on sleep; <code>getAccounts</code> consent once per computer, account by account, answering with only the ticked accounts (today once per session); lock reason for 2.4 and 2.5; "Remove from this computer".</li>
+<li><b>Also</b>Structured review with severity covered by the approval digest; refusal codes; nicknames; first-time-recipient flag; auto-create the first account; secret-key export behind the 8.7 wait.</li>
+</ol>
+</div>
+<div>
+<h2>Rules every screen follows</h2>
+<ol class="pri">
+<li><b>Always visible</b>The Browser wallet button and Lock sit in the same place on every screen, never in a menu.</li>
+<li><b>Colour plus words</b>Each state has its own text and outline, for colour-blind users.</li>
+<li><b>Lock hides everything, loses nothing</b>While locked nothing can be approved. Waiting requests stay waiting; a running countdown is cancelled.</li>
+<li><b>Off means off</b>With the switch off the relay answers "not accepting requests" at once, the browser wallet says so in plain words (5.10), and Home shows one grey line with Turn on.</li>
+<li><b>Click to send, 15 seconds to cancel</b>Cancel is the big focused button. Saying no is one click.</li>
+<li><b>No surprises under the mouse</b>New requests arrive as a banner. Buttons ignore clicks for 1 second after any screen appears.</li>
+<li><b>Which window, always</b>Chrome says when to look at StealthVault, and StealthVault says when to look at Chrome.</li>
+<li><b>Say who said it</b>"Checked" only for what StealthVault verified itself. Arrivals, balances and prices say "your browser wallet says".</li>
+<li><b>Big and labelled</b>16 px text minimum in the real app, 44 px buttons, a word on every icon.</li>
+<li><b>Test and real never look alike</b>Amber "Test money" strip and a fixed $0.00 · Testnet value under each account name; blue "Real money" strip with prices. The Switch button lives in that strip; going to Real asks for the password.</li>
+<li><b>Grandma test</b>Three people over 70, no instructions: set up, receive, approve a send, refuse the scam, restore on a second computer, lock.</li>
+</ol>
+</div>
+</div>
+</section>
+
+<script>
+{
+const setTheme=v=>{const r=document.documentElement;if(v==="auto")delete r.dataset.theme;else r.dataset.theme=v;document.querySelectorAll("[data-theme-set]").forEach(b=>{const on=b.dataset.themeSet===v;if(b.classList.contains("opt"))b.classList.toggle("sel",on);else b.setAttribute("aria-pressed",String(on))})};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-theme-set]");if(b)setTheme(b.dataset.themeSet)});
+const P={on:["p-on","Browser wallet: On"],wait:["p-wait","Open Chrome"],off:["p-off","Browser wallet: Off"],lock:["p-lock","Unlock to approve"],setup:["p-setup","Set up browser wallet"]};
+const TABS=[["Home","home"],["History","clk"],["Settings","gear"]];
+const lockSvg=k=>`<svg class="ic" aria-hidden="true"><use href="#${k}"/></svg>`;
+const g4=a=>"0x"+a.slice(2).match(/.{4}/g).join(" "),sh=a=>{const p=g4(a).split(" ");return p.slice(0,2).join(" ")+" … "+p.slice(-2).join(" ")};
+const ACC_A="0x12a4E0c9B1f6d3A87c5e2F04b9D1a6C3e8F277e0",ALICE="0x8f3C5b7A0e19D2c4F6a8B3e5D7c9A1b2E4f691aB";
+const PA=[["p1","Private address 1","0x7c219e0A4d3B8f61C2e5A07d9B13cE4f3B5da90F","0.2 ETH","Nov 20",""],["p2","Private address 2","0x51aD0c7E9f2B4a6813dC5e70B9a2F4c1e8D30b6C","15 USDC","Nov 26","",1],["p3","Private address 3","0xE04b7A19c3D58f2e6B0a91C4d7E3f5A28b6C1d97","20 USDC","Nov 28","Dec 1"]];
+const ACC={A:{n:"My main account",id:"a",addr:ACC_A,own:{ETH:.62},np:3,priv:true,shared:true},B:{n:"Savings",id:"c",addr:"0x9b0721Ae5C3f8d14E67a20B9c4D1e8F34c3D1803",own:{ETH:.2,USDC:120},np:0,priv:false,shared:false}};
+const TOK={ETH:[3100,"var(--eth)","Ξ"],USDC:[1,"var(--usdc)","$"]},PH={p1:{ETH:.2},p2:{USDC:15},p3:{}};
+const META=(()=>{let h=0x5eed1234,s="";while(s.length<116){h^=h<<13;h^=h>>>17;h^=h<<5;s+=(h>>>0).toString(16).padStart(8,"0")}return "st:eth:0x02f18a3c"+s.slice(0,116)+"51d79c4e"})();
+const add=(t,h)=>{for(const k in h)t[k]=(t[k]||0)+h[k];return t};
+const privH=k=>k==="A"?PA.reduce((t,p)=>add(t,PH[p[0]]),{}):{};
+const hold=k=>add(add({},ACC[k].own),privH(k));
+const usd=h=>Object.keys(h).reduce((s,t)=>s+h[t]*TOK[t][0],0);
+const money=n=>"$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const amt=n=>String(+n.toFixed(4));
+const tb=t=>`<span class="tb" style="background:${TOK[t][1]}" aria-hidden="true">${TOK[t][2]}</span>`;
+
+function rv(o){
+  const p=o.from==="p1",sv=o.from==="B",fa=p?PA[0][2]:sv?ACC.B.addr:ACC_A,hash=p?"0x3b90c1e47a2d58f60b93e1c7d4a25f8e06b7c39d1e4a82f5c60b7d93a1e5f2c8":"0x7d1e93a0b4c25f8e61d70a3c9b2e48f5a61c07d39e8b24f1a5c60d73e9b1c04a";
+  const from=p?`<span class="id p"></span><div><b>Private address 1</b> <span class="tagS t-new">of My main account</span><small class="mono">${g4(fa)}</small></div>`:`<span class="id ${sv?"c":"a"}"></span><div><b>${ACC[sv?"B":"A"].n}</b><small class="mono">${g4(fa)}</small></div>`;
+  const chg='<button class="sbtn" type="button" data-act="from" style="margin-left:auto">Change</button>';
+  const row=(l,v,h,m)=>`<div><span>${l}</span><b${m?' class="mono"':""}>${v}</b><small>${h}</small></div>`;
+  const det='<div class="det"><h5>Who</h5>'+
+   row("From",g4(fa),p?"Private address 1, controlled by My main account. Checked: its key comes from that account’s private profile.":(sv?"Savings":"My main account")+", an account in StealthVault.",1)+
+   row("To",g4(ALICE),"Alice, a name you saved. You have sent here 2 times.",1)+
+   '<h5>Money</h5>'+
+   row("Amount","0.05 ETH","50,000,000,000,000,000 wei")+
+   row("Fee, at most","0.00042 ETH","21,000 gas × 20 gwei. The real fee is usually lower.")+
+   row("Tip to the network","1.5 gwei per gas","Already inside the fee above")+
+   row("Total, at most","0.05042 ETH","Amount + fee")+
+   '<h5>Technical</h5>'+
+   row("Network","Test network (Sepolia)","Chain ID 11155111. Test money only, not real.")+
+   row("Kind","Plain ETH transfer","EIP-1559 transaction, no contract data")+
+   row("Transaction number",p?"0":"14",p?"Nonce: this private address’s first transaction":"Nonce: this account’s 15th transaction")+
+   row("Fee safety limit","Within your limit","Up to 1,000,000 gas and 50 gwei per gas (Normal)")+
+   row("Signing hash",g4(hash),"The exact fingerprint that gets signed",1)+
+   '<button class="sbtn" type="button">Copy technical review</button></div>';
+  const b=o.proto?'<button class="btn" id="pNo" type="button">Don’t send</button><button class="btn go" id="pSend" type="button">Send…</button>':o.dup?'<div class="btn bad">Don’t send</div><div class="btn">Send again…</div>':'<div class="btn">Don’t send</div><div class="btn go">Send…</div>';
+  return (o.q?'<span class="queue">1 of 3 waiting · See all</span>':"")+
+   (o.dup?'<div class="alert w" style="margin-top:0"><strong>Did you click Send twice?</strong>This is the same as a payment you approved 1 minute ago.</div>':"")+
+   '<h4>Your browser wallet wants to send money</h4><div class="big">0.05 ETH</div>'+
+   `<div class="ft"><span class="ftl">From</span><div class="who">${from}${chg}</div><span class="ftl">To</span><div class="who"><span class="id d"></span><div><b>Alice</b><small class="mono">${g4(ALICE)}</small></div></div></div>`+
+   '<div class="rows"><div><span>Fee, at most</span><b>0.00042 ETH</b></div><div><span>Total, at most</span><b>0.05042 ETH</b></div></div>'+
+   '<div class="ok">Checked: this is exactly what will be signed.</div>'+
+   (o.note?`<div class="alert n">${o.note}</div>`:"")+
+   `<details class="alld" data-k="det"${o.open?" open":""}><summary class="more">Show all details</summary>${det}</details>`+
+   `<div class="btns" style="margin-top:4px">${b}</div>`;
+}
+function banner(kind){
+  if(kind==="off")return `<div class="alert n nb"><span>Your browser wallet can't send payments here.</span><button class="btn" type="button" data-act="on">Turn on</button></div>`;
+  if(kind==="wait")return `<div class="alert w"><strong>Open Chrome</strong>Then click the StealthVault Wallet icon.</div>`;
+  if(kind==="req")return `<div class="alert g nb"><span><strong>New request from your browser wallet</strong>Send 0.05 ETH to Alice</span><button class="btn go" type="button" data-act="review">Review</button></div>`;
+  if(kind==="way")return `<div class="alert n"><strong>0.05 ETH to Alice is on its way</strong>Approved 2:14 PM. Your browser wallet is sending it.</div>`;
+  if(kind==="arr")return `<div class="alert g nb"><span><strong>Arrived at Alice · 2:14 PM</strong>0.05 ETH. Your browser wallet says.</span><button class="btn" type="button" data-act="dismiss">OK</button></div>`;
+  return "";
+}
+function total(price,empty){
+  if(empty)return `<div class="tot"><div class="lbl"><span>Total of all accounts</span></div><div class="sum t">Nothing here yet</div><p style="margin:0;font-size:15px">To get money, click <b>Receive</b> on an account and show the code to the person paying you. It shows here once your browser wallet sees it arrive.</p></div>`;
+  const all=add(add({},hold("A")),hold("B")),ks=Object.keys(all);
+  const hint='<p class="hint">Your browser wallet says, 12 minutes ago. Private payments last checked today.</p>';
+  if(!price){
+    const by=t=>["A","B"].map(k=>{const v=hold(k)[t];return v?ACC[k].n+" "+amt(v):""}).filter(Boolean).join(" · ");
+    return `<div class="tot"><div class="lbl"><span>Total of all accounts</span><span class="tagS t-warn">Test coins · no real value</span></div><div class="sum t">${ks.map(k=>amt(all[k])+" "+k).join(" + ")}</div>${ks.map(k=>`<div class="tok">${tb(k)}<span><b>${k}</b><small>${by(k)}</small></span><b>${amt(all[k])}</b></div>`).join("")}${hint}</div>`}
+  const tv=usd(all),pc=k=>Math.round(all[k]*TOK[k][0]/tv*100);
+  return `<div class="tot"><div class="lbl"><span>Total of all accounts</span><span>Prices from your browser wallet</span></div><div class="sum">${money(tv)}</div><div class="mix" role="img" aria-label="${ks.map(k=>k+" "+pc(k)+"%").join(", ")}">${ks.map(k=>`<i style="flex:${all[k]*TOK[k][0]};background:${TOK[k][1]}"></i>`).join("")}</div><div class="tg">${ks.map(k=>`<div>${tb(k)}<span><small>${k} · ${amt(all[k])}</small><b>${money(all[k]*TOK[k][0])}</b><em>${pc(k)}%</em></span></div>`).join("")}</div>${hint}</div>`;
+}
+function holdings(k,price){
+  const m=ACC[k].own,p=privH(k),h=hold(k),f=v=>v?amt(v):"–";
+  return `<table class="ht"><thead><tr><th>Token</th><th>Ready to spend</th><th>In private addresses</th>${price?"<th>Value</th>":""}</tr></thead><tbody>${Object.keys(h).filter(t=>h[t]>0).map(t=>`<tr><td><span>${tb(t)}${t}</span></td><td>${f(m[t])}</td><td>${f(p[t])}</td>${price?`<td>${money(h[t]*TOK[t][0])}</td>`:""}</tr>`).join("")}</tbody></table>`;
+}
+const LB={cp:"Copy",qr:"Receive",pen:"Rename",web:"Browser",eye:"Private"};let uid=0;
+function dash(st,open,proto,opt){
+  const o=k=>open[k]?" open":"",price=!!opt.price;
+  const pa=PA.map(p=>`<details class="pa" data-k="${p[0]}"${o(p[0])}><summary><span class="id p"></span><span><b>${p[1]}</b><small class="mono">${sh(p[2])}</small></span><span class="tagS ${p[5]?"t-spent":p[6]?"t-warn":"t-new"}">${p[5]?"Spent":(p[6]?"Needs ETH":p[3])}</span></summary><div class="more-d"><span class="mono" style="color:var(--winink);overflow-wrap:anywhere">${g4(p[2])}</span><p style="margin:8px 0 0">Received ${p[3]} on ${p[4]}. ${p[5]?"Spent on "+p[5]+", see History.":p[6]?"It has no ETH to pay the network fee, so it can't be moved yet.":"Not spent yet. To spend it, pick it as the account to pay from in your browser wallet."}</p>${p[6]?'<button class="sbtn" type="button" style="margin-top:8px">What can I do?</button>':""}</div></details>`).join("");
+  const card=(k,body)=>{const a=ACC[k],h=hold(k),val=opt.empty?'<b class="s">No positive balances reported</b>':price?`<b>${money(usd(h))}</b>`:Object.keys(h).filter(t=>h[t]>0).map(t=>`<b class="s">${amt(h[t])} ${t}</b>`).join("");
+    const pop=(p,html)=>`<div class="pop" data-p="${p}"${open["pop"+k+"-"+p]?"":" hidden"}>${html}</div>`;
+    const ibt=(act,icon,tip,p,cls)=>{const x=p&&open["pop"+k+"-"+p];return `<button class="ib${cls?" "+cls:""}${open["tip"+k+"-"+icon]?" show":""}" type="button" data-act="${act}" data-k="${k}"${p?` data-p="${p}" aria-expanded="${!!x}"`:""} data-tip="${tip}" aria-label="${tip}">${lockSvg(icon)}<span class="lb">${LB[icon]}</span></button>`};
+    const chip=(p,cls,text,tip)=>`<button class="chip ${cls}" type="button" data-act="pop" data-k="${k}" data-p="${p}" aria-expanded="${!!open["pop"+k+"-"+p]}" title="${tip}">${text}</button>`;
+    const chips=`<div class="chips">${chip("share",a.shared?"c-ok":"c-off",a.shared?"Browser sharing: On":"Browser sharing: Off",a.shared?"Change sharing for this address":"Share this address with your wallet")}${chip("priv",a.priv?"c-ok":"c-off",a.priv?"✓ Private: On":"Private: Off",a.priv?"Private receiving is on":"Click to turn on private receiving")}</div>`;
+    const adr=`<div class="adr-row"><small class="mono">${sh(a.addr)}</small>${ibt("copy","cp","Copy address")}${ibt("recv","qr","Receive: show the QR code")}</div>`;
+    const tools=`<button class="chev" type="button" data-act="tgl" data-k="${k}" aria-expanded="${!!open[k]}" aria-label="Show holdings and private addresses"></button>`;
+    const pops=pop("rename",`<label class="lab" for="rn-${k}-${uid}">Name</label><input class="inp" id="rn-${k}-${uid}" value="${a.n}"><div class="btns"><button class="btn" type="button" data-act="cancel" data-k="${k}">Cancel</button><button class="btn go" type="button" data-act="save" data-k="${k}">Save</button></div>`)+
+      pop("share",a.shared?`<b>You’ve allowed your browser wallet to see this address.</b><p>Stopping sharing removes the address from future requests. The wallet can keep an address you already added.</p><button class="sbtn" type="button" data-act="unshare" data-k="${k}">Stop sharing</button>`:`<b>Share this account’s address?</b><p>It will see this account's address. It still can't spend anything without you approving here.</p><button class="btn go" type="button" data-act="share" data-k="${k}">Share with browser wallet</button>`)+
+      pop("priv",a.priv?`<b>Private receiving is on.</b><p>Pick “Private” when you click Receive. ${a.np} private addresses so far.</p><button class="sbtn" type="button" data-act="privoff" data-k="${k}">Turn off</button>`:`<b>Private receiving is off.</b><p>Turn it on to get payments nobody can link to you. Your browser wallet publishes it once, with a small fee you approve here.</p><button class="btn go" type="button" data-act="privon" data-k="${k}">Turn on</button>`);
+    return `<div class="acct${open[k]?" open":""}${opt.learn?" learn":""}" data-k="${k}"><div class="ahead"><span class="id ${a.id}"></span><span><span class="nm"><b>${a.n}</b>${ibt("pop","pen","Rename","rename","sm")}</span>${price?"":'<span class="cnt">$0.00 · Testnet</span>'}<span class="cnt">${a.np?a.np+" private addresses":"No private addresses"}</span>${opt.way&&k==="A"?'<span class="cnt" style="color:var(--warn)">0.05 ETH on its way</span>':""}</span><span class="val">${val}</span><div class="card-controls">${adr}${chips}</div>${tools}</div>${pops}<div class="body">${opt.empty?"":holdings(k,price)}${body}</div></div>`};
+  uid++;
+  const cards=opt.empty?card("A",'<p style="margin:10px 0 0;font-size:15px">Nothing has arrived yet.</p>'):
+    card("A",`<div class="lab" style="margin-top:6px">Private addresses it controls</div>${pa}`)+
+    card("B",`<p style="margin:10px 0 0;font-size:15px">${ACC.B.priv?"No private payments yet.":"Private receiving is off, so there are no private addresses."}</p>`);
+  return banner(opt.banner||"")+total(price,opt.empty)+cards+
+  `<div class="btns"><button class="btn" type="button">+ Add account</button><button class="btn" type="button">Find private payments</button></div><p class="more" style="margin:10px 0 0">What's on a card?</p>`;
+}
+function panel(st,proto){
+  const on=st!=="off",seen=st==="on"?"2 minutes ago":on?"Not yet. Open Chrome":"–";
+  return `<div class="rhd bk"><button class="ab" type="button" data-act="close" aria-label="Back">‹ Back</button><h4>Browser wallet</h4></div>`+
+  `<button class="sw" type="button" data-act="sw" role="switch" aria-checked="${on}"><span><b>Browser wallet: ${on?"On":"Off"}</b><small>${on?"Chrome can send you payments to approve. Nothing happens until you approve it here.":"Your browser wallet can't send payments here. Turn on to use it."}</small></span><span class="toggle${on?" on":""}"></span></button>`+
+  `<p class="ok n">Only Chrome on this computer — never the internet.</p>`+
+  `<div class="rows"><div><span>Last seen</span><b>${seen}</b></div></div>`+
+  `<div class="lab" style="margin-top:12px">Accounts it can see</div>`+
+  ["A","B"].map(k=>{const a=ACC[k];return `<label class="pk"><input type="checkbox" data-shr="${k}"${a.shared?" checked":""}><span class="id ${a.id}"></span><span><b>${a.n}</b><small class="mono">${sh(a.addr)}</small></span></label>`}).join("")+
+  `<p class="more" style="margin-top:12px">Set up again</p> <p class="more" style="margin:0 0 0 14px">Paste a request instead</p>`;
+}
+function qr(a){
+  const N=29;let h=2166136261;for(const c of a)h=Math.imul(h^c.charCodeAt(0),16777619);
+  const r=()=>{h^=h<<13;h^=h>>>17;h^=h<<5;return (h>>>0)/4294967296};
+  const fin=(x,y)=>{for(const[fx,fy]of[[0,0],[N-7,0],[0,N-7]]){const dx=x-fx,dy=y-fy;if(dx>=-1&&dx<=7&&dy>=-1&&dy<=7){if(dx<0||dy<0||dx>6||dy>6)return 0;const m=Math.max(Math.abs(dx-3),Math.abs(dy-3));return m===3||m<=1?1:0}}return -1};
+  let d="";
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){let v=fin(x,y);if(v<0)v=Math.abs(x-14)<=4&&Math.abs(y-14)<=4?0:(x===6||y===6)?(x+y+1)%2:r()<.5?1:0;if(v)d+=`M${x} ${y}h1v1h-1z`}
+  return `<svg viewBox="-1 -1 ${N+2} ${N+2}" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}" fill="#000"/></svg>`;
+}
+function fromPick(cur){
+  return `<div class="rhd"><h4>Pay from which account?</h4><button class="ab" type="button" data-act="close">${lockSvg("x")}Back</button></div><p style="font-size:15px">Your browser wallet will redo this payment from the account you pick and send it back here. Nothing is signed until you approve it.</p>`+
+  ["A","B"].map(k=>{const a=ACC[k],m=a.own;return `<button class="opt${k===cur?" sel":""}" type="button" data-act="pick" data-k="${k}"><span style="display:flex;gap:10px;align-items:center"><span class="id ${a.id}" style="width:30px;height:30px"></span><span><b>${a.n}${k===cur?" (paying now)":""}</b><small>Ready to spend: ${Object.keys(m).map(t=>amt(m[t])+" "+t).join(" · ")}${a.shared?"":". Not in your browser wallet yet: picking it shares it."}</small></span></span></button>`}).join("")+
+  `<p class="note" style="color:var(--winmute);margin:6px 0 0">To pay from a private address, choose it in your browser wallet.</p>`;
+}
+const hdr=t=>`<div class="rhd"><h4>${t}</h4><button class="ab" type="button" data-act="close">${lockSvg("x")}Close</button></div>`;
+function rchoose(k){
+  return hdr("Receive to "+ACC[k].n)+`<p style="font-size:15px">How should people pay you?</p>`+
+  `<button class="opt" type="button" data-act="qr" data-k="${k}"><b>Normal address</b><small>Easiest. Works with every wallet and exchange. Anyone can look up what this address holds.</small></button>`+
+  `<button class="opt" type="button" data-act="qr" data-k="${k}st"><b>Private address</b><small>Nobody can link the payment to you. The sender's wallet must support private payments. Found for you while Chrome is connected.</small></button>`;
+}
+function recv(k){
+  const st=k.endsWith("st"),acc=ACC[k[0]],a=st?META:acc.addr;
+  const code=`<div class="qr" role="img" aria-label="QR code for ${acc.n}">${qr(a)}<span class="id ${acc.id}"></span></div>`;
+  let body;
+  if(st){const g=a.slice(9).match(/.{4}/g);body=`<p class="rsub">For ${acc.n}. Every payment to it lands in a new private address only you can link to this account.</p><div class="rq">${code}</div><div class="chunks w">st:eth:0x${g.map((c,i)=>i===0||i===g.length-1?`<b>${c}</b>`:c).join(" ")}</div>`}
+  else{const g=a.slice(2).match(/.{4}/g),rows=[];for(let i=0;i<g.length;i+=2)rows.push(g.slice(i,i+2).join(" "));rows[0]="0x"+rows[0];const l=rows.length-1;
+    body=`<p class="rsub">${acc.n}</p><div class="rq">${code}<div class="chunks">${rows.map((r,i)=>i===0||i===l?`<b>${r}</b>`:r).join("<br>")}</div></div><p class="rsub" style="margin-top:12px">Check the bold start and end match on the sender's screen.</p>`}
+  return hdr(st?"Receive privately":"Receive")+body+`<button class="lnk" type="button" data-act="copyfull">${lockSvg("cp")}Copy address</button>`;
+}
+
+document.querySelectorAll("[data-rv]").forEach(el=>{const v=el.dataset.rv;el.innerHTML=rv({q:v==="q",open:v==="open",dup:v==="dup",from:v==="p1"?"p1":"A"})});
+document.querySelectorAll("[data-dash]").forEach(el=>{const open={};el.dataset.dash.split(" ").filter(Boolean).forEach(k=>open[k]=true);el.innerHTML=dash(open.off?"off":"on",open,false,{price:!!open.real,empty:!!open.empty,way:!!open.way,learn:!!open.learn,banner:open.req?"req":open.off?"off":open.way?"way":""})});
+function openModal(win,html,user){win.querySelectorAll(".modal").forEach(m=>m.remove());win.insertAdjacentHTML("beforeend",`<div class="modal"><div class="dlg" role="dialog" aria-modal="true">${html}</div></div>`);if(user){const c=win.querySelector(".modal [data-act=close]");if(c)c.focus({preventScroll:true})}}
+function netStrip(real,sw){return `<div class="net${real?" real":""}"><span>${real?"Real money · Ethereum":"Test money only · not real"}</span>${sw?`<button class="netsw" type="button" data-act="net" data-real="${real}">${real?"Switch to test":"Switch to real"}</button>`:""}</div>`}
+const netDlg=()=>`<div class="rhd"><h4>Switch to real money?</h4><button class="ab" type="button" data-act="close">${lockSvg("x")}Close</button></div><p style="font-size:15px">Same accounts, but payments move real money and can't be undone. The strip at the top turns blue, and your browser wallet switches too.</p><label class="lab">Password</label><input class="inp" type="password" placeholder="Your StealthVault password" aria-label="Password"><div class="btns"><button class="btn" type="button" data-act="close">Stay on test</button><button class="btn go" type="button" data-act="netgo">Switch to real</button></div>`;
+document.querySelectorAll("[data-netdlg]").forEach(el=>{el.innerHTML=dash("on",{},false,{});openModal(el.closest(".win"),netDlg())});
+document.querySelectorAll("[data-recv]").forEach(el=>{const v=el.dataset.recv;el.innerHTML=dash("on",{},false,{});openModal(el.closest(".win"),v.startsWith("choose:")?rchoose(v.slice(7)):recv(v))});
+document.querySelectorAll("[data-from]").forEach(el=>{el.innerHTML=fromPick(el.dataset.from)});
+document.querySelectorAll("[data-panel]").forEach(el=>{el.innerHTML=panel(el.dataset.panel,false)});
+document.querySelectorAll(".win[data-c]").forEach(w=>{
+  const c=w.dataset.c;
+  if(c==="ext"){w.classList.add("ext");w.insertAdjacentHTML("afterbegin",`<div class="bar"><span class="brand">${lockSvg("sh")}StealthVault Wallet</span><span class="xchip">in Chrome</span></div>`);return}
+  const real=w.dataset.net==="real";
+  let bar=netStrip(real,c!=="lock"&&c!=="none")+'<div class="bar"><span class="brand">'+lockSvg("sh")+'StealthVault</span>';
+  if(P[c])bar+=`<span class="pill ${P[c][0]}">${P[c][1]}</span>`;
+  if(c==="lock")bar+=`<span class="lockbtn is">${lockSvg("lk")}Locked</span>`;
+  else if(c!=="none")bar+=`<span class="lockbtn">${lockSvg("lk")}Lock</span>`;
+  w.insertAdjacentHTML("afterbegin",bar+"</div>");
+  if(w.dataset.n!==undefined)w.insertAdjacentHTML("beforeend",'<div class="tabs">'+TABS.map(([t,ic],i)=>`<span class="${i==+w.dataset.n?"on":""}">${lockSvg(ic)}${t}</span>`).join("")+"</div>");
+});
+
+const s={locked:false,on:true,chrome:true,price:false,view:"home",back:"home",rk:"A",from:"A",left:15,timer:0,open:{},pending:false,note:""};
+const BUSY=["count","review","from","redo"];
+const C=326.7,stop=()=>{clearInterval(s.timer);s.timer=0};
+const $=id=>document.getElementById(id);
+const pill=$("pPill"),lock=$("pLock"),scr=$("pScreen"),tabs=$("pTabs"),net=$("pNet"),tc=$("tChrome"),tr=$("tReq");
+function state(){return s.locked?"lock":!s.on?"off":s.chrome?"on":"wait"}
+function guard(id){const b=$(id);if(!b)return;b.disabled=true;setTimeout(()=>{b.disabled=false},1000)}
+function render(){
+  const st=state(),[cls,txt]=P[st];
+  pill.className="pill "+cls;pill.textContent=txt;pill.setAttribute("aria-label",txt+(s.locked?". Go to the password box":". Open browser wallet settings"));
+  lock.className="lockbtn"+(s.locked?" is":"");lock.innerHTML=lockSvg("lk")+(s.locked?"Locked":"Lock");lock.disabled=s.locked;
+  const tab=s.view==="conn"?s.back:["hist","set"].includes(s.view)?s.view:"home";
+  tabs.innerHTML=[["home","Home","home"],["hist","History","clk"],["set","Settings","gear"]].map(([v,t,ic])=>`<button type="button" data-tab="${v}" class="${v===tab?"on":""}"${v===tab?' aria-current="page"':""}>${lockSvg(ic)}${t}</button>`).join("");
+  tabs.hidden=s.locked;$("pNet").outerHTML=netStrip(s.price,!s.locked&&!BUSY.includes(s.view)).replace('<div class="net','<div id="pNet" class="net');
+  if(s.locked){scr.innerHTML=(s.pending?'<div class="alert g" style="margin-top:0"><strong>Your browser wallet is waiting</strong>A payment to approve. Type your password to see it.</div>':"")+'<div class="ctr"><div class="padlock">'+lockSvg("lk")+'</div><h4>Welcome back</h4><div class="field" style="text-align:left">•••••••• <span>Show</span></div><div class="btns one"><button class="btn go" id="pOpen" type="button">'+lockSvg("ul")+'Open</button></div><p class="note" style="margin-top:10px;color:var(--winmute)">Sample: any password opens it.</p></div>';
+    $("pOpen").onclick=()=>{s.locked=false;render()};return}
+  const ban=s.pending?banner("req"):"";
+  if(s.view==="from"){scr.innerHTML=fromPick(s.from);return}
+  if(s.view==="redo"){scr.innerHTML=`<h4>Asking your browser wallet to redo this from ${ACC[s.from].n}</h4><div class="prog"><div><span class="pd n"></span><span>Waiting for the new request<small>Usually a second or two</small></span></div></div><div class="alert n"><strong>The first request was refused. Nothing was signed.</strong>The new one comes back here for you to check.</div>`;return}
+  if(s.view==="review"){scr.innerHTML=rv({proto:true,note:s.note,open:s.open.det,from:s.from});
+    $("pNo").onclick=()=>{s.pending=false;s.view="refused";render()};
+    $("pSend").onclick=startCount;guard("pSend");return}
+  if(s.view==="count"){scr.innerHTML=`<div class="ctr"><h4>Sending 0.05 ETH to Alice</h4><div class="ring"><svg viewBox="0 0 120 120"><circle class="trk" cx="60" cy="60" r="52"/><circle class="arc" id="pArc" cx="60" cy="60" r="52" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-s.left/15)}"/></svg><b id="pNum">${s.left}</b></div><p id="pMsg">Sends by itself in ${s.left} seconds.</p><div class="btns"><button class="btn dark" id="pCancel" type="button">Cancel</button><button class="btn" id="pNow" type="button">Send now</button></div></div>`;
+    const c=$("pCancel");c.onclick=()=>{stop();s.view="review";s.note="Cancelled. Nothing was signed.";render()};c.onkeydown=e=>{if(e.key==="Escape")c.click()};c.focus();
+    $("pNow").onclick=sent;return}
+  if(s.view==="done"){scr.innerHTML=`<h4>Approved. Your browser wallet is sending it now.</h4><div class="ok">Signed and saved in History first.</div><div class="rows"><div><span>Sending</span><b>0.05 ETH to Alice</b></div></div><p style="font-size:15px;margin-top:12px">Chrome shows when it arrives. History here will say so too.</p><div class="btns one"><button class="btn go" id="pOk" type="button">OK</button></div>`;
+    $("pOk").onclick=()=>{s.view="home";render()};guard("pOk");return}
+  if(s.view==="refused"){scr.innerHTML=`<h4>You said no</h4><p>Your browser wallet has been told. Nothing was signed or sent.</p><div class="btns one"><button class="btn go" id="pOk" type="button">OK</button></div>`;
+    $("pOk").onclick=()=>{s.view="home";render()};guard("pOk");return}
+  if(s.view==="conn"){scr.innerHTML=ban+panel(st,true);return}
+  if(s.view==="hist"){scr.innerHTML=ban+`<h4>History</h4><p style="font-size:15px">Your payments, newest first. See 6.2 below for the full design.</p>`;return}
+  if(s.view==="set"){scr.innerHTML=ban+`<h4>Settings</h4><div class="list"><div>Network<i>${s.price?"Real money":"Test money"} ›</i></div><div>Appearance<i>Match computer ›</i></div><div><button type="button" data-act="conn">Browser wallet<i>${s.on?"On":"Off"} ›</i></button></div><div>Lock itself after<i>10 minutes ›</i></div><div>Backup<i>Google Drive · today ›</i></div></div>`;return}
+  if(s.view==="rchoose"){scr.innerHTML=ban+rchoose(s.rk);return}
+  if(s.view==="recv"){scr.innerHTML=ban+recv(s.rk);return}
+  scr.innerHTML=dash(st,s.open,true,{price:s.price,way:s.tx==="way",banner:s.pending?"req":st==="off"?"off":st==="wait"?"wait":s.tx||""});
+}
+function sent(){stop();s.pending=false;s.view="done";s.tx="way";clearTimeout(s.txT);s.txT=setTimeout(()=>{s.tx="arr";if(s.view==="home"&&!s.locked)render()},6000);render()}
+function startCount(){s.view="count";s.left=15;s.note="";render();s.timer=setInterval(()=>{if(document.hidden)return;s.left--;if(s.left<=0){sent();return}const a=$("pArc");if(!a)return;a.setAttribute("stroke-dashoffset",C*(1-s.left/15));$("pNum").textContent=s.left;$("pMsg").textContent="Sends by itself in "+s.left+(s.left===1?" second.":" seconds.")},1000)}
+function openConn(){if(BUSY.includes(s.view))return;if(s.view!=="conn")s.back=["hist","set"].includes(s.view)?s.view:"home";s.view="conn";render()}
+pill.onclick=()=>{if(s.locked){const o=$("pOpen");if(o)o.focus();return}openConn()};
+tabs.onclick=e=>{const b=e.target.closest("[data-tab]");if(!b||BUSY.includes(s.view))return;s.view=b.dataset.tab;render()};
+scr.addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.shr;if(k){ACC[k].shared=e.target.checked}});
+lock.onclick=()=>{stop();$("proto").querySelectorAll(".modal").forEach(m=>m.remove());if(BUSY.includes(s.view)||s.view==="conn")s.view="home";s.locked=true;render()};
+scr.addEventListener("toggle",e=>{const k=e.target.dataset&&e.target.dataset.k;if(k)s.open[k]=e.target.open},true);
+tr.onclick=()=>{const st=state();if(st==="off"||st==="wait"){tr.textContent=st==="off"?"Browser wallet is off: Chrome sees 5.10":"Chrome is closed";setTimeout(()=>tr.textContent="Simulate a request",1800);return}if(BUSY.includes(s.view))return;s.pending=true;s.from="A";render()};
+tc.onclick=()=>{s.chrome=!s.chrome;tc.setAttribute("aria-pressed",s.chrome);tc.textContent=s.chrome?"Chrome is open":"Chrome is closed";render()};
+function flash(b){if(b.dataset.h)return;b.dataset.h=b.innerHTML;b.innerHTML=lockSvg("ck")+"Copied";setTimeout(()=>{b.innerHTML=b.dataset.h;delete b.dataset.h},1400)}
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const m=document.activeElement&&document.activeElement.closest&&document.activeElement.closest(".modal");if(!m&&s.view==="conn"&&!s.locked){s.view=s.back;render();pill.focus();return}if(m){const w=m.parentElement;m.remove();const r=w.querySelector("[data-act=recv]");if(r)r.focus({preventScroll:true})}});
+document.addEventListener("click",e=>{
+  if(e.target.classList&&e.target.classList.contains("modal")){e.target.remove();return}
+  const b=e.target.closest("[data-act]");if(!b)return;e.preventDefault();
+  const a=b.dataset.act,el=b.closest(".screen"),card=b.closest(".acct"),win=b.closest(".win"),inModal=b.closest(".modal");
+  if(a==="copy"||a==="copyfull"){flash(b);return}
+  if(a==="recv"){const k=b.dataset.k;openModal(win,ACC[k].priv?rchoose(k):recv(k),true);return}
+  if(a==="qr"){const d=inModal&&inModal.querySelector(".dlg");if(d)d.innerHTML=recv(b.dataset.k);else openModal(win,recv(b.dataset.k),true);return}
+  if(a==="close"&&inModal){inModal.remove();return}
+  if(a==="net"){const isP=win.id==="proto";if(b.dataset.real==="true"){if(isP){s.price=false;render()}return}openModal(win,netDlg(),true);const i=win.querySelector(".modal input");if(i)i.focus({preventScroll:true});return}
+  if(a==="netgo"){inModal.remove();if(win.id==="proto"){s.price=true;render()}return}
+  if(a==="pop"){const p=card.querySelector(`.pop[data-p="${b.dataset.p}"]`),was=!p.hidden;
+    card.querySelectorAll(".pop").forEach(x=>x.hidden=true);card.querySelectorAll("[data-p]").forEach(x=>x.setAttribute("aria-expanded","false"));
+    p.hidden=was;b.setAttribute("aria-expanded",String(!was));if(!was){const i=p.querySelector("input");if(i)i.focus()}return}
+  if(a==="cancel"){b.closest(".pop").hidden=true;card.querySelectorAll("[data-p]").forEach(x=>x.setAttribute("aria-expanded","false"));return}
+  if(el!==scr){
+    if(a==="tgl"){card.classList.toggle("open");b.setAttribute("aria-expanded",card.classList.contains("open"))}
+    else if(card&&b.closest(".pop")){b.closest(".pop").hidden=true;card.querySelectorAll("[data-p]").forEach(x=>x.setAttribute("aria-expanded","false"))}
+    return}
+  if(a==="tgl"){const k=b.dataset.k;s.open[k]=!s.open[k];render()}
+  else if(a==="share"||a==="unshare"){ACC[b.dataset.k].shared=a==="share";render()}
+  else if(a==="privon"||a==="privoff"){ACC[b.dataset.k].priv=a==="privon";render()}
+  else if(a==="save"){const v=card.querySelector(".pop input").value.trim();if(v)ACC[b.dataset.k].n=v;render()}
+  else if(a==="close"){s.view=s.view==="from"?"review":s.view==="conn"?s.back:"home";render()}
+  else if(a==="conn"){openConn()}
+  else if(a==="from"){s.view="from";render()}
+  else if(a==="pick"){const k=b.dataset.k;if(k===s.from){s.view="review";render();return}
+    s.from=k;s.view="redo";render();setTimeout(()=>{if(s.view!=="redo"||s.locked)return;ACC[k].shared=true;s.view="review";s.note="Redone from "+ACC[k].n+" by your browser wallet. Check it again.";render()},1500)}
+  else if(a==="review"){s.view="review";s.note="";render()}
+  else if(a==="on"){s.on=true;render()}
+  else if(a==="sw"){s.on=!s.on;render()}
+  else if(a==="dismiss"){s.tx="";render()}
+});
+render();
+}
+</script>
+
+</html>

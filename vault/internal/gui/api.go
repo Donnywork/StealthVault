@@ -4,6 +4,7 @@
 package gui
 
 import (
+	"context"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"os"
 	"slices"
 	"strconv"
 	"sync"
@@ -20,6 +22,7 @@ import (
 	"github.com/Donnywork/localvault/internal/core"
 	"github.com/Donnywork/localvault/internal/envelope"
 	"github.com/Donnywork/localvault/internal/history"
+	"github.com/Donnywork/localvault/internal/ipc"
 	"github.com/Donnywork/localvault/internal/keystore"
 	"github.com/Donnywork/localvault/internal/signer"
 )
@@ -39,16 +42,45 @@ var (
 
 // API is the JSON API. Requests are reviewed one at a time, in order.
 type API struct {
-	mu      sync.Mutex
-	session *core.Session
-	queue   []*pending
-	mux     *http.ServeMux
+	nextTicket uint64
+	mu         sync.Mutex
+	// HTTP operations are serialized separately so listener shutdown can join its
+	// workers without holding the mutex they need for cancellation.
+	httpMu     sync.Mutex
+	server     *ipc.Server
+	stopped    chan struct{}
+	prefs      walletPreferences
+	setupError string
+	offMarker  *os.File
+	listen     func(ipc.Handler) (*ipc.Server, error)
+	balances   map[string]AccountBalance
+	// Only accounts shared when the last Chrome account list arrived have an entry.
+	enrollment         map[string]bool
+	accountsReportedAt time.Time
+	scan               func(*keystore.Vault, *envelope.ScanRequest) ([]envelope.Match, error)
+	notify             func()
+	registerChrome     func(string) (string, error)
+	extensionID        string
+	appearanceFile     string
+	chooseBackupFolder func() (string, error)
+	backup             backupPreferences
+	backupError        string
+	lastContact        time.Time
+	nextArrival        time.Time
+	burst              int
+	session            *core.Session
+	queue              []*pending
+	mux                *http.ServeMux
 }
 
 type pending struct {
 	request Request
+	viewing *viewingRecipient
 	tx      *core.Pending
 	msg     *core.PendingMessage
+	scan    *envelope.ScanRequest
+	ctx     context.Context
+	reply   chan []byte
 }
 
 func requestOf(kind string, a interface {
@@ -62,20 +94,30 @@ func requestOf(kind string, a interface {
 
 // New returns the API for a session whose Store names the vault file.
 func New(s *core.Session) *API {
-	a := &API{session: s, mux: http.NewServeMux()}
+	a := &API{session: s, mux: http.NewServeMux(), appearanceFile: computerAppearanceFile(), registerChrome: registerChrome, listen: ipc.Listen}
 	routes := map[string]func(*http.Request) (any, error){
-		"GET /api/status":    a.status,
-		"POST /api/unlock":   a.unlock,
-		"POST /api/lock":     a.lock,
-		"GET /api/accounts":  a.accounts,
-		"POST /api/accounts": a.newAccount,
-		"GET /api/requests":  a.requests,
-		"POST /api/requests": a.submit,
-		"POST /api/approve":  a.approve,
-		"POST /api/reject":   a.reject,
-		"GET /api/history":   a.history,
-		"GET /api/settings":  a.settings,
-		"POST /api/settings": a.setLimit,
+		"POST /api/backup/folder":    a.selectBackupFolder,
+		"POST /api/backup/save":      a.saveBackup,
+		"POST /api/backup/automatic": a.setAutomaticBackup,
+		"POST /api/appearance":       a.setAppearance,
+		"GET /api/status":            a.status,
+		"POST /api/unlock":           a.unlock,
+		"POST /api/lock":             a.lock,
+		"GET /api/accounts":          a.accounts,
+		"POST /api/accounts":         a.newAccount,
+		"GET /api/requests":          a.requests,
+		"POST /api/requests":         a.submit,
+		"POST /api/approve":          a.approve,
+		"POST /api/reject":           a.reject,
+		"GET /api/history":           a.history,
+		"GET /api/settings":          a.settings,
+		"POST /api/settings":         a.setLimit,
+		"POST /api/listening":        a.setListening,
+		"POST /api/receive":          a.receive,
+		"POST /api/sharing/reset":    a.resetSharing,
+		"POST /api/sharing":          a.setAccountSharing,
+		"GET /api/profiles":          a.profiles,
+		"POST /api/profiles":         a.newProfile,
 	}
 	for pattern, h := range routes {
 		a.mux.HandleFunc(pattern, a.wrap(h))
@@ -95,9 +137,19 @@ func (a *API) wrap(h func(*http.Request) (any, error)) http.HandlerFunc {
 			}
 			r.Body = http.MaxBytesReader(w, r.Body, maxBody)
 		}
+		a.httpMu.Lock()
+		defer a.httpMu.Unlock()
 		a.mu.Lock()
-		defer a.mu.Unlock()
+		defer a.finishOperation()
+		v := a.session.Vault
+		var before string
+		if v != nil && r.Method == http.MethodPost {
+			before = v.SnapshotID()
+		}
 		out, err := h(r)
+		if v != nil && v == a.session.Vault && before != "" && v.SnapshotID() != before && a.backup.Automatic {
+			a.backUpNow()
+		}
 		if err != nil {
 			if core.ForcesLock(err) {
 				a.lockSession()
@@ -150,14 +202,53 @@ func (a *API) vault() (*keystore.Vault, error) {
 }
 
 func (a *API) lockSession() {
+	a.stopListening()
+	a.prefs = walletPreferences{}
+	a.setupError = ""
+	a.lastContact = time.Time{}
 	a.queue = nil
+	a.backup = backupPreferences{}
+	a.backupError = ""
 	a.session.Lock()
 }
 
 func (a *API) status(*http.Request) (any, error) {
-	s := Status{Vault: a.session.Store.File, Unlocked: a.session.Vault != nil, Pending: len(a.queue)}
+	s := Status{
+		MinPasswordLength: keystore.MinPasswordLength,
+		Vault:             a.session.Store.File,
+		Unlocked:          a.session.Vault != nil,
+		Pending:           len(a.queue),
+		Listening:         a.server != nil,
+		ExtensionID:       a.extensionID,
+	}
 	if s.Unlocked {
+		s.Backup = a.backupStatus()
 		s.Accounts = len(a.session.Vault.Accounts())
+		s.BrowserOff = a.prefs.Off
+		s.SetupError = a.setupError
+		s.Balances = a.balances
+		s.SharedAccounts = a.sharedAccounts()
+		// A recent ping or payment alone says nothing about which accounts Chrome saved.
+		if time.Since(a.accountsReportedAt) < time.Minute {
+			for _, addr := range s.SharedAccounts {
+				added, known := a.enrollment[addr]
+				if !known {
+					continue
+				}
+				if added {
+					s.ConfirmedAccounts = append(s.ConfirmedAccounts, addr)
+				} else {
+					s.AccountsToAdd = append(s.AccountsToAdd, addr)
+				}
+			}
+		}
+		s.Sharing = len(s.SharedAccounts) > 0
+		if !a.lastContact.IsZero() {
+			s.LastContact = a.lastContact.UTC().Format(time.RFC3339)
+		}
+	} else {
+		_, err := os.Lstat(a.session.Store.File)
+		s.Missing = errors.Is(err, os.ErrNotExist)
 	}
 	return s, nil
 }
@@ -167,19 +258,32 @@ func (a *API) unlock(r *http.Request) (any, error) {
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
+	wasLocked := a.session.Vault == nil
 	err := a.session.Unlock(func(l *keystore.Locked) (*keystore.Vault, error) {
 		if !l.Exists() {
-			if len(in.Password) < keystore.MinPasswordLength {
+			if !keystore.ValidPasswordLength(in.Password) {
 				return nil, fmt.Errorf("%w: password must be at least %d characters", errBadInput, keystore.MinPasswordLength)
 			}
 			if in.Confirm != in.Password {
 				return nil, fmt.Errorf("%w: passwords do not match", errBadInput)
 			}
 		}
-		return l.Unlock(in.Password)
+		createFirst := !l.Exists() && in.FirstAccount
+		v, err := l.Unlock(in.Password)
+		if err == nil && createFirst {
+			if _, err = v.NewKey(); err != nil {
+				v.Close()
+				return nil, err
+			}
+		}
+		return v, err
 	})
 	if err != nil {
 		return nil, err
+	}
+	if wasLocked {
+		a.loadWallet()
+		a.loadBackup()
 	}
 	return a.status(r)
 }
@@ -224,7 +328,7 @@ func (a *API) requests(*http.Request) (any, error) {
 	return out, nil
 }
 
-// submit queues a pasted signTransaction or personal_sign envelope. A request
+// submit queues a pasted signing or scan envelope. A request
 // the vault refuses is answered with its review and the reason, and not queued.
 func (a *API) submit(r *http.Request) (any, error) {
 	v, err := a.vault()
@@ -238,33 +342,70 @@ func (a *API) submit(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", errBadInput, err)
 	}
+	var header struct {
+		Method string `json:"method"`
+	}
+	if err := json.Unmarshal(data, &header); err != nil {
+		return nil, fmt.Errorf("%w: %v", errBadInput, err)
+	}
+	p, refused, err := a.prepare(v, data, header.Method)
+	if err != nil {
+		return nil, err
+	}
+	if refused == "" {
+		if err := a.enqueue(p); err != nil {
+			return nil, err
+		}
+	}
+	return Submitted{Request: p.request, Refused: refused}, nil
+}
+
+func (a *API) enqueue(p *pending) error {
+	if _, err := a.find(p.request.ID); err == nil {
+		return fmt.Errorf("%w: request %s is already pending", errBadInput, p.request.ID)
+	}
+	a.nextTicket++
+	p.request.Ticket = a.nextTicket
+	p.request.Browser = p.reply != nil
+	a.queue = append(a.queue, p)
+	return nil
+}
+
+func (a *API) prepare(v *keystore.Vault, data []byte, method string) (*pending, string, error) {
+	if method == envelope.MethodStealthScan {
+		p, err := a.prepareScan(data)
+		return p, "", err
+	}
 	req, msg, err := envelope.ParseSigningInput(data)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", signer.ErrInvalid, err)
+		return nil, "", fmt.Errorf("%w: %v", signer.ErrInvalid, err)
 	}
 	p := &pending{}
 	if msg != nil {
 		if p.msg, err = core.PrepareMessage(v, msg); err != nil {
-			return nil, fmt.Errorf("%w: %w", core.ErrRejected, err)
+			return nil, "", fmt.Errorf("%w: %w", core.ErrRejected, err)
 		}
 		p.request = requestOf("message", p.msg)
 	} else {
 		if p.tx, err = core.Prepare(v, req); err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		p.request = requestOf("transaction", p.tx)
+		rv := p.tx.Prepared.Review
+
 		if err := p.tx.Ready(); err != nil {
 			if core.ForcesLock(err) {
-				return nil, err
+				return nil, "", err
 			}
-			return Submitted{Request: p.request, Refused: err.Error()}, nil
+			reason := err.Error()
+			if len(rv.Refusals) == 1 && rv.GasLimit > rv.Limits.MaxGas {
+				reason = fmt.Sprintf("This request needs a limit of %s gas. Your vault allows %s. Nothing was signed. Check the expected fee in your wallet. Your saved limit is in StealthVault’s Settings → Fee safety limits.", groupNumber(fmt.Sprint(rv.GasLimit)), groupNumber(fmt.Sprint(rv.Limits.MaxGas)))
+			}
+			return p, reason, nil
 		}
+		p.request.Transfer = desktopTransfer(rv)
 	}
-	if _, err := a.find(p.request.ID); err == nil {
-		return nil, fmt.Errorf("%w: request %s is already pending", errBadInput, p.request.ID)
-	}
-	a.queue = append(a.queue, p)
-	return Submitted{Request: p.request}, nil
+	return p, "", nil
 }
 
 func (a *API) find(id string) (int, error) {
@@ -299,31 +440,72 @@ func (a *API) approve(r *http.Request) (any, error) {
 	}
 	digest := [32]byte(b)
 	p := a.queue[0]
+	if in.Ticket != 0 && p.request.Ticket != in.Ticket {
+		return nil, errNotQueued
+	}
+	if p.request.Digest != hex.EncodeToString(digest[:]) {
+		return nil, core.ErrNotApproved
+	}
+	a.queue = slices.Delete(a.queue, 0, 1)
+	if p.ctx != nil && p.ctx.Err() != nil {
+		return nil, errNotQueued
+	}
+	out, err := a.complete(p, in, digest)
+	if p.reply != nil {
+		if err != nil {
+			p.reply <- browserError(p.request.ID, err)
+		} else {
+			p.reply <- []byte(out.Response)
+		}
+	}
+	return out, err
+}
+
+func (a *API) complete(p *pending, in Approve, digest [32]byte) (Signed, error) {
+	if p.viewing != nil {
+		return a.releaseViewing(p)
+	}
+	if p.request.Kind == "accounts" {
+		if in.Accounts == nil {
+			return Signed{}, fmt.Errorf("%w: choose the accounts to share", errBadInput)
+		}
+		if err := a.shareSelection(*in.Accounts, p.request.Accounts); err != nil {
+			return Signed{}, err
+		}
+		a.resolveAccountRequests(true)
+		return Signed{Response: string(a.accountsResult(in.ID))}, nil
+	}
+	if p.scan != nil {
+		matches, err := a.scan(a.session.Vault, p.scan)
+		if err != nil {
+			return Signed{}, fmt.Errorf("%w: %w", core.ErrRejected, err)
+		}
+		out, err := envelope.EncodeScanResult(in.ID, matches)
+		return Signed{Response: string(out)}, err
+	}
 	if p.msg != nil {
 		if err := p.msg.Approve(in.ID, digest); err != nil {
-			return nil, err
+			return Signed{}, err
 		}
-		a.queue = slices.Delete(a.queue, 0, 1)
 		out, err := p.msg.Sign()
 		if err != nil {
-			return nil, err
+			return Signed{}, err
 		}
 		return Signed{Response: string(out)}, nil
 	}
 	if err := p.tx.Approve(in.ID, digest); err != nil {
-		return nil, err
+		return Signed{}, err
 	}
-	a.queue = slices.Delete(a.queue, 0, 1)
 	if err := p.tx.Ready(); err != nil {
-		return nil, err
+		return Signed{}, err
 	}
 	resp, err := p.tx.Sign()
 	if err != nil {
-		return nil, err
+		return Signed{}, err
 	}
 	out, id, err := p.tx.Record(resp)
 	if err != nil {
-		return nil, err
+		return Signed{}, err
 	}
 	return Signed{Response: string(out), HistoryID: id}, nil
 }
@@ -337,7 +519,17 @@ func (a *API) reject(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	p := a.queue[i]
+	if in.Ticket != 0 && p.request.Ticket != in.Ticket {
+		return nil, errNotQueued
+	}
 	a.queue = slices.Delete(a.queue, i, i+1)
+	if p.reply != nil {
+		p.reply <- rejected(p.request.ID)
+		if p.request.Kind == "accounts" && p.ctx.Err() == nil {
+			a.resolveAccountRequests(false)
+		}
+	}
 	return a.requests(r)
 }
 
@@ -383,7 +575,7 @@ func (a *API) settings(*http.Request) (any, error) {
 func settingsOf(lim signer.Limits) Settings {
 	rec := signer.DefaultLimits()
 	return Settings{
-		MaxGas: lim.MaxGas, MaxFeePerGasGwei: signer.FormatUnits(lim.MaxFeePerGas, 9),
+		MaxGasText: strconv.FormatUint(lim.MaxGas, 10), MaxGas: lim.MaxGas, MaxFeePerGasGwei: signer.FormatUnits(lim.MaxFeePerGas, 9),
 		RecommendedMaxGas: rec.MaxGas, RecommendedMaxFeePerGasGwei: signer.FormatUnits(rec.MaxFeePerGas, 9),
 	}
 }
@@ -407,7 +599,12 @@ func (a *API) setLimit(r *http.Request) (any, error) {
 		return nil, err
 	}
 	if next.MaxGas != current.MaxGas || next.MaxFeePerGas.Cmp(current.MaxFeePerGas) != 0 {
-		a.queue = slices.DeleteFunc(a.queue, func(p *pending) bool { return p.tx != nil })
+		a.queue = slices.DeleteFunc(a.queue, func(p *pending) bool {
+			if p.tx != nil && p.reply != nil {
+				p.reply <- rejected(p.request.ID)
+			}
+			return p.tx != nil
+		})
 	}
 	return settingsOf(next), nil
 }

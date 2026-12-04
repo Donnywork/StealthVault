@@ -11,6 +11,8 @@ import (
 	"time"
 )
 
+var ErrBrowserOff = errors.New("The browser wallet is off in StealthVault")
+
 var ErrUnavailable = errors.New("StealthVault is not accepting requests")
 
 type Handler func(context.Context, []byte) []byte
@@ -32,11 +34,44 @@ func Listen(handle Handler) (*Server, error) {
 	return listenIn(dir, handle)
 }
 
-func listenIn(dir string, handle Handler) (*Server, error) {
-	if err := makeDirectory(dir); err != nil && !errors.Is(err, os.ErrExist) {
+// An open lock records an explicit Off without listening on any socket.
+// The kernel drops it if the desktop quits or crashes.
+func MarkBrowserOff() (*os.File, error) {
+	dir, err := runtimeDir()
+	if err != nil {
 		return nil, err
 	}
-	if err := checkDirectory(dir); err != nil {
+	if err := ensureDirectory(dir); err != nil {
+		return nil, err
+	}
+	f, err := os.OpenFile(filepath.Join(dir, "browser-off"), os.O_RDWR|os.O_CREATE, 0600)
+	if err != nil {
+		return nil, err
+	}
+	if err := lockOffMarker(f); err != nil {
+		f.Close()
+		return nil, err
+	}
+	return f, nil
+}
+func unavailableIn(dir string) error {
+	f, err := os.OpenFile(filepath.Join(dir, "browser-off"), os.O_RDWR, 0)
+	if err == nil {
+		defer f.Close()
+		if isLockBusy(lockOwner(f)) {
+			return ErrBrowserOff
+		}
+	}
+	return ErrUnavailable
+}
+func ensureDirectory(dir string) error {
+	if err := makeDirectory(dir); err != nil && !errors.Is(err, os.ErrExist) {
+		return err
+	}
+	return checkDirectory(dir)
+}
+func listenIn(dir string, handle Handler) (*Server, error) {
+	if err := ensureDirectory(dir); err != nil {
 		return nil, err
 	}
 	owner, err := os.OpenFile(filepath.Join(dir, "owner"), os.O_CREATE|os.O_RDWR, 0600)
@@ -149,7 +184,7 @@ func exchangeIn(ctx context.Context, dir string, body []byte) ([]byte, error) {
 	dialer := net.Dialer{Timeout: 2 * time.Second}
 	c, err := dialer.DialContext(ctx, "unix", filepath.Join(dir, "link"))
 	if err != nil {
-		return nil, ErrUnavailable
+		return nil, unavailableIn(dir)
 	}
 	defer c.Close()
 	stop := context.AfterFunc(ctx, func() { c.Close() })

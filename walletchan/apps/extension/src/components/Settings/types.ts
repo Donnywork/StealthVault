@@ -15,6 +15,7 @@ export type SettingsTab =
   | "explorerEnhancements"
   | "ensBrowsing"
   | "clearSigning"
+  | "terminalMode"
   | "activityHistory"
   | "clearSignatureHistory"
   | "clearTxHistory";

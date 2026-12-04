@@ -19,7 +19,7 @@ broadcasts the result.
 
 ## Build
 
-From the LocalVault repository on macOS or Linux, use Make and Go 1.27.3+
+From the `vault/` directory on macOS or Linux, use Make and Go 1.27.3+
 to build the `svault` signer and the `lvtool` request and verification helper.
 Run `make` or `make help` to list the available commands.
 
@@ -31,7 +31,9 @@ At the prompt, enter a relative or absolute directory, or press Enter to
 use the displayed current directory. The build creates the directory if needed
 and prints its full path when both tools are ready. To choose the directory
 in the command itself, run `make build OUT_DIR="$HOME/lv-m2"`. Without an
-interactive terminal, the default output directory is the repository root.
+interactive terminal, the default output directory is `vault/`.
+
+On macOS, use macOS 13 Ventura or later and install the Xcode Command Line Tools. Both `make build` and `make release-gui` apply the macOS 13.0 target automatically. The [macOS build guide](../site/content/docs/get-started/build.md#macos-build-settings) explains the Go and Wails versions, compiler and linker flags, and how to inspect either binary.
 
 From `vault/`, run `make release` to build both variants under
 `dist/<os>-<arch>/`. Use `make release-gui` for the native `svault` or
@@ -43,8 +45,7 @@ make release-nogui GOOS=linux GOARCH=amd64
 
 Both targets accept `OUT_DIR` and `VERSION`. By default, `svault version`
 in a release reports the Git description based on `vault-v*` tags, or the
-commit ID, with a `-dirty` suffix for tracked changes. The desktop build
-points to `svault tui` until the Wails window is available. With no
+commit ID, with a `-dirty` suffix for tracked changes. Run `svault` with no arguments to open the desktop window. Use `svault tui` for terminal review. With no
 arguments the terminal build prints command help and exits with status 2.
 
 For a Windows release, run `make release GOOS=windows GOARCH=amd64` from
@@ -54,8 +55,23 @@ folder and run it once to create `svault.com` alongside it. In PowerShell,
 run `.\svault.com tui` to start a terminal session, or use
 `.\svault-nogui.exe tui` for the standalone console build.
 
-The vault has no network code. `go test` checks both build variants for
-dependencies on HTTP, TLS, RPC, p2p and process-spawning packages.
+The desktop window serves embedded assets and its JSON API in-process. Home
+shows your accounts and their receiving addresses. Choose **Receive** to show
+a locally generated QR code, or **Browser wallet → Paste a request instead** to review a request from
+your browser wallet. For incoming requests, choose **Review** on the waiting
+banner. Sending starts a 15-second countdown. **Cancel**, Enter or Escape
+refuses the transaction. History keeps the signed transaction and its reply.
+
+The desktop starts **Browser wallet** On. Click the top status button or **Settings → Browser wallet** to change the switch or tick which accounts Chrome can see. Both choices are remembered for this vault on this computer. New accounts start unshared. Every payment requires local approval.
+Under **Settings → Appearance**, choose **Match this computer**, **Light** or
+**Dark**. The choice applies immediately and is remembered when you next open
+StealthVault.
+The terminal-only build has a dependency test for HTTP, TLS, RPC, p2p and
+process-spawning packages.
+
+Linux desktop builds require GTK 3 and WebKitGTK 4.1 development packages
+(`libgtk-3-dev libwebkit2gtk-4.1-dev` on Ubuntu). The Makefile selects the GTK 3 build tag. For raw Go commands on Linux,
+set `GOFLAGS=-tags=gtk3`.
 
 ### Development checks
 
@@ -68,6 +84,7 @@ or lint check installs the pinned Ruff release under `.tools/`.
 make fmt      # format Go and Python, including Python imports
 make lint     # run go vet, check module metadata, and lint Python
 make check    # check formatting, run lint, then run Go race and terminal tests
+make test-window  # native window and browser relay tests in a desktop session
 ```
 
 GitHub Actions runs `make check` on Linux and macOS for pull requests and
@@ -162,8 +179,8 @@ the browser disconnects during delivery.
 
 The first account-list request asks whether to share ordinary addresses for
 this unlocked session. Locking clears that decision. Use `listen off` to stop
-accepting requests while you keep working. Browser integration in WalletChan
-and automatic host registration are tracked separately as P8 and P12.
+accepting requests while you keep working. To register the relay with Google Chrome,
+unlock the desktop app with **Browser wallet** On once. The TUI can then use that registration when it owns the local listener.
 
 ### Transaction history
 
@@ -238,11 +255,11 @@ review and refuses to sign if the request exceeds `maxGas`.
 
 | Setting | Default and recommended | Meaning |
 | --- | --- | --- |
-| `maxGas` | `100000` | Highest gas limit accepted. First-time funding of a Sepolia address can exceed this default. |
+| `maxGas` | `300000` | Highest gas limit accepted for a new vault. Existing vaults keep the value stored in their file. |
 | `maxFeePerGasGwei` | `50` | Highest max fee per gas accepted, in whole gwei. Sepolia fees are usually a few gwei or less. |
 
 With the defaults, the most a single transaction can cost in fees is
-0.005 ETH. The limits are a backstop for moments when the review is not
+0.015 ETH. The limits are a backstop for moments when the review is not
 read carefully. Keep them close to what you actually use, and lower a
 raised limit again when you no longer need it.
 
@@ -263,6 +280,10 @@ Vault files and staged snapshots have mode `0600`. First-time setup reserves the
 Earlier native single-key exports and one-account directory vaults share an ambiguous encoding. To transfer an ordinary key from those releases, open the original vault with its original binary and export with `-format v3`. Keep that release and its files to access earlier history and profiles.
 
 ## Copy and recover a vault
+
+In the desktop app, open **Settings → Backup → Choose a folder**. Pick a folder on another drive or in your computer’s existing sync folder. The window shows the encrypted filename and the last successful save. **Update after every change** starts enabled. Turn it off for manual backups, or use **Back up now** at any time. If a drive is disconnected, reconnect it and retry. If another program changed the backup file, choose a different folder to preserve both. Only your operating system’s sync software uploads files.
+
+To restore, copy the backup to a new working filename and open it with the password that was in use at the time of the backup. `svault verify 'recovery copy.lvault'` checks the full copy before use.
 
 Copy the saved vault using Finder or `cp`, even while the source is unlocked. Choose a fresh destination name. A copy sees one complete saved version, including all profiles, limits and transactions at that save. For example, from the directory containing your vault:
 
@@ -305,8 +326,8 @@ nonet ./svault sign -o resp.json req.json   # unlock, review and type the code
 ```text
 main.go                 version and executable entry point
 internal/cli/           command dispatch and help, terminal menus and approval prompts
-internal/core/          signing session shared by CLI, TUI and later GUI
-internal/gui/           desktop app JSON API over internal/core
+internal/core/          signing session shared by CLI, TUI and GUI
+internal/gui/           Wails window, embedded UI and local JSON API over internal/core
 internal/envelope/      v1 request/response format, strict parsing
 internal/signer/        tx decoding, M0 policy, review, signing, response verification
 internal/keystore/      encrypted vault (scrypt + AES-256-GCM), export/import

@@ -35,7 +35,7 @@ meta-address in the ERC-6538 registry, so senders can look it up.
 1. Add the account to the extension (**Accounts → Add account → StealthVault**)
    and fund it with enough Sepolia ETH for the registration fee.
 1. Open **Receive**. Paste the meta-address into **StealthVault meta-address**
-   and click **Prepare registration**, then **Copy request**.
+   and click **Prepare registration**. For the terminal steps below, enable **Settings → Security → StealthVault terminal mode** in the extension, then expand **Use the terminal (CLI/TUI)** and choose **Copy request**.
 1. In the vault, `sign` and paste. The review shows the action *Register
    stealth meta-address*, your full meta-address and zero ETH value. The vault
    re-derives the meta-address from its own profile and refuses a mismatch.
@@ -61,15 +61,25 @@ Any funded account in the extension can pay a registered recipient.
 
 ## 4. Find incoming payments {#scan}
 
+Registration and sending a private payment each need one block confirmation. A payment with several steps waits for one successful receipt per step. The receiving address can be used as soon as **Registered** appears. Browser scanning becomes available once the registration block finalizes.
+
+**To scan in the extension**, open the account’s **Receive** screen. When it shows **Registered**, tick **Let this wallet scan for private payments**. You can reopen Receive or Scan to see the same code or cancel setup until it expires after five minutes. Match the code shown in the extension and StealthVault, then choose **Allow viewing access** in StealthVault. This gives the extension the ability to recognize this account’s past and future private payments. Spending still requires the vault.
+
+The unlocked browser wallet checks Sepolia in the background about once a minute, even with StealthVault closed. Open **Scan** for the last successful check. Choose **Check now** to check immediately, or **Pause scan** to stop checks and save your place. **Resume scan** continues from the saved block. A failed check shows what to do next. From the desktop, **Find private payments** shows the latest reported block. **Turn off browser scanning** works even with Sepolia disabled and removes the saved viewing key from this extension. Payments already found stay in the account’s activity.
+
+**To scan with the desktop vault:**
+
 1. On the recipient account, open **Receive → Scan → Scan now**. The
-   extension fetches announcements from finalized blocks.
-1. **Copy scan request**. In the vault: `stealth`, `scan`, paste.
+   extension reads the latest Sepolia block, then scans newest first through up to 7 days. The cutoff uses block timestamps. Only finalized announcements go to StealthVault. Scan again after a recent payment finalizes.
+1. When a batch is ready, check it with the desktop vault. For the terminal, enable **Settings → Security → StealthVault terminal mode** in the extension, then expand **Use the terminal (CLI/TUI)**, copy the scan request, and paste it into `stealth` → `scan`.
 1. The vault checks every announcement against every profile in the file and
    prints the matches. Nothing is written to the vault. The JSON response is
    copied to the clipboard.
 1. Paste it into **Scan → Response from StealthVault** and choose **Apply
    matches**. Found addresses appear under **Assets → Stealth addresses**.
 {.steps}
+
+Use **Pause scan** to stop after the current batch. **Continue scan** resumes where you left off. A new scan after completion checks newer blocks. To find an older payment, open **Search older payments** and choose **Search from block** or **Search full history**.
 
 If nothing matches, compare the one-time address on the sender's payment with
 the `stealthAddress` values in the request, and make sure you opened the vault

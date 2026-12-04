@@ -55,6 +55,12 @@ func (q *browserQueue) handle(ctx context.Context, body []byte) []byte {
 	if err != nil {
 		return nmhost.Error(h.ID, "invalid", err.Error())
 	}
+	if h.Method == "pairViewingKey" {
+		return nmhost.Error(h.ID, "refused", "Set up browser scanning in the StealthVault desktop window")
+	}
+	if h.Method == "walletAccounts" || h.Method == "walletBalances" {
+		return nmhost.Error(h.ID, "invalid", "Wallet account status is available in the desktop window")
+	}
 	if h.Method == "ping" {
 		return nmhost.Result(h.ID, map[string]bool{"ready": true})
 	}

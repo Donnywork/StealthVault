@@ -1,5 +1,5 @@
 ---
-title: First Sepolia transfer
+title: First Sepolia transfer with the terminal
 description: Create a vault, add its account to the extension, and send 0.001 Sepolia ETH.
 weight: 30
 ---
@@ -43,9 +43,8 @@ account, and wait until it is confirmed.
 ## 3. Send, review, approve {#send}
 
 1. In the extension, choose **Send**, pick **Sepolia** and **ETH**, enter a
-   recipient and `0.001`, and confirm. Instead of a signature prompt you see
-   two boxes: **1. Copy this request into StealthVault** and **2. Paste the
-   signed response**.
+   recipient and `0.001`, and confirm. For this terminal walkthrough, first enable **Settings → Security → StealthVault terminal mode** in the extension. Then expand **Use the terminal (CLI/TUI)** to reveal the request and signed response. For a window-based review choose **Review in desktop vault**. [Desktop walkthrough](desktop.md)
+
 1. Click **Copy StealthVault request**.
 1. In the vault session, type `sign`, paste the request and press Enter.
 1. Read the review. It is decoded from the transaction bytes, not from what

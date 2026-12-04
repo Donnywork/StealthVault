@@ -32,6 +32,12 @@ page does the same. Record IDs are never reused.
 
 ## Backing up {#backup}
 
+Open **Settings → Backup → Choose a folder**. Pick a USB drive, a second disk or a local folder your computer already syncs. The first copy saves immediately. The Backup row shows the folder name and save day. Open it for the last successful save time. Expand **File details** for the full path. **Update after every change** keeps this copy current while you use the desktop, including after you add an account, enable private receiving or sign. To make copies on demand, turn off the switch and choose **Back up now**. **Change folder** saves a copy in another place.
+
+If Home flags the backup, open Settings to see the reason. Reconnect a missing drive and choose **Back up now**. If a different program changed the destination file, choose a fresh folder. Opening a restored or externally changed source can create a separate backup filename. Keep the filename shown in Settings with your recovery records.
+
+To restore, copy the saved file to a fresh working location. Run `svault verify 'recovery copy.lvault'`, enter the original password when prompted, and open that working copy. Restoring a snapshot recovers the accounts, profiles and history that existed when it was saved.
+
 Copy the file with Finder or `cp`, even while it is unlocked, and check the
 copy:
 

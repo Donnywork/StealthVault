@@ -14,6 +14,7 @@ import {
 import { releaseUnpublishedNonce, reserveNextObservedNonce } from "../forceInclusion/nonceManager";
 import { ANNOUNCER, announcerAbi, assertStealthDeployments } from "./deployment";
 import type { StealthClient } from "./rpc";
+import { checkMinedReceipt } from "./receipt";
 import { checkRecipientCode } from "./transferData";
 import { activeBatchDelegate, assertSend, coversPayment, paymentCalls, type PreparedSend } from "./send";
 
@@ -160,6 +161,7 @@ export async function runSend(client: StealthClient, draft: PreparedSend, effect
       try {
         receipt = await client.waitForTransactionReceipt({
           hash: step.hash!,
+          confirmations: 1,
           timeout: 60_000,
           checkReplacement: false,
         });
@@ -176,9 +178,12 @@ export async function runSend(client: StealthClient, draft: PreparedSend, effect
       getAddress(receipt.to) !== call.to
     )
       throw Error("Receipt does not match the signed payment step");
-    if (receipt.status !== "success" && receipt.status !== "reverted")
-      throw Error("Unknown receipt status");
-    if (receipt.status === "reverted") {
+    const outcome = await checkMinedReceipt(client, receipt, "included");
+    if (outcome.status === "pending") {
+      if (step.status === "confirmed") throw Error("A prior receipt changed blocks. Check its hash before continuing.");
+      return send;
+    }
+    if (outcome.status === "reverted") {
       const fee = receipt.gasUsed * receipt.effectiveGasPrice;
       step.attempts = [...(step.attempts ?? []), { hash: step.hash!, fee: fee.toString() }];
       send.maximumFees = (BigInt(send.maximumFees) + fee).toString();

@@ -1,10 +1,15 @@
 import { Button, FormControl, FormLabel, Input, Text } from "@chakra-ui/react";
 import { useEffect, useState, type ReactNode } from "react";
+import { CopyValue } from "./CopyValue";
+import { WalletScanningChoice } from "./WalletScanning";
 import { RegistrationCard } from "./RegistrationCard";
 import { useRegistrationReceipt } from "./useRegistrationReceipt";
 import type { Wallet, WalletState } from "./useStealthWallet";
 
+import { DESKTOP_PROFILES, type DesktopProfiles } from "@/chrome/localVault/desktopProfiles";
+
 interface RegistrationProps {
+  owner: string;
   wallet: Wallet;
   state: WalletState;
   submitting: boolean;
@@ -13,7 +18,14 @@ interface RegistrationProps {
   onPrepared(): void;
 }
 
-export function Registration({ wallet, state, submitting, submission, recovery, onPrepared }: RegistrationProps) {
+export function Registration(props: RegistrationProps) {
+  return <>
+    <RegistrationInfo {...props} />
+    {(props.state.walletScan || props.state.pairing) && <WalletScanningChoice wallet={props.wallet} state={props.state} />}
+  </>;
+}
+
+function RegistrationInfo({ owner, wallet, state, submitting, submission, recovery, onPrepared }: RegistrationProps) {
   const { call } = wallet;
   const draft = state.pendingVault?.kind === "register" ? state.pendingVault : undefined;
   const pending = submission?.status === "pending";
@@ -22,31 +34,52 @@ export function Registration({ wallet, state, submitting, submission, recovery, 
   const { receipt, delayed } = useRegistrationReceipt(wallet, state.enabled && pending && !submitting ? hash : undefined);
   const [lookup, setLookup] = useState<{ metaAddress: string | null } | "loading" | "failed">("loading");
   const [attempt, setAttempt] = useState(0);
-  const [meta, setMeta] = useState(saved ?? "");
+  const [typed, setTyped] = useState<string>();
+  const [synced, setSynced] = useState<string>();
+  useEffect(() => {
+    if (!globalThis.chrome?.storage?.session) return;
+    let revision = 0;
+    const update = (profiles?: DesktopProfiles) => setSynced(profiles?.[owner.toLowerCase()]);
+    const listener = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area === "session" && DESKTOP_PROFILES in changes) { revision++; update(changes[DESKTOP_PROFILES].newValue); }
+    };
+    chrome.storage.onChanged.addListener(listener);
+    void chrome.storage.session.get(DESKTOP_PROFILES).then(values => {
+      if (revision === 0) update(values[DESKTOP_PROFILES]);
+    }).catch(() => {});
+    return () => { revision++; chrome.storage.onChanged.removeListener(listener); };
+  }, [owner]);
+  const meta = typed ?? saved ?? synced ?? "";
   const readRegistry = state.enabled && !draft && !pending && !submitting;
 
   useEffect(() => {
     if (!readRegistry) return;
     let active = true;
-    call<string | null>("registration").then(
-      (metaAddress) => { if (active) setLookup({ metaAddress }); },
-      () => { if (active) setLookup("failed"); },
-    );
-    return () => { active = false; };
+    let revision = 0;
+    const check = () => {
+      const read = ++revision;
+      void call<string | null>("registration").then(
+        (metaAddress) => { if (active && read === revision) setLookup({ metaAddress }); },
+        () => { if (active && read === revision) setLookup("failed"); },
+      );
+    };
+    check();
+    window.addEventListener("focus", check);
+    return () => { active = false; window.removeEventListener("focus", check); };
   }, [call, readRegistry, attempt]);
 
   if (!state.enabled) {
     return (
       <RegistrationCard
         title={pending ? "Tracking paused" : "Network disabled"}
-        message="Enable the Sepolia RPC in Network to check registration."
-        metaAddress={saved}
+        message={synced ? "Private receiving address synced from StealthVault. Enable Sepolia in Network to check registration." : "Enable the Sepolia RPC in Network to check registration."}
+        metaAddress={saved ?? synced}
         hash={hash}
       />
     );
   }
   if (pending || submitting) {
-    let message = hash ? "Waiting for Sepolia finality." : "Submitting to Sepolia.";
+    let message = hash ? "Waiting for a Sepolia block." : "Submitting to Sepolia.";
     if (delayed) message = "Couldn’t check the receipt. Retrying automatically.";
     else if (receipt?.status === "pending" && receipt.receipt === "missing") message = "Waiting for a Sepolia receipt.";
     return (
@@ -54,16 +87,16 @@ export function Registration({ wallet, state, submitting, submission, recovery, 
         title={delayed ? "Tracking delayed" : "Processing"}
         progress={delayed ? "warning" : "busy"}
         message={message}
-        metaAddress={saved}
+        metaAddress={saved ?? synced}
         hash={hash}
         recovery={!delayed && receipt?.status === "pending" && receipt.receipt === "missing" ? recovery : undefined}
       />
     );
   }
-  if (draft) return <RegistrationCard title="Ready to sign" metaAddress={saved} />;
+  if (draft) return <RegistrationCard title="Ready to sign" metaAddress={saved ?? synced} />;
   if (lookup === "failed") {
     return (
-      <RegistrationCard title="Couldn’t check registration" progress="warning" metaAddress={saved} hash={hash}>
+      <RegistrationCard title="Couldn’t check registration" progress="warning" metaAddress={saved ?? synced} hash={hash}>
         <Button variant="outline" onClick={() => {
           setLookup("loading");
           setAttempt((n) => n + 1);
@@ -72,17 +105,28 @@ export function Registration({ wallet, state, submitting, submission, recovery, 
     );
   }
   if (lookup === "loading") {
-    return <RegistrationCard title="Checking registration" progress="busy" metaAddress={saved} hash={hash} />;
+    return <RegistrationCard title="Checking registration" progress="busy" metaAddress={saved ?? synced} hash={hash} />;
   }
   if (lookup.metaAddress) {
     return (
       <RegistrationCard
         title="Registered"
         progress="success"
-        message="Share this meta-address to receive stealth payments on Sepolia."
+        message={synced && synced.toLowerCase() !== lookup.metaAddress.toLowerCase()
+          ? "Sepolia has a different receiving address registered for this account."
+          : "Share this meta-address to receive stealth payments on Sepolia."}
         metaAddress={lookup.metaAddress}
         hash={hash}
-      />
+      >
+        {state.walletScan && state.walletScan.meta !== lookup.metaAddress &&
+          <Text fontSize="sm">Browser scanning is paused because the registration changed. Turn it off and set it up again for the new address.</Text>}
+        {!state.walletScan && !state.pairing && (!synced || synced.toLowerCase() === lookup.metaAddress.toLowerCase()) &&
+          <WalletScanningChoice wallet={wallet} state={state} />}
+        {synced && synced.toLowerCase() !== lookup.metaAddress.toLowerCase() && <>
+          <Text fontSize="sm">Receiving address synced from StealthVault</Text>
+          <CopyValue value={synced} label="synced receiving address" />
+        </>}
+      </RegistrationCard>
     );
   }
 
@@ -96,8 +140,8 @@ export function Registration({ wallet, state, submitting, submission, recovery, 
     >
       <FormControl>
         <FormLabel>StealthVault meta-address</FormLabel>
-        <Input value={meta} onChange={(e) => setMeta(e.target.value)} placeholder="st:eth:0x…" spellCheck={false} />
-        <Text fontSize="xs" mt={1}>In StealthVault, choose stealth → show. Choose init first if this account has no profile.</Text>
+        <Input value={meta} onChange={(e) => setTyped(e.target.value)} placeholder="st:eth:0x…" spellCheck={false} />
+        <Text fontSize="xs" mt={1}>{synced && meta === synced ? "Synced from StealthVault. Preparing registration lets you review a separate Sepolia transaction." : "Turn on private receiving for this shared account in StealthVault, or paste its public receiving address."}</Text>
       </FormControl>
       <Button
         variant="brand"

@@ -26,10 +26,25 @@ export interface VaultDraft {
   uncertainHash?: Hex;
 }
 
+export interface ViewingScanner {
+  accountId: string;
+  address: string;
+  meta: string;
+  ciphertext: string;
+  iv: string;
+  cursor: ScanCursor | null;
+  checkpoint: number | null;
+  checkedAt?: number;
+  paused?: boolean;
+  issue?: "registration" | "check";
+}
+
 export interface StealthState {
+  viewingScanners?: ViewingScanner[];
   enabled: boolean;
   rpcUrl: string;
   networkId: string;
+  scanMode?: "history";
   startBlock: number | null;
   checkpoint: number | null;
   cursor: ScanCursor | null;
@@ -74,6 +89,7 @@ export function decodeStealthState(raw: unknown): StealthState {
     typeof state.rpcUrl !== "string" ||
     typeof state.networkId !== "string" ||
     (state.enabled && (!state.rpcUrl || !state.networkId)) ||
+    (state.scanMode !== undefined && state.scanMode !== "history") ||
     (state.startBlock !== null && !validBlock(state.startBlock)) ||
     (state.checkpoint !== null && !validBlock(state.checkpoint)) ||
     ![state.matches, state.vaultDrafts, state.pendingSends, state.submissions].every(Array.isArray)
@@ -82,6 +98,27 @@ export function decodeStealthState(raw: unknown): StealthState {
   if (state.rpcUrl) assertSecureRpcConfigurationUrl(state.rpcUrl);
   if (state.cursor !== null) assertScanCursor(state.cursor);
   if (state.pendingScan !== null) assertPendingScan(state.pendingScan);
+  // An unfinished automatic search from the 30-day release has a different floor.
+  const recent = state.pendingScan?.startCursor.recent ?? state.cursor?.recent;
+  if (recent && recent.days === undefined) {
+    state.pendingScan = null;
+    state.cursor = null;
+  }
+  if (state.viewingScanners !== undefined) {
+    if (!Array.isArray(state.viewingScanners)) throw new Error("Invalid browser scanners");
+    const ids = new Set<string>();
+    for (const scan of state.viewingScanners) {
+      if (!scan || typeof scan.accountId !== "string" || !scan.accountId || ids.has(scan.accountId) ||
+          !/^0x[0-9a-fA-F]{40}$/.test(scan.address) || !/^st:eth:0x(?:0[23][a-f0-9]{64}){2}$/.test(scan.meta) ||
+          !/^[0-9a-f]{96}$/.test(scan.ciphertext) || !/^[0-9a-f]{24}$/.test(scan.iv) ||
+          (scan.paused !== undefined && typeof scan.paused !== "boolean") ||
+          (scan.issue !== undefined && scan.issue !== "registration" && scan.issue !== "check") ||
+          (scan.checkedAt !== undefined && (!Number.isSafeInteger(scan.checkedAt) || scan.checkedAt < 0)) ||
+          (scan.checkpoint !== null && !validBlock(scan.checkpoint))) throw new Error("Invalid saved browser scanner");
+      ids.add(scan.accountId);
+      if (scan.cursor !== null) assertScanCursor(scan.cursor);
+    }
+  }
   state.matches.forEach(assertFundedMatch);
   state.pendingSends.forEach(assertSend);
   for (const draft of state.vaultDrafts) {

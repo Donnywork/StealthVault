@@ -38,9 +38,38 @@ jobs:
         with:
           go-version-file: vault/go.mod
           cache-dependency-path: vault/go.sum
+      - name: Install the Linux system webview
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev xvfb xauth dbus-x11
+      - name: Verify the embedded TypeScript interface
+        if: runner.os == 'Linux'
+        run: make gui-check
+      - name: Exercise the native desktop window
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -a dbus-run-session -- make test-window
+          else
+            make SHELL=bash test-window
+          fi
       # Password derivation in the Go race suite can starve the timed PTY tests.
       - if: runner.os != 'Windows'
         run: make check
+      - name: Verify the macOS deployment target
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          out="$RUNNER_TEMP/stealthvault"
+          make build OUT_DIR="$out" 2>&1 | tee "$RUNNER_TEMP/vault-build.log"
+          make release-gui OUT_DIR="$out" 2>&1 | tee "$RUNNER_TEMP/vault-release.log"
+          if grep -F "was built for newer 'macOS' version" "$RUNNER_TEMP"/vault-{build,release}.log; then
+            exit 1
+          fi
+          for binary in "$out/svault" "$out/lvtool" "$out/darwin-$(go env GOARCH)/svault"; do
+            xcrun vtool -show-build "$binary" | grep -E 'minos 13\.0$'
+          done
       - name: Run the Windows Go suite on NTFS
         if: runner.os == 'Windows'
         run: |

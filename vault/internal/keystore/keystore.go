@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"unicode/utf8"
 
 	"github.com/Donnywork/localvault/internal/config"
 	"github.com/Donnywork/localvault/internal/history"
@@ -28,6 +29,7 @@ const EnvFile = "SVAULT_FILE"
 // legacyEnvFile was renamed to EnvFile; a leftover setting is an error, not ignored.
 const legacyEnvFile = "LOCALVAULT_FILE"
 const MinPasswordLength = 8
+
 const (
 	entryAADPrefix    = "localvault/key/v1/"
 	accountAAD        = "localvault/account/v3"
@@ -41,6 +43,11 @@ var ErrWrongPassword = snapshot.ErrPassword
 type Store struct {
 	File      string
 	sizeLimit int
+}
+
+// ValidPasswordLength counts Unicode code points when choosing a new password.
+func ValidPasswordLength(password string) bool {
+	return utf8.RuneCountInString(password) >= MinPasswordLength
 }
 
 func DefaultFile() (string, error) {
@@ -140,7 +147,7 @@ func (l *Locked) Unlock(password string) (*Vault, error) {
 		v.file, v.master, err = decrypt(io.TeeReader(l.src, hash), l.header, password)
 		hash.Sum(v.digest[:0])
 	} else {
-		if len(password) < MinPasswordLength {
+		if !ValidPasswordLength(password) {
 			err = fmt.Errorf("password must be at least %d characters", MinPasswordLength)
 		} else {
 			v.file = &file{}

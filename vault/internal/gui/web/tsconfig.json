@@ -1,0 +1,4 @@
+{
+  "compilerOptions": { "lib": ["DOM", "DOM.Iterable", "ES2022"], "target": "ES2022", "module": "ESNext", "allowJs": true, "checkJs": true, "strict": true, "noEmit": true },
+  "include": ["*.ts"]
+}
