@@ -45,6 +45,16 @@
   },
   "packageManager": "pnpm@10.34.9",
   "pnpm": {
+    "allowBuilds": {
+      "bufferutil": false,
+      "es5-ext": false,
+      "esbuild": false,
+      "keccak": false,
+      "sharp": false,
+      "spawn-sync": false,
+      "utf-8-validate": false,
+      "vue-demi": false
+    },
     "patchedDependencies": {
       "@trezor/connect-common@10.0.1": "patches/@trezor__connect-common@10.0.1.patch",
       "@walletconnect/core@2.23.9": "patches/@walletconnect__core@2.23.9.patch"

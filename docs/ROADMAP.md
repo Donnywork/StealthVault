@@ -32,6 +32,8 @@ Found during migration (2026-12-03); both also fail on the original
   (`components/Stealth/`). Fix ours; for upstream files, prefer an ESLint
   override or ignore list over editing upstream code. *Done when:* `pnpm
   lint` passes and runs in `extension.yml` and `make extension`.
+- [x] **W3 Quiet extension installs.** Skip the eight known dependency install
+  scripts and keep pnpm warnings enabled for newly encountered packages.
 
 ## P — Desktop app (DESIGN §17)
 
