@@ -4,7 +4,7 @@ description: Operating system, tools and test funds you need before building.
 weight: 10
 ---
 
-If you use a [desktop test package](/download/), check the desktop and browser rows. The compiler and build tools are for source builds. Building the unpacked Chrome extension still requires Git, Node.js and pnpm.
+If you use the [desktop package and Chrome extension ZIP](/download/), check the desktop, browser and test funds rows. Git, compilers and build tools are needed only when building from source.
 
 | Need | Version or note |
 | --- | --- |

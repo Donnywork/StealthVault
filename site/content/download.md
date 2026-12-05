@@ -27,8 +27,10 @@ Download `SHA256SUMS` from the same release. On macOS, run `shasum -a 256 Stealt
 
 On macOS, terminal users can choose **Tools → Install command-line tool** to create `~/.local/bin/svault`. This step is optional for desktop use.
 
-## Connect the Chrome wallet
+## Install and connect the Chrome wallet {#chrome-wallet}
 
-For browser transfers, build **StealthVault Wallet** from source and choose **Load unpacked** in Chrome. In `chrome://extensions`, enable **Developer mode** and copy the ID shown for StealthVault Wallet. Unlock the desktop app, open **Browser wallet → Set up again → Wallet extension ID**, paste the ID and choose **Set up browser wallet**. Choose which accounts to share.
+1. Download the [StealthVault Wallet 4.4.0 ZIP for Chrome](https://github.com/Donnywork/StealthVault/releases/download/vault-v0.1.0/StealthVault-Wallet-4.4.0-chrome.zip) from the same prerelease as the desktop app. Compare its SHA-256 digest with the entry in `SHA256SUMS`.
+2. Extract it to a folder you plan to keep. In Chrome, open `chrome://extensions`, turn on **Developer mode**, and click **Load unpacked**. Select the extracted folder containing `manifest.json`.
+3. Copy the ID on the **StealthVault Wallet** card. Unlock the desktop app, open **Browser wallet → Set up again → Wallet extension ID**, paste the ID and choose **Set up browser wallet**. In Chrome, click **Get addresses from desktop vault** and approve the accounts you want to share in StealthVault.
 
-Loading the extension from a different folder gives it a different ID. If Chrome stops connecting after you switch checkouts, repeat setup with the ID Chrome currently shows. [Build and load the extension](/docs/get-started/build/#build-the-extension) · [Desktop walkthrough](/docs/get-started/desktop/)
+Chrome uses the folder path to identify this unpacked wallet. For an update, replace the files in the same folder and click **Reload** on the wallet card. Moving to another folder creates a separate extension with its own storage and ID. [Build and load the extension](/docs/get-started/build/#build-the-extension) · [Desktop walkthrough](/docs/get-started/desktop/)
