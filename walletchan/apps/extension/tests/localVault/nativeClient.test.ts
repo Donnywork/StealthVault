@@ -199,3 +199,37 @@ test("account holdings use the saved Sepolia portfolio and only this owner's dis
   reply({ v: 1, id: sent.at(-1)!.id, result: {} });
   await done;
 });
+
+test("newly granted desktop permission can require one Chrome runtime restart", async () => {
+  const previous = globalThis.chrome;
+  try {
+    Object.assign(globalThis, { chrome: { permissions: { request: async () => true }, runtime: {} } });
+    await assert.rejects(connectNativeVault(new AbortController().signal),
+      (error: unknown) => error instanceof DesktopVaultError && error.code === "restart_required");
+  } finally { Object.assign(globalThis, { chrome: previous }); }
+});
+
+test("a desktop restart reopens only a fixed wallet screen and consumes the marker once", async () => {
+  const { reopenAfterDesktopRestart, restartForDesktop } = await import("../../src/chrome/localVault/restart");
+  const previous = globalThis.chrome;
+  const state: Record<string, unknown> = {};
+  const opened: string[] = [];
+  let reloads = 0;
+  try {
+    Object.assign(globalThis, { chrome: {
+      storage: { local: { set: async (value: object) => Object.assign(state, value),
+        get: async () => ({ ...state }), remove: async (key: string) => { delete state[key]; } } },
+      alarms: { create: async () => {} },
+      runtime: { reload: () => reloads++, getURL: (path: string) => "extension/" + path },
+      tabs: { query: async () => [], create: async ({ url }: { url: string }) => opened.push(url) },
+    } });
+    await restartForDesktop("onboarding");
+    assert.equal(reloads, 1);
+    await reopenAfterDesktopRestart();
+    await reopenAfterDesktopRestart();
+    state.stealthVaultRestartScreen = "https://untrusted.invalid";
+    await reopenAfterDesktopRestart();
+    assert.deepEqual(opened, ["extension/onboarding.html?connect=desktop"]);
+    assert.deepEqual(state, {});
+  } finally { Object.assign(globalThis, { chrome: previous }); }
+});

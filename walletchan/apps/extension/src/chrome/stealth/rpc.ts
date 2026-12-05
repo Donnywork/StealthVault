@@ -15,7 +15,7 @@ export interface StealthNetwork {
 
 // Provider messages can echo credentialed URLs. Use them to classify failures
 // but return only wallet-authored text to the settings and scan screens.
-export function stealthReadFailure(error: unknown) {
+export function stealthReadFailure(error: unknown): { shrink: boolean; message: string; maxBlocks?: number } | undefined {
   for (let e = error; e instanceof Error; e = "cause" in e ? e.cause : undefined) {
     if (e instanceof HttpResponseTooLargeError)
       return { shrink: true, message: "The Sepolia RPC response is too large." };
@@ -59,6 +59,8 @@ export function stealthReadFailure(error: unknown) {
           detail,
         ))
     ) {
+      const match = /\b([1-9]\d{0,6})[ -]block range\b/i.exec(detail);
+      if (match) return { shrink: true, maxBlocks: Number(match[1]), message: "The endpoint’s log query limit was exceeded" + suffix };
       shrink = true;
       reason = "The endpoint’s log query limit was exceeded";
     } else if (code === -32603) {

@@ -1,5 +1,6 @@
-import { Button, Text, VStack } from "@chakra-ui/react";
+import { Button, Text, useClipboard, VStack } from "@chakra-ui/react";
 import { useEffect, useRef, useState } from "react";
+import { restartForDesktop } from "@/chrome/localVault/restart";
 import { getCurrentExtensionViewKind } from "@/app/extensionSurface";
 import { connectNativeVault, DesktopVaultError, type NativeVaultClient } from "@/chrome/localVault/nativeClient";
 
@@ -9,6 +10,8 @@ export function DesktopVaultAction<T>({ label, disabled, request, onResult }: {
   request(client: NativeVaultClient): Promise<T>;
   onResult(value: T): void;
 }) {
+  const extensionId = globalThis.chrome?.runtime?.id ?? "";
+  const { hasCopied, onCopy } = useClipboard(extensionId);
   const active = useRef<AbortController | null>(null);
   const [waiting, setWaiting] = useState(false);
   const [failure, setFailure] = useState<{ code: string; message: string }>();
@@ -52,6 +55,12 @@ export function DesktopVaultAction<T>({ label, disabled, request, onResult }: {
   if (failure) {
     let heading = "Couldn’t complete the desktop request";
     let hint = failure.message;
+    if (failure.code === "restart_required") {
+      return <VStack align="stretch" spacing={2}>
+        <Text role="status">{hint} Open StealthVault Wallet from the Chrome toolbar if it doesn’t reopen. Then request the connection again.</Text>
+        <Button onClick={() => void restartForDesktop(window.location.pathname === "/onboarding.html" ? "onboarding" : "wallet").catch(() => setFailure({ code: "connection", message: "Open Chrome’s Extensions page, reload StealthVault Wallet, and reopen the wallet." }))}>Restart wallet</Button>
+      </VStack>;
+    }
     if (failure.code === "browser_off") {
       heading = "StealthVault’s browser wallet is off";
       hint = "Nothing was sent. Open StealthVault and press Turn on.";
@@ -71,6 +80,10 @@ export function DesktopVaultAction<T>({ label, disabled, request, onResult }: {
     }
     return <VStack align="stretch" spacing={1}>
       <Text role="alert" fontWeight="semibold">{heading}</Text>
+      {failure.code === "setup" && <VStack align="start" spacing={1}>
+        <Text fontSize="sm" userSelect="all">This wallet’s extension ID: {extensionId}</Text>
+        <Button size="sm" variant="outline" onClick={onCopy}>{hasCopied ? "Copied" : "Copy extension ID"}</Button>
+      </VStack>}
       {failure.code === "timeout" && <ol style={{ paddingInlineStart: "1.5em" }}>
         <li>Is StealthVault open on this computer?</li>
         <li>Is it unlocked?</li>

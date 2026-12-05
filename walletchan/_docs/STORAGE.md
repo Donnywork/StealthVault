@@ -740,3 +740,6 @@ protected as authoritative data; owned incomplete setup may use normal rollback.
 Already committed accounts survive cancellation or later network failures.
 
 The optional scanner fields `paused` and `issue` preserve per-account pause and a wallet-authored failure category. `checkedAt` records successful batches. Pairing codes and transient recipient keys live only in worker memory. The local boolean `stealthVaultTerminalMode` defaults to false and controls the extension’s manual request and response fields.
+
+
+The optional local key `stealthVaultRestartScreen` can contain only `onboarding` or `wallet`. Chrome uses it once to reopen an extension-owned screen after the user restarts to activate native messaging. An absent key is the normal state. The consumer discards unknown values.

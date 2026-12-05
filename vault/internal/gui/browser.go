@@ -339,7 +339,11 @@ func (a *API) prepareScan(body []byte) (*pending, error) {
 		return nil, errors.New("stealth scanning is unavailable")
 	}
 	var review strings.Builder
-	fmt.Fprintf(&review, "Scan %d announcements and share matching public addresses with WalletChan?\nRequest id: %s", len(scan.Announcements), scan.ID)
+	noun := "announcements"
+	if len(scan.Announcements) == 1 {
+		noun = "announcement"
+	}
+	fmt.Fprintf(&review, "Check %d %s and share matching public addresses with StealthVault Wallet?\nRequest id: %s", len(scan.Announcements), noun, scan.ID)
 	for _, ann := range scan.Announcements {
 		fmt.Fprintf(&review, "\n%s  %x  tag %02x", ann.StealthAddress, []byte(ann.EphemeralPubKey), ann.ViewTag)
 	}

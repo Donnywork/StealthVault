@@ -18,7 +18,7 @@ import {
   getAccountDashboardLinks,
   getDefaultAccountExplorerUrl,
 } from "@/components/accountExplorerUtils";
-import type { ResolvedChain } from "@/lib/chains";
+import { getResolvedChainById, type ResolvedChain } from "@/lib/chains";
 
 interface AccountExplorerMenuProps {
   address: string;
@@ -33,7 +33,7 @@ export default function AccountExplorerMenu({
 }: AccountExplorerMenuProps) {
   const explorerChains = chains.filter((chain) => Boolean(chain.explorer) &&
     (boundChainId === undefined || chain.chainId === boundChainId));
-  const boundChain = boundChainId === undefined ? undefined : explorerChains[0];
+  const boundChain = boundChainId === undefined ? undefined : explorerChains[0] ?? getResolvedChainById(boundChainId, undefined);
   const defaultExplorerUrl = boundChainId === undefined
     ? getDefaultAccountExplorerUrl(address)
     : boundChain ? getDefaultAccountExplorerUrl(address, boundChain.explorer) : undefined;

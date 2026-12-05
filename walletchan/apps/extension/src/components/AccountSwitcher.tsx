@@ -1,3 +1,4 @@
+import { accountHomeChain } from "@/components/Transfer/model/sendEntry";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { ChevronRightIcon } from "@chakra-ui/icons";
 import { Button, Flex, HStack, Text, VStack } from "@chakra-ui/react";
@@ -136,7 +137,7 @@ function AccountSwitcher({
                   <CopyButton value={activeAccount.address} label="Copy active address" />
                 </Flex>
                 <AccountExplorerMenu address={activeAccount.address} chains={explorerChains}
-                  boundChainId={activeAccount.type === "safeBunker" ? activeAccount.chainId : undefined} />
+                  boundChainId={accountHomeChain(activeAccount)} />
               </HStack>
             </VStack>
             <ChevronRightIcon boxSize={5} color="fg.muted" flexShrink={0} />

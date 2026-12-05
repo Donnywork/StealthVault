@@ -1,3 +1,4 @@
+import { DesktopSetupStep } from "./onboarding/DesktopSetupStep";
 import { EthereumRpcSetupStep } from "./onboarding/EthereumRpcSetupStep";
 import { BUNKER_ONBOARDING_STEPS } from "./onboarding/onboardingTypes";
 import { BunkerOnboardingDiscoveryStep } from "./onboarding/BunkerOnboardingDiscoveryStep";
@@ -77,7 +78,7 @@ function Onboarding() {
   if (step === "success") return <SuccessStep />;
 
   if (step === "ethereumRpc") return <EthereumRpcSetupStep onBack={() => setStep("welcome")} />;
-  if (step === "welcome") return <WelcomeStep onCreate={handleCreateNew} onImport={() => setStep("accountType")} onConfigureRpc={() => setStep("ethereumRpc")} />;
+  if (step === "welcome") return <WelcomeStep onDesktop={() => handleChooseExisting("localVault")} onCreate={handleCreateNew} onImport={() => setStep("accountType")} onConfigureRpc={() => setStep("ethereumRpc")} />;
   if (step === "accountType") return <AccountTypeStep onChoose={handleChooseExisting} onBack={handleBack} />;
 
   if (step === "bankrSetup") {
@@ -112,6 +113,8 @@ function Onboarding() {
       />
     );
   }
+
+  if (step === "localVault") return <DesktopSetupStep address={viewOnlyAddress} onAddressChange={setViewOnlyAddress} onBack={handleBack} onContinue={handleContinue} />;
 
   if (step === "viewOnly") {
     return (

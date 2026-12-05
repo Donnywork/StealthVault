@@ -75,8 +75,8 @@ test("reopening scan restores the saved request and resumes a consumed batch fro
   const config = renderToStaticMarkup(createElement(ThemeProvider, { fixedThemeId: "midnight",
     children: createElement(Network, {state: view("localVault"), wallet: {busy: false} as Wallet}) }));
   assert(config.includes("Sepolia RPC URL") && !config.includes("First scan block"));
-  assert.match(config, /<input\b[^>]*type="url"/);
-  assert.match(config, /aria-label="Hide RPC URL"/);
+  assert.match(config, /<input\b[^>]*type="password"/);
+  assert.match(config, /aria-label="Show RPC URL"/);
 });
 
 test("scan and registration keep viewing access manageable offline and report real check status", () => {

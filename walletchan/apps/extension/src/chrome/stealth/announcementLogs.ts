@@ -170,14 +170,16 @@ export async function prepareScanBatch(
       logs = await readChunk(client, from, to);
     } catch (err) {
       const span = to - from + 1;
-      if (span === 1 || !stealthReadFailure(err)?.shrink) throw err;
-      size = Math.floor(span / 2);
+      const failure = stealthReadFailure(err);
+      if (span === 1 || !failure?.shrink) throw err;
+      const limit = failure.maxBlocks;
+      size = limit && limit < span ? limit : Math.floor(span / 2);
       continue;
     }
     const ordered = validRows(logs, from, to);
     ordered.sort((a, b) => (recent ? b.blockNumber - a.blockNumber : a.blockNumber - b.blockNumber) || a.logIndex - b.logIndex);
     for (const row of ordered) {
-      // Read from the live tip, but defer its unfinalized announcements to the next scan.
+      // Older saved cursors can still include blocks above this finalized snapshot.
       if (row.blockNumber > start.endBlock || !after(row, start)) continue;
       // A response identifies an address, so split colliding addresses into
       // different requests before retaining their distinct ephemeral keys.

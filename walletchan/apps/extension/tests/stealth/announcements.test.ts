@@ -107,7 +107,7 @@ function fixture(initialLogs: ReturnType<typeof event>[], head = START + 10) {
         to = Number(BigInt(filter.toBlock));
       ranges.push([from, to]);
       if (maxSpan !== undefined && to - from + 1 > maxSpan)
-        throw new RpcResponseError("block range too large", -32602, method);
+        throw new RpcResponseError(`Only a ${maxSpan} block range is allowed for this plan`, -32602, method);
       return initialLogs.filter(
         (x) => Number(BigInt(x.blockNumber)) >= from && Number(BigInt(x.blockNumber)) <= to,
       );
@@ -341,7 +341,7 @@ test("default scan reads the chain tip first and stops at the exact 7-day bounda
   assert.deepEqual(tags, ["latest", "finalized"]);
   assert.deepEqual(blocks, [head - 20, head - 30, floor]);
   assert.equal(part.endBlock, finalized);
-  assert.equal(f.ranges[0][1], head);
+  assert.equal(f.ranges[0][1], finalized);
   assert.equal(f.ranges.at(-1)?.[0], floor);
   f.ranges.slice(1).forEach((range, i) => assert.equal(range[1], f.ranges[i][0] - 1));
   // The former unfinalized announcement is eligible on the next scan.
@@ -372,7 +372,8 @@ test("recent scan resumes duplicate addresses within one block with a restricted
   assertPendingScan(first);
   assert.deepEqual(first.rows.map(r => r.logIndex), [1]);
   assert.ok(first.nextCursor);
-  assert.ok(first.nextCursor.recent!.rangeSize <= 10);
+  assert.equal(first.nextCursor.recent!.rangeSize, 10);
+  assert.deepEqual(f.ranges.slice(0, 2), [[head - 2047, head], [head - 9, head]]);
   const second = pending(await prepareScanBatch(f.client, null, first.nextCursor));
   assertPendingScan(second);
   assert.deepEqual(second.rows.map(r => [r.blockNumber, r.logIndex]), [[head, 2], [head - 1, 1]]);

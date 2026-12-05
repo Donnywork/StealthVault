@@ -339,3 +339,8 @@ Transaction review shows the complete, grouped sender and recipient or contract 
 
 - The desktop browser wallet starts On for a new vault and remembers Off across lock and restart. Same-user programs can submit requests while unlocked and On. Every payment still needs local approval.
 - Account sharing is approved once on this computer, account by account. The consent screen, account cards and Browser wallet page control the same selection. New accounts require an explicit grant. See DESIGN §17.2.
+
+
+### First-run acceptance in Chrome
+
+On an empty Chrome profile, **Connect StealthVault desktop** must be reachable from the welcome screen. Enrolling one public address must open the wallet on Ethereum Sepolia. If Chrome needs to restart the extension after granting permission, show **Restart wallet**, return to setup, and let the user request the address again. Show the current extension ID when host setup is required. Opening Network settings masks saved RPC credentials. The desktop Browser wallet page exposes the ID field when connection setup is required.
