@@ -92,24 +92,32 @@ func cloneRecord(e history.Entry) history.Entry {
 }
 
 func (v *Vault) Append(e history.Entry) (int64, error) {
-	if v.file.HighWater == math.MaxInt64 {
-		return 0, errors.New("transaction history ID exhausted")
-	}
-	e = cloneRecord(e)
-	e.ID = v.file.HighWater + 1
-	if err := e.Decode(); err != nil {
-		return 0, err
-	}
-	if err := v.verifyEntry(&e); err != nil {
-		return 0, err
+	return v.AppendRecords([]history.Entry{e})
+}
+
+// AppendRecords validates every entry and commits all of them in one encrypted save.
+func (v *Vault) AppendRecords(entries []history.Entry) (int64, error) {
+	if len(entries) == 0 || int64(len(entries)) > math.MaxInt64-v.file.HighWater {
+		return 0, errors.New("invalid transaction history batch size")
 	}
 	next := *v.file
-	next.HighWater = e.ID
-	next.Records = append(slices.Clip(next.Records), e)
+	next.Records = slices.Clip(next.Records)
+	for _, entry := range entries {
+		entry = cloneRecord(entry)
+		next.HighWater++
+		entry.ID = next.HighWater
+		if err := entry.Decode(); err != nil {
+			return 0, err
+		}
+		if err := v.verifyEntry(&entry); err != nil {
+			return 0, err
+		}
+		next.Records = append(next.Records, entry)
+	}
 	if err := v.replace(&next); err != nil {
 		return 0, err
 	}
-	return e.ID, nil
+	return next.HighWater, nil
 }
 
 func (v *Vault) Page(before int64) ([]history.Entry, error) {

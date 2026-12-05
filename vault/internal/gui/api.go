@@ -25,6 +25,7 @@ import (
 	"github.com/Donnywork/localvault/internal/history"
 	"github.com/Donnywork/localvault/internal/ipc"
 	"github.com/Donnywork/localvault/internal/keystore"
+	"github.com/Donnywork/localvault/internal/nmhost"
 	"github.com/Donnywork/localvault/internal/signer"
 )
 
@@ -76,6 +77,7 @@ type API struct {
 
 type pending struct {
 	request Request
+	payment *core.Payment
 	viewing *viewingRecipient
 	tx      *core.Pending
 	msg     *core.PendingMessage
@@ -463,6 +465,16 @@ func (a *API) approve(r *http.Request) (any, error) {
 }
 
 func (a *API) complete(p *pending, in Approve, digest [32]byte) (Signed, error) {
+	if p.payment != nil {
+		if err := p.payment.Approve(in.ID, digest); err != nil {
+			return Signed{}, err
+		}
+		results, last, err := p.payment.SignAndRecord()
+		if err != nil {
+			return Signed{}, err
+		}
+		return Signed{Response: string(nmhost.Result(in.ID, map[string]any{"transactions": results})), HistoryID: last}, nil
+	}
 	if p.viewing != nil {
 		return a.releaseViewing(p)
 	}

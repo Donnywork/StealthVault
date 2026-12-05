@@ -142,3 +142,9 @@ func (p *paymentReview) matchesAnnouncement(data []byte) bool {
 	p.Amount.FillBytes(want[285:317])
 	return bytes.Equal(data, want)
 }
+
+func (p *paymentReview) Groupable() bool {
+	return len(p.TransferData) == 0 && (p.Token == nil || *p.Token == sepoliaUSDC)
+}
+
+func (p *paymentReview) AmountText() string { return p.amountText() }

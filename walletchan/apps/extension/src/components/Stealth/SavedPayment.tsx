@@ -1,5 +1,8 @@
 import { Alert, AlertIcon, Button, Checkbox, Text, VStack } from "@chakra-ui/react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { reviewDesktopPayment, publishDesktopPayment } from "@/chrome/stealth/desktopPayment";
+import { DesktopVaultAction } from "./DesktopVaultAction";
+import { useTerminalMode } from "./terminalMode";
 import { useSavedPayment } from "./useSavedPayment";
 import { EnvelopeExchange } from "./EnvelopeExchange";
 import { PaymentReview } from "./PaymentReview";
@@ -32,6 +35,13 @@ export function SavedPayment({
   onExit,
 }: SavedPaymentProps) {
   const { busy } = wallet;
+  const terminalMode = useTerminalMode();
+  const [separateApprovals,setSeparateApprovals] = useState(false);
+  const delivery = useRef<AbortController | null>(null);
+  const [publishing, setPublishing] = useState(false);
+  useEffect(() => () => delivery.current?.abort(), [item.id]);
+  const grouped = offline && !separateApprovals && !terminalMode && !item.transferData && ["ETH", "USDC"].includes(assetLabel(item.asset))
+    && globalThis.chrome?.runtime?.getManifest?.().optional_permissions?.includes("nativeMessaging");
   const [editingFee, setEditingFee] = useState(false);
   const { request, next, reverted, submitting, watching, submit, dismiss, discard } = useSavedPayment(
     item,
@@ -140,7 +150,7 @@ export function SavedPayment({
                 Checking the receipt automatically while this screen is open.
               </Text>
             )}
-            {!submitting && !watching && !reverted && item.status === "pending" && (
+            {!publishing && !submitting && !watching && !reverted && item.status === "pending" && (
               <Text fontSize="xs" color="fg.secondary">
                 Resume payment checks the saved hash and continues the remaining steps.
               </Text>
@@ -149,7 +159,20 @@ export function SavedPayment({
         ) : undefined
       }
       confirmAction={
-        confirmed ? (
+        publishing ? <Text role="status">Payment approved. Sending each step and checking its receipt…</Text>
+        : grouped && review && !request ? <DesktopVaultAction label="Review payment in StealthVault"
+          disabled={busy || editingFee || item.insufficientBalance}
+          onUnsupported={() => setSeparateApprovals(true)}
+          request={client => reviewDesktopPayment(item.id, wallet.call, client)}
+          onResult={approved => {
+            const controller = new AbortController();
+            delivery.current = controller;
+            setPublishing(true);
+            void wallet.run(() => publishDesktopPayment(approved, wallet.call, controller.signal)).finally(() => {
+              if (!controller.signal.aborted) setPublishing(false);
+            });
+          }} />
+        : confirmed ? (
           <Button variant="brand" isDisabled={busy} onClick={() => void dismiss()}>
             Done
           </Button>

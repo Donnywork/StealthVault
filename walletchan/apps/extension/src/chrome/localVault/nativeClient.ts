@@ -5,7 +5,7 @@ import { createLocalVaultRequestId, LOCAL_VAULT_MAX_ENVELOPE_BYTES } from "./env
 import { parseMetaAddress } from "../stealth/metaAddress";
 
 export const NATIVE_VAULT_HOST = "com.donnywork.stealthvault";
-const methods = new Set(["pairViewingKey", "walletBalances", "walletAccounts", "ping", "getAccounts", "signTransaction", "personal_sign", "stealthScan"]);
+const methods = new Set(["signPrivatePayment", "pairViewingKey", "walletBalances", "walletAccounts", "ping", "getAccounts", "signTransaction", "personal_sign", "stealthScan"]);
 const validId = /^[A-Za-z0-9_-]{1,64}$/;
 export class DesktopVaultError extends Error {
   constructor(readonly code: string, message: string) { super(message); }

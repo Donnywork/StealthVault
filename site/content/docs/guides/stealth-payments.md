@@ -4,6 +4,13 @@ description: Register a meta-address, send to one, find incoming payments and sp
 weight: 30
 ---
 
+## Send with one desktop approval
+
+With matching desktop and Chrome builds that support payment approval, select **Send → Send stealth payment**, enter the recipient and amount, and choose **Review private payment → Review payment in StealthVault**. On the desktop, compare the one-time recipient, payment amount and maximum network fee. For USDC, the screen also shows how much test ETH you are giving the recipient to move the tokens later.
+
+Choose **Approve payment** once. Leave the Chrome wallet tab open while it sends each step, checks the included receipt and displays **Payment confirmed**. A token payment includes the ETH funding, USDC transfer and payment notice. If it stops, reopen the saved payment and inspect the completed steps before resuming. A new fee or transaction number may require another review. The original 0.1.0 desktop release uses a separate approval for every step.
+
+
 Stealth payments let someone pay you at a fresh address that your vault can spend from. You choose whether to find the payment in the vault or grant Chrome viewing access. The ideas are explained in
 [How it works](/docs/overview/how-it-works/#stealth); this guide walks through
 the screens. Everything runs on Sepolia.
@@ -51,10 +58,7 @@ Any funded account in the extension can pay a registered recipient.
 1. Choose ETH or a token, enter the amount and click **Review private
    payment**. A payment has two steps (ETH) or three (token: ETH for gas, the
    token transfer, then the announcement).
-1. For a vault sender, sign each step in the vault. The review names the step
-   (`Signing this step: 1 of 2 …`), the one-time recipient, the private amount,
-   the announcer contract and the maximum fees for all steps. The vault
-   rebuilds the announcement byte for byte and refuses any difference.
+1. For a desktop account with a matching wallet version, choose **Review payment in StealthVault**. Check the full recipient, amount, funding and maximum fee, then approve once. Chrome submits each transaction after checking the previous receipt. When the desktop supports only the original signing method, use **Continue with separate approvals**.
 {.steps}
 
 ## 4. Find incoming payments {#scan}

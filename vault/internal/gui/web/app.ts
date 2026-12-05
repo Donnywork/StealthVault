@@ -307,7 +307,7 @@ function approve(r: Request, accounts?: string[]) {
       }
       if (r.kind === "viewing") { outcome("Viewing access approved", "Return to the extension to see scanning status."); return }
       const hint = s.historyId ? "Signed and saved in History. " : ""
-      outcome(r.kind === "transaction" ? "Transaction signed" : "Approved", hint + (r.browser ? "Continue in your browser wallet." : "Copy the reply into your browser wallet."), r.browser ? "" : s.response)
+      outcome(r.kind === "payment" ? "Payment approved" : r.kind === "transaction" ? "Transaction signed" : "Approved", hint + (r.browser ? "Continue in your browser wallet." : "Copy the reply into your browser wallet."), r.browser ? "" : s.response)
     } catch (e) {
       outcome("This request was stopped", "Check History before trying again.")
       throw e
