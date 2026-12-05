@@ -15,7 +15,7 @@ import (
 var limitsHelp = fmt.Sprintf(`What the limits mean:
   Gas limit: the maximum gas a transaction may use. A plain ETH transfer to
     another already-funded address without code typically uses %d gas, and
-    WalletChan requests %d with its 20%% buffer. Funding a new Sepolia
+    StealthVault Wallet requests %d with its 20%% buffer. Funding a new Sepolia
     address for the first time costs extra gas to create its account.
     A recipient running code may also need a higher limit.
   Max fee per gas: the most paid per unit of gas, tip included. You pay
@@ -106,7 +106,7 @@ func limitWarnings(lim signer.Limits) []string {
 	rec := signer.DefaultLimits()
 	var w []string
 	if lim.MaxGas < signer.BufferedTransferGas {
-		w = append(w, fmt.Sprintf("maxGas is below %d, so WalletChan's normal transfers will be refused.", signer.BufferedTransferGas))
+		w = append(w, fmt.Sprintf("maxGas is below %d, so StealthVault Wallet's normal transfers will be refused.", signer.BufferedTransferGas))
 	}
 	if lim.MaxGas > rec.MaxGas {
 		w = append(w, fmt.Sprintf("maxGas is above the recommended %d. Recipients that run code can use up to %d gas without a refusal. Lower it again once you no longer need it.", rec.MaxGas, lim.MaxGas))

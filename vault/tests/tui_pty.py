@@ -947,7 +947,9 @@ class TestTUI(unittest.TestCase):
             # Test the actual 32 KiB raw input boundary with a valid request.
             t.paste(req.ljust(32768) if nonce == 0 else req)
             t.approval(True)
-            response = t.expect(rb"Paste this response into WalletChan:\r\n([^\r\n]+)\r\n")[1]
+            response = t.expect(
+                rb"Paste this response into StealthVault Wallet:\r\n([^\r\n]+)\r\n"
+            )[1]
             self.assertEqual(json.loads(req)["id"], json.loads(response)["id"])
             clipboard_write = re.escape(b"\x1b]52;c;" + base64.b64encode(response) + b"\x07")
             t.expect(clipboard_write)  # automatic, before any menu command
@@ -1013,7 +1015,7 @@ class TestTUI(unittest.TestCase):
                         t.approval(True)
                         if output == "stdout":
                             response = t.expect(
-                                rb"Response envelope \(copy it into WalletChan\):\r\n([^\r\n]+)\r\n"
+                                rb"Response envelope \(copy it into StealthVault Wallet\):\r\n([^\r\n]+)\r\n"
                             )[1]
                             dest.write_bytes(response)
                         t.expect(b"Signed. Transaction hash")

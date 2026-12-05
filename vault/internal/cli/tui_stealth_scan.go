@@ -56,7 +56,7 @@ func (s *vaultSession) scanStealth() error {
 }
 
 func scanToClipboard(terminal scanTerminal, profiles scanProfiles) error {
-	data, err := terminal.ReadPaste("Paste the WalletChan scan request and press Enter (blank Enter to go back):", envelope.MaxSize, true)
+	data, err := terminal.ReadPaste("Paste the StealthVault Wallet scan request and press Enter (blank Enter to go back):", envelope.MaxSize, true)
 	if err != nil || len(data) == 0 {
 		return err
 	}
@@ -89,7 +89,7 @@ func scanToClipboard(terminal scanTerminal, profiles scanProfiles) error {
 		}
 	}
 	showResponse := func() error {
-		return terminal.Printf("\nWalletChan scan response (JSON)\n%s\n", out)
+		return terminal.Printf("\nStealthVault Wallet scan response (JSON)\n%s\n", out)
 	}
 	if err := showResponse(); err != nil {
 		return err
@@ -97,9 +97,9 @@ func scanToClipboard(terminal scanTerminal, profiles scanProfiles) error {
 	copyResponse := func() error {
 		confirmed, copyErr := terminal.Copy(out)
 		if confirmed && copyErr == nil {
-			return terminal.Printf("\nScan response copied. In WalletChan, open Scan, paste the response, and choose Apply matches.\n")
+			return terminal.Printf("\nScan response copied. In StealthVault Wallet, open Scan, paste the response, and choose Apply matches.\n")
 		}
-		return terminal.Printf("\nClipboard delivery unconfirmed. Copy the JSON above into WalletChan and choose Apply matches.\n")
+		return terminal.Printf("\nClipboard delivery unconfirmed. Copy the JSON above into StealthVault Wallet and choose Apply matches.\n")
 	}
 	if err := copyResponse(); err != nil {
 		return err

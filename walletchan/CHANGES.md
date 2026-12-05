@@ -168,3 +168,6 @@ The normal Home Send action and address explorer use Sepolia for a desktop accou
 Integration files `src/chrome/stealth/desktopPayment.ts`, `src/chrome/localVault/nativeClient.ts` and `src/components/Stealth/{SavedPayment,DesktopVaultAction}.tsx` implement one native review and ordered publication for private ETH and pinned USDC. The new `tests/stealth/desktopPayment.test.ts` exercises both assets, substituted responses and interrupted delivery.
 
 The relevant upstream references are `_docs/IMPLEMENTATION.md` and `_docs/SECURITY.md`.
+
+The release walkthrough also changed upstream `src/components/UnlockMascotSpotlight.tsx` and `src/pages/onboarding/OnboardingIntroSteps.tsx` to show the packaged shield on unlock, passkey setup and completed onboarding.
+The added browser smoke script loads the production extension in an isolated Chromium profile and validates welcome, completed onboarding, lock artwork and Sepolia navigation. See the repository’s Sepolia release acceptance record for reproduction.
