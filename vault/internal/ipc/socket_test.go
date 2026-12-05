@@ -71,6 +71,15 @@ func TestListenerLifecycle(t *testing.T) {
 		}
 	}
 	checkOff()
+	reservation, err := reserveOwner(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if server, err := listenIn(dir, echo); err == nil {
+		server.Close()
+		t.Fatal("listener started while CLI registration was in progress")
+	}
+	reservation.Close()
 	s, err := listenIn(dir, echo)
 	if err != nil {
 		t.Fatal(err)
@@ -84,6 +93,10 @@ func TestListenerLifecycle(t *testing.T) {
 	}
 	func() {
 		defer s.Close()
+		if reservation, err := reserveOwner(dir); err == nil {
+			reservation.Close()
+			t.Fatal("CLI registration was allowed during a listening session")
+		}
 		if other, err := listenIn(dir, echo); err == nil {
 			other.Close()
 			t.Fatal("second listener replaced owner")

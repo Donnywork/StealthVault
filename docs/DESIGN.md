@@ -1007,24 +1007,11 @@ embedded UI against a disposable vault using each platform's webview.
 No arguments (or double-click) opens the GUI; `svault tui`, `svault
 sign …` run in the terminal; Chrome runs `svault native-host`.
 
-- **macOS:** notarized `StealthVault.app`; an optional "Install command-line
-  tool" action symlinks its binary onto `PATH`.
-- **Windows:** one signed GUI-linked `svault.exe`. It embeds a tiny
-  `svault.com` console launcher and writes it beside itself on first run;
-  terminals resolve `svault` to the `.com`, which hands its console to the
-  exe (needed for TUI and password prompts).
-- **Linux:** `.deb` (preferred) installs `/usr/bin/svault`, a `.desktop`
-  file and a WebKitGTK 4.1 dependency; its fixed path suits Chrome's manifest.
-  AppImage alternative: re-registers the manifest from `$APPIMAGE` on start;
-  may need FUSE. The GUI binary needs WebKitGTK even for `tui`; for SSH-only
-  servers, the static `nogui` binary is an optional extra download.
-- **Chrome registration:** `svault browser install` (planned CLI) and the desktop Browser
-  connection switch (implemented) install the per-user manifest. Windows: default value of
-  `HKCU\Software\Google\Chrome\NativeMessagingHosts\<host name>` → manifest
-  path. macOS: `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/`.
-  Linux: `~/.config/google-chrome/NativeMessagingHosts/`.
-- **Signing:** Apple notarization, Windows Authenticode, published checksums,
-  reproducible `nogui` build (§16.1).
+- **macOS** ships a ZIP containing `StealthVault.app` for macOS 13+. The Tools menu can install a symlink to the bundle executable at `~/.local/bin/svault`. Production builds sign with Developer ID, notarize and staple the app before archiving.
+- **Windows** ships a ZIP containing `svault.exe`. A signed build timestamps and verifies its console launcher before embedding it and signs the GUI executable before packaging. Extracting to a user-writable folder lets the first invocation create `svault.com` beside it.
+- **Linux** ships a Debian package installing `/usr/bin/svault`, its desktop entry and icon. The package declares the runtime library versions for its GTK 3 and WebKitGTK 4.1 build. A separate reproducible terminal binary runs without the webview. The Debian package is the P12 Linux distribution format.
+- **Chrome registration** uses the same per-user manifest installer from `svault browser install [EXTENSION_ID]` and the desktop Browser wallet page. Packagers can pin the public Chrome Web Store ID at build time. The CLI takes the listener's exclusive reservation while updating the manifest. The desktop clears account-sharing grants when the wallet ID changes. Windows points the default value of `HKCU\Software\Google\Chrome\NativeMessagingHosts\com.donnywork.stealthvault` to the manifest. macOS and Linux install the file in Chrome’s per-user NativeMessagingHosts directory.
+- **Verification** begins with an OS-native candidate and SHA-256 checksums in CI. Production signing and publication use the [packaging guide](../vault/docs/PACKAGING.md). Apple and Windows publisher certificates are outstanding for the first public signed release.
 
 ### 17.6 Package layout
 

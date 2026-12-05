@@ -1,6 +1,6 @@
 //go:build darwin || linux
 
-package gui
+package chromereg
 
 import (
 	"encoding/json"
@@ -20,11 +20,11 @@ func TestRegisterChromeForCurrentUser(t *testing.T) {
 	if runtime.GOOS == "darwin" {
 		dir = filepath.Join(home, "Library", "Application Support", "Google", "Chrome", "NativeMessagingHosts")
 	}
-	id, err := registerChrome(testWalletID)
+	id, err := Register(testWalletID)
 	if err != nil || id != testWalletID {
 		t.Fatal(id, err)
 	}
-	data, err := os.ReadFile(filepath.Join(dir, chromeHostName+".json"))
+	data, err := os.ReadFile(filepath.Join(dir, HostName+".json"))
 	if err != nil {
 		t.Fatal(err)
 	}

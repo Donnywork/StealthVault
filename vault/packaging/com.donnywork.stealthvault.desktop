@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=StealthVault
+Comment=Offline Sepolia signing vault
+Exec=/usr/bin/svault
+Icon=com.donnywork.stealthvault
+Terminal=false
+Categories=Finance;Office;

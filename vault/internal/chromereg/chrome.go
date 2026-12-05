@@ -1,22 +1,22 @@
-package gui
+// Package chromereg installs the per-user Chrome native messaging manifest.
+package chromereg
 
 import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 )
 
-const chromeHostName = "com.donnywork.stealthvault"
+const HostName = "com.donnywork.stealthvault"
 
 // make build sets this to Chrome's ID for the wallet built from the same checkout.
 var buildExtensionID string
 
-var chromeExtensionID = regexp.MustCompile("^[a-p]{32}$")
+var extensionID = regexp.MustCompile("^[a-p]{32}$")
 
 type chromeManifest struct {
 	Name        string   `json:"name"`
@@ -26,7 +26,12 @@ type chromeManifest struct {
 	Origins     []string `json:"allowed_origins"`
 }
 
-func registerChrome(id string) (string, error) {
+func ValidID(id string) bool { return extensionID.MatchString(id) }
+
+var ErrExtensionID = errors.New("enter the 32-letter StealthVault Wallet ID from chrome://extensions")
+
+// Register installs the current executable as the per-user native host.
+func Register(id string) (string, error) {
 	exe, err := os.Executable()
 	if err != nil {
 		return "", err
@@ -35,8 +40,8 @@ func registerChrome(id string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	path := filepath.Join(dir, chromeHostName+".json")
-	id, err = installChromeManifest(path, exe, buildExtensionID, id)
+	path := filepath.Join(dir, HostName+".json")
+	id, err = WriteManifest(path, exe, buildExtensionID, id)
 	if err != nil {
 		return "", err
 	}
@@ -46,7 +51,8 @@ func registerChrome(id string) (string, error) {
 	return id, nil
 }
 
-func installChromeManifest(path, exe, defaultID, selectedID string) (string, error) {
+// WriteManifest preserves a previously selected wallet when selectedID is empty.
+func WriteManifest(path, exe, defaultID, selectedID string) (string, error) {
 	if !filepath.IsAbs(path) || !filepath.IsAbs(exe) {
 		return "", errors.New("Chrome registration requires absolute paths")
 	}
@@ -59,21 +65,21 @@ func installChromeManifest(path, exe, defaultID, selectedID string) (string, err
 		id = defaultID
 		if err == nil {
 			var previous chromeManifest
-			if json.Unmarshal(old, &previous) != nil || previous.Name != chromeHostName || len(previous.Origins) != 1 {
-				return "", errors.New("to replace the existing Chrome registration, enter your wallet’s extension ID under Browser wallet → Set up again")
+			if json.Unmarshal(old, &previous) != nil || previous.Name != HostName || len(previous.Origins) != 1 {
+				return "", errors.New("to replace the existing Chrome registration, supply the wallet extension ID explicitly")
 			}
 			origin := previous.Origins[0]
 			previousID := strings.TrimSuffix(strings.TrimPrefix(origin, "chrome-extension://"), "/")
-			if !chromeExtensionID.MatchString(previousID) || origin != "chrome-extension://"+previousID+"/" {
-				return "", errors.New("the existing Chrome registration has an invalid origin; enter your wallet’s extension ID under Browser wallet → Set up again")
+			if !ValidID(previousID) || origin != "chrome-extension://"+previousID+"/" {
+				return "", errors.New("the existing Chrome registration has an invalid origin; supply the wallet extension ID explicitly")
 			}
 			id = previousID
 		}
 	}
-	if !chromeExtensionID.MatchString(id) {
-		return "", fmt.Errorf("%w: enter the 32-letter StealthVault Wallet ID from chrome://extensions under Wallet extension ID, then choose Set up browser wallet", errBadInput)
+	if !ValidID(id) {
+		return "", ErrExtensionID
 	}
-	manifest := chromeManifest{Name: chromeHostName, Description: "StealthVault desktop relay", Path: exe, Type: "stdio", Origins: []string{"chrome-extension://" + id + "/"}}
+	manifest := chromeManifest{Name: HostName, Description: "StealthVault desktop relay", Path: exe, Type: "stdio", Origins: []string{"chrome-extension://" + id + "/"}}
 	data, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
 		return "", err

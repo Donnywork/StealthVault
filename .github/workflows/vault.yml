@@ -5,6 +5,7 @@ on:
     paths: ["vault/**", "fixtures/**", ".github/workflows/vault.yml"]
   push:
     branches: [main]
+    tags: ["vault-v*"]
     paths: ["vault/**", "fixtures/**", ".github/workflows/vault.yml"]
 
 permissions:
@@ -42,7 +43,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev xvfb xauth dbus-x11
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev desktop-file-utils dpkg-dev xvfb xauth dbus-x11
       - name: Verify the embedded TypeScript interface
         if: runner.os == 'Linux'
         run: make gui-check
@@ -82,3 +83,64 @@ jobs:
         run: |
           make SHELL=bash release VERSION=windows-ci
           go test -count=1 -v ./internal/tty -run '^TestWindowsRelease$' -windows-release "$(cygpath -aw "dist/windows-$(go env GOARCH)")"
+      - name: Package a desktop candidate
+        env:
+          WALLET_EXTENSION_ID: ${{ vars.WALLET_EXTENSION_ID }}
+        shell: bash
+        run: |
+          version=0.0.0
+          if [[ "$GITHUB_REF" == refs/tags/vault-v* ]]; then version="${GITHUB_REF#refs/tags/vault-v}"; fi
+          make SHELL=bash package VERSION="$version"
+          dir="dist/candidates/$version/$(go env GOOS)-$(go env GOARCH)"
+          case "$RUNNER_OS" in
+            macOS)
+              (cd "$dir" && shasum -a 256 -c SHA256SUMS)
+              ditto -x -k "$dir"/*.zip "$RUNNER_TEMP/unpacked"
+              app="$RUNNER_TEMP/unpacked/StealthVault.app"
+              codesign --verify --strict --deep "$app"
+              python3 tests/packaged_browser.py "$app/Contents/MacOS/svault" "$version"
+              ;;
+            Windows)
+              (cd "$dir" && sha256sum -c SHA256SUMS)
+              unzip "$dir"/*.zip -d "$RUNNER_TEMP/unpacked"
+              python3 tests/packaged_browser.py "$RUNNER_TEMP/unpacked/svault.exe" "$version"
+              ;;
+            Linux)
+              (cd "$dir" && sha256sum -c SHA256SUMS)
+              sudo apt-get install -y "./$dir/"*.deb
+              desktop-file-validate /usr/share/applications/com.donnywork.stealthvault.desktop
+              python3 tests/packaged_browser.py /usr/bin/svault "$version"
+              make release-nogui VERSION="$version" OUT_DIR="$RUNNER_TEMP/rebuild"
+              mkdir "$RUNNER_TEMP/terminal"
+              tar -xzf "$dir"/svault-nogui-*.tar.gz -C "$RUNNER_TEMP/terminal"
+              test -x "$RUNNER_TEMP/terminal/svault-nogui"
+              cmp "$RUNNER_TEMP/terminal/LICENSE.txt" LICENSE
+              cmp "$RUNNER_TEMP/terminal/svault-nogui" "$RUNNER_TEMP/rebuild/linux-$(go env GOARCH)/svault-nogui"
+              ;;
+          esac
+      - name: Verify Linux release signing with a disposable key
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
+          export GPG_SIGN_KEY=p12-ci@example.invalid
+          gpg --batch --generate-key <<'KEY'
+          Key-Type: eddsa
+          Key-Curve: ed25519
+          Key-Usage: sign
+          Name-Real: StealthVault CI fixture
+          Name-Email: p12-ci@example.invalid
+          Expire-Date: 1d
+          %no-protection
+          %commit
+          KEY
+          make package-signed VERSION=0.0.0 OUT_DIR="$RUNNER_TEMP/sign-test"
+          cd "$RUNNER_TEMP/sign-test/signed/0.0.0/linux-$(go env GOARCH)"
+          gpg --verify SHA256SUMS.asc SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vault-candidate-${{ runner.os }}-${{ runner.arch }}
+          path: vault/dist/candidates/*/*/*
+          if-no-files-found: error

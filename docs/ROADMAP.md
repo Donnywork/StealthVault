@@ -48,7 +48,7 @@ Found during migration (2026-12-03); both also fail on the original
 | P9 ✓ | JSON API over core, tested with `httptest` | `vault/internal/gui` (no Wails yet) | P1 | B |
 | P10 ✓ | Wails v3.1.0 shell + TypeScript UI (unlock, queue, review/approve, history, settings) and Chrome registration from the connection switch | `vault/internal/gui`, `vault/internal/gui/web` | P9 | B |
 | P11 ✓ | No-internet enforcement: source test, CSP, release network check | `vault/` | P10 | B |
-| P12 | Packaging and signing per OS; `svault browser install` CLI (GUI registration shipped in P10) | `vault/`, `.github/` | P5, P10 | A |
+| P12 | Native packaging, signing targets and `svault browser install` implemented. First production Apple/Windows signature verification awaits certificates ([release guide](../vault/docs/PACKAGING.md)) | `vault/`, `.github/` | P5, P10 | A |
 
 Acceptance for every P task: component checks pass; behaviour matches the
 DESIGN section named in the task; new behaviour has tests; DESIGN updated if

@@ -8,17 +8,42 @@ import tempfile
 from pathlib import Path
 
 
-def build(output, wallet_id=""):
+def sign_windows(path, thumbprint):
+    # Use the Windows SDK and a certificate already held in CurrentUser/My.
+    # SignTool selects the PE SIP by extension, so sign the launcher as an .exe
+    # before embedding those bytes under the .com name.
+    subprocess.run(
+        [
+            "signtool",
+            "sign",
+            "/sha1",
+            thumbprint,
+            "/fd",
+            "SHA256",
+            "/tr",
+            "http://timestamp.digicert.com",
+            "/td",
+            "SHA256",
+            path,
+        ],
+        check=True,
+    )
+    subprocess.run(["signtool", "verify", "/pa", "/all", "/tw", path], check=True)
+
+
+def build(output, wallet_id="", *, thumbprint=None, version=None):
     root = Path(__file__).resolve().parents[1]
     env = {**os.environ, "GOOS": "windows", "CGO_ENABLED": "0"}
-    version = env.get("VERSION")
+    version = version or env.get("VERSION")
     link = "-s -w -H windowsgui"
     if wallet_id:
-        link += f" -X github.com/Donnywork/localvault/internal/gui.buildExtensionID={wallet_id}"
+        link += (
+            f" -X github.com/Donnywork/localvault/internal/chromereg.buildExtensionID={wallet_id}"
+        )
     if version:
         link += f" -X main.version={version}"
     with tempfile.TemporaryDirectory() as temp:
-        launcher = Path(temp) / "svault.com"
+        launcher = Path(temp) / "launcher.exe"
         overlay = Path(temp) / "overlay.json"
         subprocess.run(
             [
@@ -35,6 +60,8 @@ def build(output, wallet_id=""):
             env=env,
             check=True,
         )
+        if thumbprint:
+            sign_windows(launcher, thumbprint)
         overlay.write_text(json.dumps({"Replace": {str(root / "svault.com"): str(launcher)}}))
         subprocess.run(
             [

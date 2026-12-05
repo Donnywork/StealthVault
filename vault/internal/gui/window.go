@@ -59,6 +59,9 @@ func runWindow(api *API, local http.Handler, instance string) error {
 			`--host-resolver-rules="MAP * ^NOTFOUND"`, "--no-proxy-server",
 		}},
 	})
+	if runtime.GOOS == "darwin" {
+		addCommandLineMenu(app)
+	}
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title: "StealthVault", Width: 960, Height: 740, MinWidth: 420, MinHeight: 460,
 		URL: "/", DefaultContextMenuDisabled: true,

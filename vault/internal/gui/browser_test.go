@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Donnywork/localvault/internal/chromereg"
 	"github.com/Donnywork/localvault/internal/envelope"
 	"github.com/Donnywork/localvault/internal/ipc"
 	"github.com/Donnywork/localvault/internal/keystore"
@@ -49,7 +50,7 @@ func TestBrowserReviewLifecycle(t *testing.T) {
 	}
 	c := newClient(t)
 	c.api.listen = ipc.Listen
-	manifest := filepath.Join(t.TempDir(), chromeHostName+".json")
+	manifest := filepath.Join(t.TempDir(), chromereg.HostName+".json")
 	c.api.registerChrome = testRegistration(manifest)
 	owner := c.unlocked()
 	var initial Status

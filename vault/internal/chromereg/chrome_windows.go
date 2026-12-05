@@ -1,4 +1,4 @@
-package gui
+package chromereg
 
 import (
 	"errors"
@@ -8,7 +8,7 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-const chromeHostKey = `Software\Google\Chrome\NativeMessagingHosts\` + chromeHostName
+const chromeHostKey = `Software\Google\Chrome\NativeMessagingHosts\` + HostName
 
 func chromeHostDir() (string, error) {
 	dir := os.Getenv("LOCALAPPDATA")

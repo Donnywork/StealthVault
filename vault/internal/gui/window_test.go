@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Donnywork/localvault/internal/chromereg"
 	"github.com/Donnywork/localvault/internal/core"
 	"github.com/Donnywork/localvault/internal/keystore"
 
@@ -88,7 +89,7 @@ func runProbe(dir string) error {
 	api := New(&core.Session{Store: &keystore.Store{File: filepath.Join(dir, file)}})
 	defer api.Close()
 	api.appearanceFile = filepath.Join(dir, "appearance")
-	api.registerChrome = testRegistration(filepath.Join(dir, chromeHostName+".json"))
+	api.registerChrome = testRegistration(filepath.Join(dir, chromereg.HostName+".json"))
 	local := desktopHandler(api)
 
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
