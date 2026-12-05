@@ -3,7 +3,7 @@ import { assertStealthDeployments } from "./deployment";
 import { lookupRecipient, lookupRegistration } from "./registry";
 import { validBlock } from "./repository";
 import { createStealthClient, stealthReadFailure } from "./rpc";
-import { withScanCooldown } from "./scanPacing";
+import { ScanCooldownError, withScanCooldown } from "./scanPacing";
 import { scanAction } from "./scanActions";
 import { sendAction } from "./sendActions";
 import { openStealthSession, walletStateView, type StealthSession } from "./session";
@@ -86,7 +86,10 @@ export async function handleStealthWallet(message: Record<string, unknown>) {
     case "cancelVault":
       return vaultAction(session, message).catch(describeReadFailure);
     case "scanInWallet":
-      return (await import("./browserScan")).scanWithViewingKey(session, message.restart === true).catch(describeReadFailure);
+      return (await import("./browserScan")).scanWithViewingKey(session, message.restart === true).catch(error => {
+        if (error instanceof ScanCooldownError) return { retryAt: error.until };
+        return describeReadFailure(error);
+      });
     case "scan":
     case "finishScan":
     case "rescan":
