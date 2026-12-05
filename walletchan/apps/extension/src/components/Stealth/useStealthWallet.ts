@@ -8,7 +8,7 @@ export interface WalletState {
   receivedProofs?: PaymentProof[];
   pairing?: { code: string; expires: number; waitingForDesktop: boolean };
   walletScan?: {
-    meta: string; checkedAt?: number; paused?: boolean; issue?: "registration" | "check";
+    meta: string; retryAt?: number; checkedAt?: number; paused?: boolean; issue?: "registration" | "check";
     nextBlock?: number; recent?: { latestBlock: number; floorBlock: number }; checkpoint: number | null;
   };
   enabled: boolean;

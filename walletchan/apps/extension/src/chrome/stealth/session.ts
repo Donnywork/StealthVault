@@ -7,7 +7,7 @@ import { paymentProof } from "./paymentProof";
 import { publicSend } from "./send";
 import { publicScanBatch } from "./scanState";
 import { createStealthClient } from "./rpc";
-import { readStealthState, updateStealthState } from "./repository";
+import { readStealthState, updateStealthState, type StealthState } from "./repository";
 
 export async function openStealthSession(accountId: unknown) {
   if (typeof accountId !== "string") throw new Error("Select your wallet account");
@@ -30,7 +30,11 @@ export async function openStealthSession(accountId: unknown) {
     state,
     auth,
     current,
-    client: () => createStealthClient(state, current, auth.assertCurrent),
+    client: (beforeRead?: (now: StealthState) => void) => createStealthClient(state, async () => {
+      const now = await current();
+      beforeRead?.(now);
+      return now;
+    }, auth.assertCurrent),
     update: <T>(change: Parameters<typeof updateStealthState<T>>[1]) =>
       updateStealthState(auth.assertCurrent, (now) => {
         if (now.networkId !== state.networkId) throw new Error("Stealth network configuration changed");
@@ -70,6 +74,7 @@ export function walletStateView(session: StealthSession) {
     receivedProofs,
     pairing: pendingViewingPair(session),
     walletScan: scan ? {
+      retryAt: state.scanCooldown?.until,
       meta: scan.meta, checkedAt: scan.checkedAt, paused: scan.paused, issue: scan.issue,
       nextBlock: scan.cursor?.nextBlock, recent: scan.cursor?.recent, checkpoint: scan.checkpoint,
     } : undefined,

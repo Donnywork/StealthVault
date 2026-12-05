@@ -171,3 +171,5 @@ The relevant upstream references are `_docs/IMPLEMENTATION.md` and `_docs/SECURI
 
 The release walkthrough also changed upstream `src/components/UnlockMascotSpotlight.tsx` and `src/pages/onboarding/OnboardingIntroSteps.tsx` to show the packaged shield on unlock, passkey setup and completed onboarding.
 The added browser smoke script loads the production extension in an isolated Chromium profile and validates welcome, completed onboarding, lock artwork and Sepolia navigation. See the repository’s Sepolia release acceptance record for reproduction.
+
+The release scan follow-up paces narrow log reads and shares a saved provider cooldown across manual and automatic discovery. Upstream `src/chrome/network/rpcClient.ts` preserves the HTTP Retry-After header on structured errors. The StealthVault scan screens and tests cover the retry deadline, account and cursor persistence and completion status. The changed upstream reference is `_docs/STORAGE.md`.

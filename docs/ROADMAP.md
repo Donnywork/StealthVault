@@ -57,6 +57,7 @@ P10 clean-install follow-up covers direct desktop onboarding, native permission 
 
 | Follow-up | Deliverable | Scope |
 | --- | --- | --- |
+| P10-SCAN | Pace narrow event queries, share the provider cooldown, and resume without discarding scan progress. | `walletchan/`, release acceptance and user guides |
 | P10-PAY | One local approval for an exact Sepolia private ETH or USDC payment, including recipient fee funding and maximum total network fees. The wallet submits and verifies the steps in order. | `vault/`, `walletchan/`, protocol fixtures and user guides |
 
 Acceptance for every P task: component checks pass; behaviour matches the

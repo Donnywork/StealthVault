@@ -1,14 +1,14 @@
 import { getCachedVaultKey } from "../sessionCache";
 import { withStorageLock } from "../storage/lock";
 import { finishScanBatch, prepareScanBatch } from "./announcements";
+import { checkScanCooldown, withScanCooldown } from "./scanPacing";
 import { lookupRegistration } from "./registry";
-import { createStealthClient } from "./rpc";
 import type { ViewingScanner } from "./repository";
 import type { StealthSession } from "./session";
 import { findViewedPayments, openViewingKey } from "./viewingKey";
 
 export async function scanWithViewingKey(s: StealthSession, restart = false) {
-  return withStorageLock("operation:stealth-view-scan:" + s.account.id, async () => {
+  return withStorageLock("operation:stealth-view-scan:" + s.account.id, () => withScanCooldown(s, async () => {
     const state = await s.current();
     const scan = state.viewingScanners?.find(r => r.accountId === s.account.id && r.address === s.address);
     const key = getCachedVaultKey();
@@ -18,11 +18,10 @@ export async function scanWithViewingKey(s: StealthSession, restart = false) {
     const eligible = (row?: ViewingScanner) => row?.ciphertext === scan.ciphertext && !row.paused && row.iv === scan.iv && getCachedVaultKey() === key;
     let issue: NonNullable<ViewingScanner["issue"]> = "check";
     try {
-      const client = createStealthClient(state, async () => {
-        const now = await s.current();
+      const client = s.client(now => {
+        checkScanCooldown(now);
         if (!eligible(now.viewingScanners?.find(r => r.accountId === s.account.id))) throw new Error("Browser scanning was turned off.");
-        return now;
-      }, s.auth.assertCurrent);
+      });
       if (await lookupRegistration(client, s.address, "finalized") !== scan.meta) {
         issue = "registration";
         throw new Error("Private receiving registration changed. Turn browser scanning off and set it up again.");
@@ -65,5 +64,5 @@ export async function scanWithViewingKey(s: StealthSession, restart = false) {
       }).catch(() => {});
       throw error;
     }
-  });
+  }));
 }

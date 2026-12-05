@@ -28,6 +28,7 @@ export function registerBrowserScans() {
     busy = true;
     try {
       const state = await readStealthState();
+      if ((state.scanCooldown?.until ?? 0) > Date.now()) return;
       if (state.enabled) for (const scan of state.viewingScanners ?? []) {
         if (scan.paused) continue;
         try { await scanWithViewingKey(await openStealthSession(scan.accountId)); }
