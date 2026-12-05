@@ -295,6 +295,16 @@ func (a *API) queueBrowser(ctx context.Context, h nmhost.Header, body []byte) (*
 	a.burst++
 	var p *pending
 	switch h.Method {
+	case envelope.MethodSignPayment:
+		group, err := core.PreparePayment(a.session.Vault, body)
+		if err != nil {
+			if core.ForcesLock(err) {
+				a.lockSession()
+			}
+			return nil, browserError(h.ID, err)
+		}
+		p = &pending{payment: group, request: requestOf("payment", group)}
+		p.request.Transfer = desktopPayment(group.First())
 	case "pairViewingKey":
 		var err error
 		p, err = a.viewingRequest(h)

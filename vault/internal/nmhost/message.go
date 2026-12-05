@@ -111,7 +111,7 @@ func Inspect(body []byte) (Header, error) {
 				return h, invalid
 			}
 		}
-	case envelope.MethodSignTransaction, envelope.MethodPersonalSign, envelope.MethodStealthScan:
+	case envelope.MethodSignPayment, envelope.MethodSignTransaction, envelope.MethodPersonalSign, envelope.MethodStealthScan:
 		if len(fields) != 4 || fields["params"] == nil {
 			return h, invalid
 		}

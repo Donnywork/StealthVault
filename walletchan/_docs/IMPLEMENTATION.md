@@ -8425,3 +8425,8 @@ closed page; committed accounts remain protected by structural completeness.
 ### StealthVault first connection
 
 The fresh onboarding flow uses the existing master-gated public-address enrollment and selects Ethereum Sepolia. If granting native messaging leaves Chrome’s current API bindings stale, the user can restart the extension and return to the setup screen. The worker consumes the one-time local return-screen marker during bootstrap.
+
+
+### StealthVault grouped private sends
+
+`desktopPayment.ts` asks the native desktop to approve the complete ETH or USDC plan. The extension verifies every signature against its original bytes before invoking the existing ordered send journal. It rechecks each newly requested step against the original vector, publishes only in sequence and waits for receipts. Remaining signatures live only in the current wallet page. Recovery uses saved transaction hashes and an explicit fresh review when needed.

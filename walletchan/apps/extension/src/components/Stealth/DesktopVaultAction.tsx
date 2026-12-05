@@ -4,11 +4,12 @@ import { restartForDesktop } from "@/chrome/localVault/restart";
 import { getCurrentExtensionViewKind } from "@/app/extensionSurface";
 import { connectNativeVault, DesktopVaultError, type NativeVaultClient } from "@/chrome/localVault/nativeClient";
 
-export function DesktopVaultAction<T>({ label, disabled, request, onResult }: {
+export function DesktopVaultAction<T>({ label, disabled, request, onResult, onUnsupported }: {
   label: string;
   disabled?: boolean;
   request(client: NativeVaultClient): Promise<T>;
   onResult(value: T): void;
+  onUnsupported?(): void;
 }) {
   const active = useRef<AbortController | null>(null);
   const [waiting, setWaiting] = useState(false);
@@ -62,6 +63,17 @@ export function DesktopVaultAction<T>({ label, disabled, request, onResult }: {
     if (failure.code === "browser_off") {
       heading = "StealthVault’s browser wallet is off";
       hint = "Nothing was sent. Open StealthVault and press Turn on.";
+    } else if (onUnsupported && /unsupported native request method/i.test(failure.message)) {
+      return <VStack align="stretch" spacing={2}>
+        <Text role="status">This version of StealthVault reviews each transaction separately.</Text>
+        <Button onClick={onUnsupported}>Continue with separate approvals</Button>
+      </VStack>;
+    } else if (failure.code === "rejected") {
+      heading = "Request declined in StealthVault";
+      hint = "You can go back or try again when you’re ready.";
+    } else if (failure.code === "invalid" && /unsupported native request method/i.test(failure.message)) {
+      heading = "Update StealthVault desktop";
+      hint = "This desktop version cannot approve a private payment in one review. Install the matching desktop release, then try again.";
     } else if (failure.code === "refused") {
       heading = "StealthVault stopped this request";
       hint = failure.message.replace(/^refused: /, "");

@@ -344,3 +344,7 @@ Transaction review shows the complete, grouped sender and recipient or contract 
 ### First-run acceptance in Chrome
 
 On an empty Chrome profile, **Connect StealthVault desktop** must be reachable from the welcome screen. Enrolling one public address must open the wallet on Ethereum Sepolia. If Chrome needs to restart the extension after granting permission, show **Restart wallet**, return to setup, and let the user request the address again. Show the current extension ID when host setup is required. Opening Network settings masks saved RPC credentials. The desktop Browser wallet page exposes the ID field when connection setup is required.
+
+### Private payment approval
+
+The sender reviews one payment in Chrome and chooses **Review payment in StealthVault**. The desktop shows the amount, full sender and one-time recipient, ETH included for a token recipient, and the combined maximum fee. **Don’t send** rejects the entire payment. **Approve payment** covers only the displayed bytes. The browser submits each step and checks its receipt automatically while the wallet page stays open. Technical drawers can show the individual transactions. A partial payment identifies the completed steps and the remaining action.

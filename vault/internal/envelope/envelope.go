@@ -125,6 +125,18 @@ func ReadAll(r io.Reader) ([]byte, error) {
 // ParseRequest strictly decodes a request envelope. Surrounding whitespace
 // (for example a trailing newline from a paste) is ignored.
 func ParseRequest(data []byte) (*Request, error) {
+	return parseTransactionRequest(data, MethodSignTransaction)
+}
+
+// ParsePaymentRequest uses the same strict parser and produces an ordinary
+// signing request for each step's existing policy and history verifier.
+const MethodSignPayment = "signPrivatePayment"
+
+func ParsePaymentRequest(data []byte) (*Request, error) {
+	return parseTransactionRequest(data, MethodSignPayment)
+}
+
+func parseTransactionRequest(data []byte, expected string) (*Request, error) {
 	obj, err := parseObject(data)
 	if err != nil {
 		return nil, err
@@ -136,7 +148,7 @@ func ParseRequest(data []byte) (*Request, error) {
 	if err != nil {
 		return nil, err
 	}
-	if method != MethodSignTransaction {
+	if method != expected {
 		return nil, fmt.Errorf("%w: %q", errUnknownMethod, truncate(method))
 	}
 	if err := allowKeys(obj, "", "v", "id", "method", "params"); err != nil {
@@ -154,7 +166,7 @@ func ParseRequest(data []byte) (*Request, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Request{V: Version, ID: id, Method: method, Params: params}, nil
+	return &Request{V: Version, ID: id, Method: MethodSignTransaction, Params: params}, nil
 }
 
 // ParseResponse strictly decodes a response envelope.

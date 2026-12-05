@@ -278,3 +278,9 @@ field, trims it, caps its UTF-8 size at 32 KiB and uses `JSON.parse`. It
 checks the resulting fields and values. It cannot detect duplicate keys or
 distinguish `1.0` from `1` after parsing. Every successful response still
 has to pass the transaction and signature checks above.
+
+### Native desktop private payment
+
+`signPrivatePayment` takes the same fields as a `signTransaction` carrying `params.payment`. Its `tx` must equal the first entry. The payment must contain two consecutive Sepolia transactions for plain ETH, or three for pinned USDC. The desktop requires a complete matching ERC-5564 announcement and checks each step under the unlocked vault’s policy. Only the native desktop review accepts this method.
+
+A successful response has `result.transactions` in the same order. Each element contains `signedTx` and `hash` as in an individual response. The wallet must verify the sender and all unsigned bytes before the first broadcast. Every signature is saved in the encrypted vault in the same commit. A rejection or save failure yields no signatures in the response. Existing CLI, TUI and individual signing envelopes remain supported.

@@ -55,6 +55,10 @@ Found during migration (2026-12-03); both also fail on the original
 
 P10 clean-install follow-up covers direct desktop onboarding, native permission recovery and bounded event queries on free RPC endpoints.
 
+| Follow-up | Deliverable | Scope |
+| --- | --- | --- |
+| P10-PAY | One local approval for an exact Sepolia private ETH or USDC payment, including recipient fee funding and maximum total network fees. The wallet submits and verifies the steps in order. | `vault/`, `walletchan/`, protocol fixtures and user guides |
+
 Acceptance for every P task: component checks pass; behaviour matches the
 DESIGN section named in the task; new behaviour has tests; DESIGN updated if
 the design changed.

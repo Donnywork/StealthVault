@@ -3587,3 +3587,6 @@ The wallet-page-only `stealthWallet` route requires a current master session for
 
 
 The desktop-permission restart marker contains a fixed screen choice. The worker constructs the return URL inside the extension and discards other values. Restarting creates no payment, signature or account-sharing grant.
+
+
+Native `signPrivatePayment` authorizes one immutable sequence for one sender on Sepolia. The wallet checks the complete reply before publication, the worker verifies the individual signature again, and the desktop records every signature in one encrypted save. The extension’s terminal mode retains the single-transaction path. A closed tab or changed nonce can require a new review. Anyone who obtains a valid signed transaction can broadcast it, including after an earlier step has reverted.

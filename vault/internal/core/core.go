@@ -188,20 +188,9 @@ func (p *Pending) Sign() (*envelope.Response, error) {
 // publishable bytes and the history ID. It returns no bytes unless the
 // record was saved.
 func (p *Pending) Record(resp *envelope.Response) ([]byte, int64, error) {
-	out, err := envelope.Encode(resp)
+	entry, out, err := p.signedEntry(resp)
 	if err != nil {
 		return nil, 0, err
-	}
-	in, err := envelope.Encode(p.Request)
-	if err != nil {
-		return nil, 0, err
-	}
-	review := p.Prepared.Review
-	entry := history.Entry{SignedAt: time.Now().UTC(), Request: in, Limits: review.Limits, Response: out, SpecialGasCeiling: review.SpecialGasCeiling}
-	if review.Owner != nil {
-		entry.Kind = "stealth"
-		entry.Owner = review.Owner
-		entry.OwnedDestination = review.OwnedDestination
 	}
 	id, err := p.vault.Append(entry)
 	if errors.Is(err, vaultlock.ErrUncertain) {
@@ -211,6 +200,25 @@ func (p *Pending) Record(resp *envelope.Response) ([]byte, int64, error) {
 		return nil, 0, fmt.Errorf("cannot save Transaction history: %w", err)
 	}
 	return out, id, nil
+}
+
+func (p *Pending) signedEntry(resp *envelope.Response) (history.Entry, []byte, error) {
+	out, err := envelope.Encode(resp)
+	if err != nil {
+		return history.Entry{}, nil, err
+	}
+	in, err := envelope.Encode(p.Request)
+	if err != nil {
+		return history.Entry{}, nil, err
+	}
+	review := p.Prepared.Review
+	entry := history.Entry{SignedAt: time.Now().UTC(), Request: in, Limits: review.Limits, Response: out, SpecialGasCeiling: review.SpecialGasCeiling}
+	if review.Owner != nil {
+		entry.Kind = "stealth"
+		entry.Owner = review.Owner
+		entry.OwnedDestination = review.OwnedDestination
+	}
+	return entry, out, nil
 }
 
 // VaultProfiles lets signer check stealth senders against the vault's profiles.

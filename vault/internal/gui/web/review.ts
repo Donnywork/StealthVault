@@ -4,6 +4,7 @@ import type { Request, ReviewDetail } from "./api"
 import { avatar, button, el, grouped, node, show, text } from "./dom"
 
 const labels: Record<string, [string, string, string]> = {
+  payment: ["Review private payment", "Approve payment…", "Don’t send"],
   transaction: ["Review transaction", "Approve…", "Don’t approve"],
   message: ["Review the message to sign", "Sign message", "Don’t sign"],
   accounts: ["Let your browser wallet see these accounts?", "Allow", "Not now"],
@@ -34,7 +35,7 @@ export class Review {
   private frame = 0
   private clock?: ForegroundCountdown
   constructor(private accept: (r: Request, accounts?: string[]) => void, private refuse: (r: Request) => void) {
-    this.pointer("approve", r => r.kind === "transaction" ? this.count(r) : this.finish(r))
+    this.pointer("approve", r => (r.kind === "transaction" || r.kind === "payment") ? this.count(r) : this.finish(r))
     this.pointer("send-now", r => this.finish(r))
     for (const id of ["reject", "cancel"]) button(id).onclick = () => this.decline()
     document.addEventListener("keydown", e => {
@@ -94,7 +95,7 @@ export class Review {
     this.clear()
     this.current = r
     const [title, yes, no] = labels[r.kind] || ["Review request", "Allow", "Don’t allow"]
-    const send = r.transfer && !r.transfer.contract
+    const send = r.kind === "transaction" && r.transfer && !r.transfer.contract
     text("kind", send ? "Send money" : title)
     text("approve", send ? "Send…" : yes)
     text("reject", send ? "Don’t send" : no)
@@ -121,7 +122,7 @@ export class Review {
       const root = el("transfer")
       root.append(node("h2", t.amount, "amount"))
       const who: ReviewDetail[] = []
-      for (const [label, address] of [["From", t.from], [t.contract ? "Contract" : "To", t.to]]) {
+      for (const [label, address] of [["From", t.from], [r.kind === "payment" ? "One-time recipient" : t.contract ? "Contract" : "To", t.to]]) {
         const line = node("div", "", "who")
         const identity = node("div")
         const account = Array.from(document.querySelectorAll<HTMLElement>(".account")).find(item => item.dataset.address === address)
@@ -135,13 +136,13 @@ export class Review {
       }
       if (t.operation?.length) root.append(detailGroup("What you’re approving", t.operation))
       el("review-sections").append(detailGroup("Who", who), detailGroup("Money", t.money), detailGroup("Technical", t.technical))
-      for (const [label, amount] of [["Fee, at most", t.fee], [t.contract ? "ETH total, at most" : "Total, at most", t.total]]) {
+      for (const [label, amount] of [["Fee, at most", t.fee], [r.kind === "payment" || t.contract ? "ETH total, at most" : "Total, at most", t.total]]) {
         const row = node("div", "", "money-row")
         row.append(node("span", label), node("strong", amount))
         root.append(row)
       }
       for (const warning of t.warnings || []) root.append(node("p", warning, "banner warn"))
-      root.append(node("p", "✓ Checked against the transaction to be signed.", "checked"))
+      root.append(node("p", r.kind === "payment" ? "✓ Every transaction was checked against this payment." : "✓ Checked against the transaction to be signed.", "checked"))
     }
     show("review-card", true)
     this.arm(r)
@@ -160,8 +161,8 @@ export class Review {
     this.clock = new ForegroundCountdown()
     show("review-card", false)
     show("countdown", true)
-    const send = r.transfer && !r.transfer.contract
-    text("count-title", send ? "Send " + r.transfer!.amount + "?" : "Approve this transaction?")
+    const send = r.kind === "transaction" && r.transfer && !r.transfer.contract
+    text("count-title", r.kind === "payment" ? "Send " + r.transfer!.amount + " privately?" : send ? "Send " + r.transfer!.amount + "?" : "Approve this transaction?")
     text("count-hint", (r.transfer ? "To " + r.transfer.to + ". " : "") + "Approves when the countdown reaches zero. Switching windows pauses the timer.")
     text("send-now", send ? "Send now" : "Approve now")
     text("seconds", "15")
