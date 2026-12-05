@@ -1,6 +1,6 @@
 import type { PortfolioToken } from "@/chrome/portfolio/api";
 import { findSepoliaToken, stealthPortfolioToken } from "./stealthPortfolioToken";
-import type { Asset, Match } from "./model";
+import { USDC, type Asset, type Match } from "./model";
 
 // Portfolio providers return token-denominated decimal text. Scanner amounts are base units.
 function portfolioUnits(balance: string, decimals: number): bigint {
@@ -13,7 +13,7 @@ function portfolioUnits(balance: string, decimals: number): bigint {
   return shift < 0 ? BigInt(digits.slice(0, digits.length + shift)) : BigInt(digits) * 10n ** BigInt(shift);
 }
 
-export function accountBalances(matches: Match[], tokens: PortfolioToken[]) {
+export function accountBalances(matches: Match[], tokens: PortfolioToken[], publicTokens?: readonly PortfolioToken[]) {
   const totals = new Map<string, { asset: Asset; amount: bigint }>();
   const seen = new Set<string>();
   for (const match of matches) {
@@ -26,6 +26,10 @@ export function accountBalances(matches: Match[], tokens: PortfolioToken[]) {
       totals.set(key, { asset: b.asset, amount });
     }
   }
+  for (const asset of ["eth", USDC] as const) {
+    const key = asset.toLowerCase();
+    if (!totals.has(key) && findSepoliaToken(tokens, asset)) totals.set(key, { asset, amount: 0n });
+  }
   let usd = 0;
   const combined = Array.from(totals.values(), ({ asset, amount }) => {
     const token = findSepoliaToken(tokens, asset);
@@ -33,7 +37,8 @@ export function accountBalances(matches: Match[], tokens: PortfolioToken[]) {
     const decimals = valued.decimals;
     usd += valued.valueUsd;
     const main = token ? portfolioUnits(token.balance, decimals) : 0n;
-    return { asset, amount: amount + main, decimals, symbol: token?.symbol };
+    const observed = publicTokens && findSepoliaToken(publicTokens, asset);
+    return { asset, amount: amount + main, decimals, symbol: token?.symbol, privateOnly: !token && !observed, hidden: !token && !!observed && observed.balance !== "0" };
   });
-  return { combined, usd };
+  return { combined: combined.filter(row => row.amount > 0n && !row.hidden), usd };
 }

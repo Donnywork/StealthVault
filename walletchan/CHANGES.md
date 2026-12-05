@@ -173,3 +173,5 @@ The release walkthrough also changed upstream `src/components/UnlockMascotSpotli
 The added browser smoke script loads the production extension in an isolated Chromium profile and validates welcome, completed onboarding, lock artwork and Sepolia navigation. See the repository’s Sepolia release acceptance record for reproduction.
 
 The release scan follow-up paces narrow log reads and shares a saved provider cooldown across manual and automatic discovery. Upstream `src/chrome/network/rpcClient.ts` preserves the HTTP Retry-After header on structured errors. The StealthVault scan screens and tests cover the retry deadline, account and cursor persistence and completion status. The changed upstream reference is `_docs/STORAGE.md`.
+
+The Sepolia portfolio fix adds an account-specific token display override through upstream `src/components/PortfolioTabs.tsx`, `src/components/Portfolio/portfolioTabsProps.ts` and `src/components/Portfolio/Holdings/{TokenHoldings.tsx,types.ts}`. The new merge helper is display-only. Existing account types continue using their usual balance source. The StealthVault home and desktop report share the public ETH and test USDC RPC reader.

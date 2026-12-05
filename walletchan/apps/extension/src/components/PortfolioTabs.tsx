@@ -59,7 +59,7 @@ export type { PortfolioTabsProps } from "./Portfolio/portfolioTabsProps";
 /** Delay before refreshing balances after onchain tx confirmation (ms) */
 const POST_CONFIRM_REFRESH_DELAY = 3000;
 
-export default function PortfolioTabs({ additionalBalance, balanceDetail, addressAssets, refreshAddresses, address, accounts = [], connectedDappChainId = null, connectedDappTabId = null, chainRelinkRequest = null, activityTabTrigger = 0, holdingsTabTrigger = 0, refreshTrigger = 0, onTokenClick, onSwapClick, onRpcIssuesChange, onTransactionClick, modeToggle, quickActions, activitySupplement, onChainBalancesChange, onHideTokens }: PortfolioTabsProps) {
+export default function PortfolioTabs({ accountTokens, additionalBalance, balanceDetail, addressAssets, refreshAddresses, address, accounts = [], connectedDappChainId = null, connectedDappTabId = null, chainRelinkRequest = null, activityTabTrigger = 0, holdingsTabTrigger = 0, refreshTrigger = 0, onTokenClick, onSwapClick, onRpcIssuesChange, onTransactionClick, modeToggle, quickActions, activitySupplement, onChainBalancesChange, onHideTokens }: PortfolioTabsProps) {
   // On (re)mount, default to whichever tab was most recently requested by the parent.
   // activityTabTrigger increments after a tx is initiated; holdingsTabTrigger
   // increments when the user backs out of send/swap without submitting.
@@ -513,6 +513,7 @@ export default function PortfolioTabs({ additionalBalance, balanceDetail, addres
               <TokenHoldings
                 key={`${address}:${refreshTrigger}`}
                 address={address}
+                accountTokens={accountTokens}
                 view={holdingsView}
                 onTokenClick={onTokenClick}
                 onSwapClick={onSwapClick}

@@ -23,6 +23,7 @@ export interface TokenHoldingsStateSnapshot {
 }
 
 export interface TokenHoldingsProps {
+  accountTokens?: readonly PortfolioToken[];
   address: string;
   onTokenClick?: (token: PortfolioToken) => void;
   onSwapClick?: (token: PortfolioToken) => void;

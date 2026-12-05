@@ -6,6 +6,7 @@ import type { PortfolioChainRelinkRequest } from "@/components/portfolioChainFil
 import type { RpcHealthReport } from "@/types";
 
 export interface PortfolioTabsProps {
+  accountTokens?: readonly PortfolioToken[];
   additionalBalance?: (state: TokenHoldingsStateSnapshot) => { chainId: number; usd: number };
   balanceDetail?: (state: TokenHoldingsStateSnapshot) => ReactNode;
   addressAssets?: (filter: number | null, hidden: boolean, search: string) => ReactNode;

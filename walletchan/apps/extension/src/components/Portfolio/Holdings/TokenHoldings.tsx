@@ -1,3 +1,4 @@
+import { mergeAccountTokens } from "./mergeAccountTokens";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Box,
@@ -35,6 +36,7 @@ import { getTokensFromRows } from "./transforms";
 
 function TokenHoldings({
   address,
+  accountTokens,
   onTokenClick,
   onSwapClick,
   hideHeader,
@@ -63,18 +65,23 @@ function TokenHoldings({
   );
   const [showLowValueTokens, setShowLowValueTokens] = useState(false);
   const lowValueDisclosureRef = useRef<HTMLDivElement | null>(null);
-  const state = useHoldingsState({
+  const stored = useHoldingsState({
     address,
     chainReloadKey,
   });
+  const display = useMemo(
+    () => accountTokens ? mergeAccountTokens(stored.tokens, accountTokens, stored.hiddenTokenKeys) : undefined,
+    [accountTokens, stored.tokens, stored.hiddenTokenKeys],
+  );
+  const state = display ? { ...stored, tokens: display.tokens, totalValueUsd: stored.totalValueUsd + display.valueChange } : stored;
   const loadPortfolio = usePortfolioLoader({
     address,
     chainReloadKey,
-    state,
+    state: stored,
     onRpcIssuesChange,
     onSnapshotsChanged,
   });
-  useHoldingsLifecycle({ address, chainReloadKey, loadPortfolio, state });
+  useHoldingsLifecycle({ address, chainReloadKey, loadPortfolio, state: stored });
   const viewModel = useHoldingsViewModel({
     filterChainId,
     searchQuery,
@@ -126,7 +133,7 @@ function TokenHoldings({
     onRpcIssuesChange,
     onSnapshotsChanged,
   });
-  const management = useTokenManagement({ loadPortfolio, state });
+  const management = useTokenManagement({ loadPortfolio, state: stored });
 
   const scrollLowValueDisclosureIntoView = useCallback(() => {
     if (!showLowValueTokens) return;

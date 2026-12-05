@@ -106,3 +106,5 @@ announcement, checks it produces the requested sender, and shows
 > links the two. The review warns when it happens.
 
 Some free endpoints accept only ten blocks per log request. A first seven-day scan can take a while. Recent payments appear as soon as they are found. If the provider limits requests, Scan shows when checks can resume and keeps your place across closing and reopening the wallet. You can pause at any time. **Caught up through block** shows where the completed check ended.
+
+On Home, a desktop account shows its Sepolia holdings under Assets. The quantities beneath the portfolio value include the public account and its discovered private addresses. Refresh checks public ETH and test USDC through the Sepolia endpoint you selected. The test coins have a displayed dollar value of zero. If a public balance is unavailable, the wallet identifies amounts known only from private addresses.
