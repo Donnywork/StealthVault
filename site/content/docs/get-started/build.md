@@ -35,7 +35,7 @@ Check the [platform requirements](requirements.md) before starting.
 
 ## Build the extension {#build-the-extension}
 
-Start at the root of the StealthVault checkout. If you downloaded a desktop package, you can begin here after cloning the repository.
+For the ready-to-use extension ZIP, follow the [Chrome installation steps](/download/#chrome-wallet). To build it yourself, start at the root of the StealthVault checkout.
 
 1. Build the extension.
 

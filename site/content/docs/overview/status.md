@@ -15,7 +15,7 @@ weight: 20
   requests, takes the signed response, verifies it and broadcasts. It also
   sends, discovers and spends Sepolia stealth payments.
 - **Desktop review** receives requests from Chrome over a local connection. The vault displays the decoded transaction and returns the signed response after approval. The CLI also accepts a file or a pipe.
-- **Desktop packages** are available for Sepolia testing. The Chrome extension is built from source and loaded unpacked. [Downloads](/download/)
+- **Desktop 0.1.0** is available as a public Sepolia prerelease for macOS, Windows and Linux. The same release includes StealthVault Wallet 4.4.0 as a Chrome ZIP you can load unpacked. [Downloads](/download/)
 
 ## Next {#next}
 
@@ -23,8 +23,8 @@ The agreed target design ([DESIGN §17](https://github.com/Donnywork/StealthVaul
 
 | Change | What you get |
 | --- | --- |
-| Packaging | The first public desktop release needs publisher signing on macOS and Windows, release checks on the signed packages, and publication of the verified downloads and checksums. |
-| Rename | The remaining *LocalVault* wording in vault messages, and the default `LocalVault/` folder. The command (`svault`), extension branding and shared desktop and browser icons are done. Existing vault files keep working. |
+| Packaging | A production release still needs Apple Developer ID signing and notarization, Windows publisher signing, and verification of the signed packages. |
+| Rename | The desktop app and browser wallet share a name and icon. Existing vault files remain compatible. The legacy default config folder and internal module name are still tracked on the roadmap. |
 
 ```mermaid
 flowchart LR
