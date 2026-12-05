@@ -1,3 +1,4 @@
+import { allowDesktopAccess } from "@/chrome/localVault/nativeClient";
 import { Button, Checkbox, Text, VStack } from "@chakra-ui/react";
 import { useEffect, useRef, useState } from "react";
 import type { Wallet, WalletState } from "./useStealthWallet";
@@ -24,7 +25,7 @@ export function WalletScanningChoice({ wallet, state }: Props) {
           return;
         }
         void wallet.run(async () => {
-          if (!await chrome.permissions.request({ permissions: ["nativeMessaging"] }))
+          if (!await allowDesktopAccess())
             throw new Error("Allow the desktop connection to set up private payment scanning.");
           const pending = await wallet.call<{ code: string }>("prepareWalletScan");
           await wallet.refresh();

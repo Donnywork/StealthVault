@@ -2,11 +2,11 @@ name: Extension
 
 on:
   pull_request:
-    paths: ["walletchan/**", "fixtures/**", ".github/workflows/extension.yml"]
+    paths: ["walletchan/**", "fixtures/**", "vault/internal/chromereg/**", "vault/tests/chrome_release.py", "vault/tests/tui_pty.py", "vault/Makefile", ".github/workflows/extension.yml"]
   push:
     branches: [main]
     tags: ["vault-v*", "wallet-v*"]
-    paths: ["walletchan/**", "fixtures/**", ".github/workflows/extension.yml"]
+    paths: ["walletchan/**", "fixtures/**", "vault/internal/chromereg/**", "vault/tests/chrome_release.py", "vault/tests/tui_pty.py", "vault/Makefile", ".github/workflows/extension.yml"]
 
 permissions:
   contents: read
@@ -39,18 +39,25 @@ jobs:
       - run: pnpm typecheck:extension
       - run: pnpm --filter @walletchan/extension test:sa1
       # Lint is added once green (ROADMAP W2).
-      - name: Build the Chrome extension
-        if: "!startsWith(github.ref, 'refs/tags/')"
-        run: pnpm build:extension
-      - name: Build the companion Chrome extension for the release
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Build both distributed Chrome ZIPs
         run: pnpm zip
       - name: Test onboarding, artwork and Sepolia routing in Chromium
         run: |
           pnpm --filter @walletchan/extension exec playwright install --with-deps chromium
           node apps/extension/scripts/stealthvault-onboarding-smoke.mjs
+      - uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6.4.0
+        with:
+          go-version-file: vault/go.mod
+          cache-dependency-path: vault/go.sum
+      - name: Verify fresh pairing and upgrade from the published 0.1.0 wallet
+        working-directory: .
+        run: |
+          make -C vault release-nogui VERSION=pairing-test OUT_DIR="$RUNNER_TEMP/pairing"
+          previous="$RUNNER_TEMP/wallet-0.1.0.zip"
+          curl --fail --location --retry 3 --output "$previous" https://github.com/Donnywork/StealthVault/releases/download/vault-v0.1.0/StealthVault-Wallet-Chrome-Extension-4.4.0.zip
+          cd walletchan/apps/extension
+          node scripts/stealthvault-pairing-smoke.mjs "$RUNNER_TEMP/pairing/linux-$(go env GOARCH)/svault-nogui" "$previous"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: startsWith(github.ref, 'refs/tags/')
         with:
           name: chrome-extension
           path: walletchan/apps/extension/zip/StealthVault-Wallet-Chrome-Extension-*.zip

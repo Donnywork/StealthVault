@@ -13,13 +13,13 @@ The Vault workflow builds a desktop candidate on macOS, Windows and Ubuntu for e
 
 Match the architecture in the filename to your computer. CI tests the native architecture of each runner. macOS CI candidates carry a local ad-hoc signature and Windows CI candidates have no publisher signature. Until the project has production certificates, users who require a trusted publisher can [build from source](../README.md#build).
 
-### Pair Chrome from the terminal
+### Connect the Chrome wallet
 
-1. Lock the desktop vault or turn browser listening off in the TUI. Open `chrome://extensions`, enable **Developer mode**, and copy the 32-letter ID for **StealthVault Wallet**.
-2. Run `svault browser install EXTENSION_ID` as your usual user. On Windows use `.\svault.com browser install EXTENSION_ID`. Without the optional ID, the command reuses an existing valid registration or the wallet ID embedded by the builder. A package built with the published Chrome Web Store ID can pair on first use with just `svault browser install`. For an unpacked wallet, supply the explicit ID.
-3. Unlock the vault and open **Browser wallet**, or run `svault tui` and enable listening. Select the accounts to share. Installation alone creates a Chrome manifest. Account grants and payment approval remain in the vault.
+For a release offering two extension ZIPs, new users choose `StealthVault-Wallet-Chrome-Extension-X.Y.Z.zip`. Extract it to a folder you can keep, then choose **Load unpacked** in Chrome’s developer mode and select the folder containing `manifest.json`. Unlock the matching desktop app and choose **Connect StealthVault desktop → Get addresses from desktop vault** in Chrome. Allow the accounts you want to share. Either product can be installed first. Chrome grants native messaging at installation. The desktop registers the release on unlock when **Browser wallet** is On.
 
-Chrome launches the executable at the registered path. Repeat registration if you move the application. Repeating it with the same executable and wallet is safe. To switch extensions, supply the new wallet ID while the listener is stopped. On its next start the desktop compares IDs and requests fresh sharing consent. The CLI and GUI use the same per-user registration. [Chrome native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)
+**Upgrading from 0.1.0 or a folder-based build with wallet data?** Choose the ZIP ending in **Legacy-Upgrade** for every update. Close Chrome, replace the extension program files inside the original unpacked folder, and reopen the same Chrome profile. Keep the original folder path and extension entry. Using Chrome’s **Remove** action can delete that wallet’s storage. The updated desktop reuses the existing registration. The old password, saved accounts and permissions stay with their existing ID.
+
+A fresh profile that shares a computer with an earlier pairing can switch using **Browser wallet → Set up again → Connect release wallet**. This selects the normal release ZIP and clears the prior account grants. For custom builds, expand **Other wallet or development build**. A terminal user can run `svault browser install` while the desktop is closed or locked (Windows: `.\svault.com browser install`). An explicit ID selects a different wallet. [Chrome native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)
 
 ## Build and verify a candidate
 
@@ -29,7 +29,7 @@ From `vault/`, use the [vault build prerequisites](../README.md#build), Python 3
 make package VERSION=0.0.0
 ```
 
-The package and `SHA256SUMS` appear in `dist/candidates/0.0.0/<os>-<arch>/`. Set `OUT_DIR` for another staging directory. Once the extension has a public store listing, set `WALLET_EXTENSION_ID` to the verified Chrome Web Store ID when packaging. The tag workflow reads the GitHub repository variable of the same name. Leaving it empty supports explicit pairing with an unpacked wallet. Use a fresh output directory when rebuilding the same version. Packaging assembles and verifies the files in a temporary directory before publishing the result.
+The package and `SHA256SUMS` appear in `dist/candidates/0.0.0/<os>-<arch>/`. Set `OUT_DIR` for another staging directory. The GitHub workflow uses the checked-in public release key for both artifacts. A custom distributor can override the desktop default with `WALLET_EXTENSION_ID` and must provide its matching extension. The official ZIP uses ID `chdonllkebcdekknfckbcfldgfhmglaj`. Changing the public key would create a new Chrome storage namespace. It is a routing identity for unpacked builds. Verify the download checksums independently. Use a fresh output directory when rebuilding the same version. Packaging assembles and verifies the files in a temporary directory before publishing the result.
 
 In the extracted workflow artifact directory run `shasum -a 256 -c SHA256SUMS` on macOS or `sha256sum -c SHA256SUMS` on Linux or Git Bash. PowerShell users can compare the digest printed by `Get-FileHash .\StealthVault-X.Y.Z-windows-ARCH.zip -Algorithm SHA256` with its entry. A checksum from the same download detects corruption. A trusted signature on the checksum list establishes its publisher.
 

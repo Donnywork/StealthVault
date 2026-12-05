@@ -3,6 +3,8 @@ package chromereg
 
 import (
 	"bytes"
+	"crypto/sha256"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"os"
@@ -12,6 +14,20 @@ import (
 )
 
 const HostName = "com.donnywork.stealthvault"
+
+//go:embed release-public-key.der
+var releasePublicKey []byte
+
+// ReleaseID is the Chrome ID of the GitHub release ZIP, in every extraction folder.
+func ReleaseID() string {
+	digest := sha256.Sum256(releasePublicKey)
+	var id [32]byte
+	for i, b := range digest[:16] {
+		id[2*i] = 'a' + (b >> 4)
+		id[2*i+1] = 'a' + (b & 15)
+	}
+	return string(id[:])
+}
 
 // make build sets this to Chrome's ID for the wallet built from the same checkout.
 var buildExtensionID string
@@ -41,7 +57,11 @@ func Register(id string) (string, error) {
 		return "", err
 	}
 	path := filepath.Join(dir, HostName+".json")
-	id, err = WriteManifest(path, exe, buildExtensionID, id)
+	defaultID := buildExtensionID
+	if defaultID == "" {
+		defaultID = ReleaseID()
+	}
+	id, err = WriteManifest(path, exe, defaultID, id)
 	if err != nil {
 		return "", err
 	}

@@ -133,6 +133,16 @@ test("account discovery checks readiness before requesting a checksummed account
   assert.equal(sent.length, 1);
 });
 
+test("the release connects with its install permission on the first click", async (t) => {
+  const { port } = mockPort();
+  t.after(() => Reflect.deleteProperty(globalThis, "chrome"));
+  Object.assign(globalThis, { chrome: { runtime: {
+    getManifest: () => ({ permissions: ["nativeMessaging"] }),
+    connectNative: (host: string) => { assert.equal(host, "com.donnywork.stealthvault"); return port; },
+  } } });
+  (await connectNativeVault(new AbortController().signal)).close();
+});
+
 test("permission denial or leaving during the prompt never starts the host", async (t) => {
   let allowed = false;
   const hosts: string[] = [];

@@ -1,7 +1,7 @@
 import { ACCOUNTS_STORAGE_KEY, getAccountsByType } from "../accounts/repository";
 import { DESKTOP_RESTART_ALARM, reopenAfterDesktopRestart } from "./restart";
 import { withStorageLock } from "../storage/lock";
-import { NATIVE_VAULT_HOST, NativeVaultClient } from "./nativeClient";
+import { NATIVE_VAULT_HOST, NativeVaultClient, supportsDesktopAccess } from "./nativeClient";
 
 import { DESKTOP_PROFILES, storeDesktopProfiles, type DesktopProfiles } from "./desktopProfiles";
 
@@ -10,7 +10,7 @@ const ALARM = "stealthvault-desktop-heartbeat";
 // A short-lived readiness check lets the worker suspend between alarms.
 // Account lists and reviews continue to use their own user-initiated ports.
 export function registerVaultHeartbeat() {
-  if (!chrome.runtime.getManifest().optional_permissions?.includes("nativeMessaging")) return;
+  if (!supportsDesktopAccess()) return;
 
   const reopen = () => void withStorageLock(DESKTOP_RESTART_ALARM, reopenAfterDesktopRestart).catch(() => {});
   reopen();
