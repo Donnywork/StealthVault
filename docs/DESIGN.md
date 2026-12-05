@@ -1094,6 +1094,8 @@ A fresh Chrome profile can enroll a desktop account from the welcome screen usin
 
 The seven-day cutoff uses the timestamp of the latest block. Log queries begin at the finalized head, where a match can first be accepted. When an endpoint reports an explicit range limit, the scanner uses that size immediately and saves it with the cursor. A quota error stops the request. RPC URLs remain masked whenever Network settings opens.
 
+Home Send and the account-address explorer use Sepolia for a desktop account, including one enrolled before this change.
+
 ### One local approval for a private payment
 
 The browser’s **Review payment in StealthVault** action submits the exact unsigned transactions for one Sepolia payment. The desktop independently decodes the payer, one-time recipient, amount, asset, recipient ETH funding and combined maximum network fee. It accepts plain ETH and the pinned Sepolia USDC contract, with consecutive nonces and the matching final announcement. A local decision binds all displayed terms and exact signing hashes. The resulting signatures enter encrypted History in one save before the native reply is released.

@@ -56,7 +56,7 @@ import {
   WalletConnectView,
   WatchAssetConfirmation,
 } from "@/app/lazyScreens";
-import { resolveSendEntryToken } from "@/components/Transfer/model/sendEntry";
+import { accountHomeChain, resolveSendEntryToken } from "@/components/Transfer/model/sendEntry";
 import LoadingFallback from "@/app/LoadingFallback";
 import AppFeatureFrame from "@/app/AppFeatureFrame";
 import { isArcBrowser } from "@/app/isArcBrowser";
@@ -3506,7 +3506,7 @@ function App() {
                     <HomeQuickActions
                       onReceive={activeAccount?.type === "localVault" ? () => setStealthView({owner: activeAccount.id}) : undefined}
                       hasConnectedApps={walletConnectSessionCount > 0}
-                      onSend={() => { setTransferToken(resolveSendEntryToken(null, networksInfo, activeAccount?.type === "safeBunker" ? activeAccount.chainId : undefined)); setView("transfer"); }}
+                      onSend={() => { setTransferToken(resolveSendEntryToken(null, networksInfo, accountHomeChain(activeAccount))); setView("transfer"); }}
                       onSwap={() => { setSwapInitialBuyToken(undefined); setSwapInitialSellToken(undefined); setView("swap"); }}
                       onShield={privateHomeEnabled && activeAccount && isPrivacyPoolsMutationAccount(activeAccount) ? () => openPrivacyAction("shield") : undefined}
                       onMore={() => setView("more")}

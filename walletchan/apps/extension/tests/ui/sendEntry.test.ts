@@ -4,6 +4,7 @@ import test from "node:test";
 import type { PortfolioToken } from "../../src/chrome/portfolio/api";
 import {
   HOME_SEND_CHAIN_ID,
+  accountHomeChain,
   resolveSendEntryToken,
 } from "../../src/components/Transfer/model/sendEntry";
 
@@ -38,7 +39,7 @@ test("homepage and asset-row actions use their distinct Send entries", async () 
 
   assert.match(
     app,
-    /activeAccount\?\.type !== "safe"[\s\S]{0,500}?onSend=\{\(\) => \{\s*setTransferToken\(resolveSendEntryToken\(null, networksInfo, activeAccount\?\.type === "safeBunker" \? activeAccount\.chainId : undefined\)\)/u,
+    /activeAccount\?\.type !== "safe"[\s\S]{0,500}?onSend=\{\(\) => \{\s*setTransferToken\(resolveSendEntryToken\(null, networksInfo, accountHomeChain\(activeAccount\)\)\)/u,
   );
   assert.match(
     app,
@@ -58,4 +59,11 @@ test("Bunker homepage Send starts with its deployed chain native asset", () => {
     assert.equal(token.contractAddress, "native");
   }
   assert.equal(resolveSendEntryToken(null, undefined, 56).symbol, "BNB");
+});
+
+test("the desktop account's default Send and address explorer use Sepolia", () => {
+  const account = { id:"test", type:"localVault" as const, address:"0x1111111111111111111111111111111111111111", createdAt:0 };
+  assert.equal(accountHomeChain(account),11155111);
+  assert.equal(resolveSendEntryToken(null,undefined,accountHomeChain(account)).chainId,11155111);
+  assert.equal(accountHomeChain(null),undefined);
 });
