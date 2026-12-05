@@ -228,7 +228,7 @@ test("restored non-master and unresolved sponsored state fail before cleanup", a
   );
   assert.deepEqual(blockedSponsored.response, {
     success: false,
-    error: "Check pending sponsored transfers before resetting WalletChan",
+    error: "Check pending sponsored transfers before resetting StealthVault Wallet",
   });
   assert.equal(cleanup, false);
 
@@ -242,7 +242,7 @@ test("restored non-master and unresolved sponsored state fail before cleanup", a
   );
   assert.deepEqual(blockedSafe.response, {
     success: false,
-    error: "Reconcile pending Safe publications or executions before resetting WalletChan",
+    error: "Reconcile pending Safe publications or executions before resetting StealthVault Wallet",
   });
   assert.equal(cleanup, false);
 });
@@ -300,7 +300,7 @@ test("reset conflicts and unexpected failures keep exact response contracts", as
   assert.deepEqual(conflict.response, {
     success: false,
     error:
-      "A wallet request is currently being resolved. Wait for it to finish before resetting WalletChan.",
+      "A wallet request is currently being resolved. Wait for it to finish before resetting StealthVault Wallet.",
   });
 
   const errors: unknown[][] = [];

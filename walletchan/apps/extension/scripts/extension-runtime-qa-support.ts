@@ -19,7 +19,7 @@ const DAPP_HTML = String.raw`<!doctype html>
     <script>
       window.__walletQa = { provider: null, status: "booting", settlements: 0 };
       window.addEventListener("eip6963:announceProvider", (event) => {
-        if (event.detail && event.detail.info && event.detail.info.rdns === "com.walletchan") {
+        if (event.detail && event.detail.info && event.detail.info.rdns === "io.github.donnywork.stealthvault") {
           window.__walletQa.provider = event.detail.provider;
           if (window.__walletQa.status === "booting") window.__walletQa.status = "ready";
         }

@@ -98,7 +98,7 @@ function RootScreen({
           <ListSurface>
             <ListItem interactive onClick={onOpenDetail}>
               <ListItemMedia>
-                <Avatar size="sm" name="WalletChan" bg="accent.primary" />
+                <Avatar size="sm" name="StealthVault Wallet" bg="accent.primary" />
               </ListItemMedia>
               <ListItemContent>
                 <ListItemTitle>Account details</ListItemTitle>
@@ -167,7 +167,7 @@ function DetailScreen({ onBack }: { onBack: () => void }) {
         </ScreenSection>
         <ScreenSection mt={6} title="About this account">
           <Text color="fg.secondary" fontSize="sm">
-            Keys stay encrypted in this browser. WalletChan asks before every
+            Keys stay encrypted in this browser. StealthVault Wallet asks before every
             dapp action and shows the expected balance changes first.
           </Text>
         </ScreenSection>

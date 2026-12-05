@@ -235,7 +235,7 @@ export async function probeErc7821Support(
 
 export type DelegateSource =
   | "onchain" // EOA is already delegated to a 7821-compatible contract; reuse it
-  | "default" // WalletChan default (MM DeleGator)
+  | "default" // StealthVault Wallet default (MM DeleGator)
   | "none"; // No usable delegate → fall back to auto-sequential
 
 export interface DelegateResolution {

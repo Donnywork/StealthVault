@@ -77,7 +77,7 @@ export function evaluateTokenFeePaymentEligibility(input: {
   }
   return {
     available: false,
-    unavailableReason: "Enable WalletChan's smart account before paying with a token",
+    unavailableReason: "Enable StealthVault Wallet's smart account before paying with a token",
   };
 }
 

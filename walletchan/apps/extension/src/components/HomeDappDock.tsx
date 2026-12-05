@@ -315,7 +315,7 @@ export default function HomeDappDock({
                     {siteLabel}
                   </Text>
                   <Text color="fg.secondary" fontSize="sm" noOfLines={1}>
-                    {context?.connected ? "Connected to WalletChan" : "Not connected"}
+                    {context?.connected ? "Connected to StealthVault Wallet" : "Not connected"}
                   </Text>
                 </VStack>
               </HStack>
@@ -420,7 +420,7 @@ export default function HomeDappDock({
                     This site is not connected
                   </Text>
                   <Text color="fg.secondary" fontSize="sm" lineHeight="1.5">
-                    When the site asks to connect, WalletChan will show a confirmation
+                    When the site asks to connect, StealthVault Wallet will show a confirmation
                     before sharing your wallet address.
                   </Text>
                 </Box>

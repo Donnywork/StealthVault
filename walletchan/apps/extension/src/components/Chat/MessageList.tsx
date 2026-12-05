@@ -53,7 +53,7 @@ export function MessageList({
             <EmptyStateTitle>What can Bankr help with?</EmptyStateTitle>
             <EmptyStateDescription>
               Ask about your balances, a token swap, or a DeFi action. Wallet
-              approvals still happen in WalletChan before anything is signed.
+              approvals still happen in StealthVault Wallet before anything is signed.
             </EmptyStateDescription>
           </EmptyStateHeader>
         </EmptyState>

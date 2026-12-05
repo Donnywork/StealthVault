@@ -248,7 +248,7 @@ export function getSignatureIntent({
     return {
       title: "Sign unreadable data",
       description:
-        "WalletChan cannot verify the meaning of this payload. Only sign if you trust the request.",
+        "StealthVault Wallet cannot verify the meaning of this payload. Only sign if you trust the request.",
     };
   }
 

@@ -78,7 +78,7 @@ test("the explicit Sepolia build profile is independent of Vite mode", async () 
     bankrMutations: "blocked",
     confirmationLabel: "Sepolia confirmation",
     confirmationDescription:
-      "WalletChan is checking submission and waiting for confirmation on Sepolia.",
+      "StealthVault Wallet is checking submission and waiting for confirmation on Sepolia.",
     confirmationContext: "Confirming on Sepolia",
     });
     assert.doesNotMatch(source, /6818809eefce719e480a7526d76bd3e561526b46/i);
@@ -114,7 +114,7 @@ test("the mainnet build profile is independent of Vite mode", async () => {
     bankrMutations: "enabled",
     confirmationLabel: "Ethereum confirmation",
     confirmationDescription:
-      "WalletChan is checking submission and waiting for confirmation on Ethereum.",
+      "StealthVault Wallet is checking submission and waiting for confirmation on Ethereum.",
     confirmationContext: "Confirming on Ethereum",
     });
     assert.doesNotMatch(source, /34a2068192b1297f2a7f85d7d8cde66f8f0921cb/i);

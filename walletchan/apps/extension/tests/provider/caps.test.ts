@@ -75,14 +75,14 @@ test("batch caps are enforced again at the shared intake boundary", () => {
   );
 });
 
-test("EIP-1193 errors retain exact codes and one WalletChan prefix", () => {
-  assert.equal(prefixWalletError(null), "WalletChan - Unknown error");
-  assert.equal(prefixWalletError("Denied"), "WalletChan - Denied");
+test("EIP-1193 errors retain exact codes and one StealthVault Wallet prefix", () => {
+  assert.equal(prefixWalletError(null), "StealthVault Wallet - Unknown error");
+  assert.equal(prefixWalletError("Denied"), "StealthVault Wallet - Denied");
   assert.equal(
-    prefixWalletError("WalletChan - Denied"),
-    "WalletChan - Denied",
+    prefixWalletError("StealthVault Wallet - Denied"),
+    "StealthVault Wallet - Denied",
   );
   const error = makeProviderError("Denied", 4001);
-  assert.equal(error.message, "WalletChan - Denied");
+  assert.equal(error.message, "StealthVault Wallet - Denied");
   assert.equal(error.code, 4001);
 });

@@ -199,7 +199,7 @@ export async function prepareTokenUserOperation(
     userOperation = await finalizeEnvelope(client, userOperation, params.token, quote.paymaster, floors);
     const maximumTokenCost = getMaxTokenCost(userOperation, quote);
     if (params.maximumGasCost <= 0n || maximumTokenCost <= 0n || maximumTokenCost > params.maximumGasCost) {
-      throw new Error("Fee-token gas quote exceeds WalletChan's safety limit");
+      throw new Error("Fee-token gas quote exceeds StealthVault Wallet's safety limit");
     }
     if ((approvalAmount ?? currentAllowance) < maximumTokenCost) {
       calls = addBoundedTokenApproval(params.calls, { token: params.token, quote, estimatedUserOperation: userOperation, currentAllowance }).calls;

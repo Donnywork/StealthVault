@@ -43,7 +43,7 @@ function ActivityIcon({
     tx.origin === "WalletChan" ||
     tx.origin === "BankrWallet" ||
     tx.origin === "Cross-Dapp Batch"
-      ? "/walletchan-icon.png"
+      ? "/stealthvault-icon.png"
       : originFaviconSrc ||
         tx.favicon ||
         (originHostname ? browserFaviconForHostname(originHostname) : undefined);
@@ -65,7 +65,7 @@ function ActivityIcon({
           ? browserFaviconForHostname(originHostname)
           : undefined)
       }
-      alt={tx.safeDeploymentMeta || tx.safeBunkerMeta?.kind === "recovery" ? "WalletChan" : internalSendSymbol || "favicon"}
+      alt={tx.safeDeploymentMeta || tx.safeBunkerMeta?.kind === "recovery" ? "StealthVault Wallet" : internalSendSymbol || "favicon"}
       boxSize={originHostname ? "28px" : "20px"}
       objectFit="cover"
       fallback={

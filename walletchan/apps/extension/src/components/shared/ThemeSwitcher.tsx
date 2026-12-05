@@ -77,7 +77,7 @@ export default function ThemeSwitcher({
         onClose={sheet.onClose}
         finalFocusRef={triggerRef}
         title="Choose appearance"
-        description="Change WalletChan's visual style. Your accounts and wallet data are unaffected."
+        description="Change StealthVault Wallet's visual style. Your accounts and wallet data are unaffected."
         choices={themeList.map((theme) => ({
           id: theme.id,
           label: theme.name,

@@ -127,7 +127,7 @@ export const ledgerHardwareWalletProvider: HardwareWalletFlowProvider<LedgerDeri
         connectedDescription: "The Ethereum app is ready.",
         readyStatusDescription: "Ethereum app ready",
         disconnectedDescription:
-          "WalletChan stores public addresses and paths only. Your keys stay on the device.",
+          "StealthVault Wallet stores public addresses and paths only. Your keys stay on the device.",
         disconnectedStatusDescription: "Open the Ethereum app, then allow USB access.",
       },
     },

@@ -602,7 +602,7 @@ function AccountSettings({
               <HStack spacing={2}>
                 <WarningTwoIcon color="status.warning.fg" />
                 <Text color="status.warning.fg" fontSize="sm" fontWeight="600">
-                  Lock WalletChan, then unlock with your master password.
+                  Lock StealthVault Wallet, then unlock with your master password.
                 </Text>
               </HStack>
             </Box>

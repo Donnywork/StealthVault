@@ -39,7 +39,7 @@ test("Bankr is enabled only after the official delegation already exists", () =>
       hasDeployment: false,
       onchainDelegate: null,
     }).unavailableReason ?? "",
-    /Enable WalletChan's smart account/,
+    /Enable StealthVault Wallet's smart account/,
   );
 });
 

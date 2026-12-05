@@ -1,8 +1,8 @@
 import { Core } from "@walletconnect/core";
 import { WalletKit } from "@reown/walletkit";
 import {
-  WALLETCHAN_ICON_URL,
-  WALLETCHAN_SITE_URL,
+  STEALTHVAULT_ICON_URL,
+  STEALTHVAULT_SITE_URL,
 } from "@/constants/externalUrls";
 import type { WalletConnectProposalRejection } from "@/types/walletConnect";
 import { flushWalletConnectTerminalResponses } from "./outbox";
@@ -241,10 +241,10 @@ export async function initWalletConnect(): Promise<boolean> {
       const kit = await WalletKit.init({
         core,
         metadata: {
-          name: "WalletChan",
-          description: "WalletChan browser wallet extension",
-          url: WALLETCHAN_SITE_URL,
-          icons: [WALLETCHAN_ICON_URL],
+          name: "StealthVault Wallet",
+          description: "StealthVault Wallet browser wallet extension",
+          url: STEALTHVAULT_SITE_URL,
+          icons: [STEALTHVAULT_ICON_URL],
         },
       });
       if (generation === walletConnectGeneration) {

@@ -64,7 +64,7 @@ export default function Dapp3Browser() {
     targetInput.trim().length >= 2 &&
     (suggestionCount > 0 || directorySearch.loading || directorySearch.failed);
   useEffect(() => {
-    document.title = "WalletChan Browser";
+    document.title = "StealthVault Wallet Browser";
     const frame = requestAnimationFrame(() => {
       inputRef.current?.focus({ preventScroll: true });
     });
@@ -223,9 +223,9 @@ export default function Dapp3Browser() {
         <div className="search-panel">
           <div className="hero">
             <span className="brand-mark" aria-hidden="true">
-              <img src="/walletchan-icon.png" alt="" />
+              <img src="/stealthvault-icon.png" alt="" />
             </span>
-            <h1>WalletChan Browser</h1>
+            <h1>StealthVault Wallet Browser</h1>
             <p className="hero-subtitle">
               Search dapps or resolve ENS, GNS, IPFS, and onchain sites
             </p>

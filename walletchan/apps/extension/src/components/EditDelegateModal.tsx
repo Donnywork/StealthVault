@@ -324,7 +324,7 @@ export default function EditDelegateModal({
 
   const setDisabledReason: string | null = (() => {
     if (submitting) return null;
-    if (defaultIsNoOp) return "Already delegated to the WalletChan default.";
+    if (defaultIsNoOp) return "Already delegated to the StealthVault Wallet default.";
     if (choice !== "custom") return null;
     if (!customAddressIsValid) return "Enter a valid contract address.";
     if (customMatchesOnchain) {

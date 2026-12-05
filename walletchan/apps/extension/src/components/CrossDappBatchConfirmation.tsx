@@ -90,7 +90,7 @@ function CrossDappBatchConfirmation({
       batch.entries.map((entry) => ({
         origin: entry.origin,
         favicon: entry.source?.kind === "walletGenerated"
-          ? "/walletchan-icon.png"
+          ? "/stealthvault-icon.png"
           : entry.favicon,
       })),
     [batch],

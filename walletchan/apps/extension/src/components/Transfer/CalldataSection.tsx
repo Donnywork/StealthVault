@@ -172,7 +172,7 @@ export function CalldataSection({
             isOpen={deployToggle.isOpen}
             onClose={deployToggle.onClose}
             title="Transaction mode"
-            description="Choose how WalletChan should use the transaction data below."
+            description="Choose how StealthVault Wallet should use the transaction data below."
             choices={[
               {
                 id: "transfer",

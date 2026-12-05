@@ -6,7 +6,7 @@ import { validatePendingBankrCredential } from "../bankr/credentialBinding";
 import { terminalizeUnauthorizedPendingRequest } from "./pendingRequestTerminalization";
 
 const PROVIDER_AUTHORIZATION_REVOKED_ERROR =
-  "This site's WalletChan connection is no longer active";
+  "This site's StealthVault Wallet connection is no longer active";
 const WALLETCONNECT_SESSION_ENDED_ERROR =
   "WalletConnect session is no longer active";
 const BANKR_CREDENTIAL_CHANGED_ERROR =

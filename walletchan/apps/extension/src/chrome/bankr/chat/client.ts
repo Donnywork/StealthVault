@@ -14,7 +14,7 @@ const MAX_PROMPT_LENGTH = 10000;
 const CHAT_SUBMIT_TIMEOUT_MS = 30_000;
 const CHAT_RESPONSE_MAX_BYTES = 64 * 1024;
 const AGENT_ACCESS_WARNING =
-  `Bankr chat requires Agent API access. Open ${BANKR_BOT_API_KEYS_PAGE}, enable Agent API access for the API key you use in WalletChan, then send your message again.`;
+  `Bankr chat requires Agent API access. Open ${BANKR_BOT_API_KEYS_PAGE}, enable Agent API access for the API key you use in StealthVault Wallet, then send your message again.`;
 
 export interface SubmitChatPromptResponse {
   jobId: string;

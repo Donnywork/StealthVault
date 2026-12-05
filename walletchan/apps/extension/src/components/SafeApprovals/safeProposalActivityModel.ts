@@ -1,3 +1,4 @@
+import { walletOriginLabel } from "@/lib/walletOriginLabel";
 import type { SafeProposalRecord } from "@/chrome/safe/types";
 
 /** Prefer execution/submission time; legacy records retain their stable creation time. */
@@ -39,7 +40,7 @@ export function getSafeProposalRequestOrigin(value: unknown): string {
 
 /** Safe's service sometimes serializes origin metadata as JSON text. */
 export function formatSafeProposalOrigin(value: unknown): string {
-  if (typeof value !== "string" || !value.trim()) return "WalletChan";
+  if (typeof value !== "string" || !value.trim()) return "StealthVault Wallet";
   const raw = value.trim();
 
   if (raw.startsWith("{")) {
@@ -59,5 +60,5 @@ export function formatSafeProposalOrigin(value: unknown): string {
     }
   }
 
-  return hostname(raw) ?? raw;
+  return hostname(raw) ?? walletOriginLabel(raw);
 }

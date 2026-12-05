@@ -1,4 +1,4 @@
-const PREFIX = "WalletChan - ";
+const PREFIX = "StealthVault Wallet - ";
 
 export function prefixWalletError(message: string | undefined | null): string {
   if (!message) return `${PREFIX}Unknown error`;

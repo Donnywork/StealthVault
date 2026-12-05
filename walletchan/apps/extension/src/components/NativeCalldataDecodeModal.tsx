@@ -67,7 +67,7 @@ export function NativeCalldataDecodeModal({
               <>
                 <Box>
                   <Text fontSize="sm" color="fg.secondary" lineHeight="1.5">
-                    Review how WalletChan understands the contract interaction.
+                    Review how StealthVault Wallet understands the contract interaction.
                     Raw calldata remains available in advanced details.
                   </Text>
                 </Box>

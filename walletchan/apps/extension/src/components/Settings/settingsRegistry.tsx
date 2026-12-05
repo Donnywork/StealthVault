@@ -48,7 +48,7 @@ export const LEAF_ENTRIES: readonly LeafEntry[] = [
   {
     id: "about",
     title: "About",
-    subtitle: "Version, security model, and WalletChan links",
+    subtitle: "Version, security model, and StealthVault Wallet links",
     keywords: ["about", "version", "author", "support", "website", "theme"],
     group: null,
   },
@@ -103,7 +103,7 @@ export const LEAF_ENTRIES: readonly LeafEntry[] = [
   },
   {
     id: "ensBrowsing",
-    title: "WalletChan Browser",
+    title: "StealthVault Wallet Browser",
     subtitle: "Visit .eth, .wei, and .gwei sites directly from the address bar",
     keywords: [
       "dapp3",
@@ -363,7 +363,7 @@ export function renderLeafRow(id: LeafId, ctx: RowContext) {
       return (
         <SettingsRow
           key={id}
-          title="WalletChan Browser"
+          title="StealthVault Wallet Browser"
           subtitle="Visit .eth, .wei, and .gwei sites directly from the address bar"
           icon={<GlobeIcon boxSize={5} />}
           iconBg="chart.positive"

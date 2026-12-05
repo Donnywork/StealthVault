@@ -23,7 +23,7 @@ function PinExtensionPrompt() {
       display={{ base: "none", md: "block" }}
       pointerEvents="none"
       role="note"
-      aria-label="Pin WalletChan from your browser extensions menu"
+      aria-label="Pin StealthVault Wallet from your browser extensions menu"
       sx={{
         "@media (prefers-reduced-motion: no-preference)": {
           animation: `${floatPinPrompt} 2.2s ease-in-out infinite`,
@@ -62,7 +62,7 @@ function PinExtensionPrompt() {
         borderRadius="lg"
       >
         <HStack spacing={2.5} align="center">
-          <Image src="/walletchan-icon.png" alt="" boxSize="32px" />
+          <Image src="/stealthvault-icon.png" alt="" boxSize="32px" />
           <VStack spacing={0.5} align="stretch">
             <BrandWordmark fontSize="md" />
             <Text color="fg.secondary" fontSize="xs" lineHeight="1.35">
@@ -114,7 +114,7 @@ export function OnboardingRecoveryError({ message }: { message: string }) {
                 {message}
               </Text>
               <Text color="fg.secondary" fontSize="sm" lineHeight="1.55">
-                WalletChan will not overwrite or delete this data automatically.
+                StealthVault Wallet will not overwrite or delete this data automatically.
               </Text>
             </VStack>
           </HStack>

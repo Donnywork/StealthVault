@@ -101,9 +101,9 @@ export function usePreparedSwap(options: UsePreparedSwapOptions) {
           (options.accountType === "safe" || options.accountType === "safeBunker")
             ? "Safe swaps currently stay on one network."
             : options.accountType === "ledger"
-              ? "Use a swap dapp; WalletChan will show the normal Ledger confirmation."
+              ? "Use a swap dapp; StealthVault Wallet will show the normal Ledger confirmation."
             : options.accountType === "trezor"
-              ? "Use a swap dapp; WalletChan will show the normal Trezor confirmation."
+              ? "Use a swap dapp; StealthVault Wallet will show the normal Trezor confirmation."
             : "Impersonator accounts cannot send transactions",
         status:
           options.accountType === "ledger" || options.accountType === "trezor"

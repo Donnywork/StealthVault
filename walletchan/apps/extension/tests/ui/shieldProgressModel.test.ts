@@ -47,21 +47,21 @@ test("Shield progress follows the real four-stage deposit lifecycle", () => {
     step: 1,
     completedSteps: 0,
     label: "Wallet confirmation",
-    description: "Approve the Shield transaction in WalletChan before anything is sent.",
+    description: "Approve the Shield transaction in StealthVault Wallet before anything is sent.",
     complete: false,
   });
   assert.deepEqual(getShieldOperationProgress("submitted"), {
     step: 2,
     completedSteps: 1,
     label: "Sepolia confirmation",
-    description: "WalletChan is checking submission and waiting for confirmation on Sepolia.",
+    description: "StealthVault Wallet is checking submission and waiting for confirmation on Sepolia.",
     complete: false,
   });
   assert.deepEqual(getShieldOperationProgress("awaiting_event"), {
     step: 3,
     completedSteps: 2,
     label: "Deposit indexing",
-    description: "The transaction is confirmed. WalletChan is locating and verifying its deposit event.",
+    description: "The transaction is confirmed. StealthVault Wallet is locating and verifying its deposit event.",
     complete: false,
   });
   assert.deepEqual(getShieldOperationProgress("awaiting_asp"), {
@@ -88,7 +88,7 @@ test("Shield confirmation copy follows the selected deployment network", () => {
       completedSteps: 1,
       label: "Ethereum confirmation",
       description:
-        "WalletChan is checking submission and waiting for confirmation on Ethereum.",
+        "StealthVault Wallet is checking submission and waiting for confirmation on Ethereum.",
       complete: false,
     },
   );
@@ -232,7 +232,7 @@ test("public approval is complete while private readiness remains unlock-gated",
       step: 4,
       completedSteps: 4,
       label: "Compliance check complete",
-      description: "Privacy Pools approved this deposit. Unlock WalletChan to use it.",
+      description: "Privacy Pools approved this deposit. Unlock StealthVault Wallet to use it.",
       complete: true,
     },
   );

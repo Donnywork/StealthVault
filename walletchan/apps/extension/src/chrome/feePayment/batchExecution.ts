@@ -170,7 +170,7 @@ export async function processUsdcBatchInBackground(input: {
     let eip7702Auth;
     if (context.needsAuthorization) {
       if (!signer.privateKey || context.eoaNonce === null) {
-        throw new Error("Enable WalletChan's smart account before paying with a token");
+        throw new Error("Enable StealthVault Wallet's smart account before paying with a token");
       }
       eip7702Auth = await signFeePaymentEip7702Authorization(signer.privateKey, {
         chainId: pending.chainId,

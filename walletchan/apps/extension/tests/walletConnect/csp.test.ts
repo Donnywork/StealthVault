@@ -13,7 +13,7 @@ test("WalletConnect Pay is fail-closed in the extension runtime", () => {
   assert.equal(WalletConnectPay.isAvailable(), false);
   assert.throws(
     () => new WalletConnectPay(),
-    /WalletConnect Pay is unavailable in WalletChan/,
+    /WalletConnect Pay is unavailable in StealthVault Wallet/,
   );
 });
 

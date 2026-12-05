@@ -39,7 +39,7 @@ const qa = window.__walletQa = {
   callsStatus: { status: "idle", settlements: 0, value: null },
 };
 window.addEventListener("eip6963:announceProvider", (event) => {
-  if (event.detail?.info?.rdns === "com.walletchan") qa.provider = event.detail.provider;
+  if (event.detail?.info?.rdns === "io.github.donnywork.stealthvault") qa.provider = event.detail.provider;
 });
 window.dispatchEvent(new Event("eip6963:requestProvider"));
 setInterval(() => window.dispatchEvent(new Event("eip6963:requestProvider")), 100);

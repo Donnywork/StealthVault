@@ -79,7 +79,7 @@ test("authorization exceptions fail closed on the existing durable result", asyn
       "txResult:tx-2",
       {
         success: false,
-        error: "Unable to verify this site's WalletChan connection",
+        error: "Unable to verify this site's StealthVault Wallet connection",
         code: 4100,
       },
     ],

@@ -292,7 +292,7 @@ export function RemoveAgentPasswordView(props: RemoveViewProps) {
         <VStack align="stretch" spacing={1}>
           <Text fontSize="lg" fontWeight="600">Confirm with your master password</Text>
           <Text fontSize="sm" color="fg.secondary" lineHeight="1.5">
-            Trusted agents will no longer be able to unlock WalletChan after
+            Trusted agents will no longer be able to unlock StealthVault Wallet after
             this password is removed.
           </Text>
         </VStack>

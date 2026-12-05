@@ -117,7 +117,7 @@ function RevealPrivateKey({ account, onBack }: Props) {
           <VStack spacing={5} align="stretch">
             <ScreenSection
               title="Master password required"
-              description="Private keys cannot be revealed while WalletChan is unlocked with an agent password."
+              description="Private keys cannot be revealed while StealthVault Wallet is unlocked with an agent password."
             >
               <Box
                 w="full"

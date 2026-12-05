@@ -1,4 +1,4 @@
-import { WALLETCHAN_TREZOR_MANIFEST_URL } from "@/constants/externalUrls";
+import { STEALTHVAULT_SITE_URL } from "@/constants/externalUrls";
 import type TrezorConnect from "@trezor/connect-web";
 import type { CommonParams } from "@trezor/connect-web";
 import {
@@ -45,9 +45,9 @@ export type TrezorDispatchStatus = (
 ) => void;
 
 const TREZOR_MANIFEST = {
-  appName: "WalletChan",
-  appUrl: WALLETCHAN_TREZOR_MANIFEST_URL,
-  email: "hello@walletchan.com",
+  appName: "StealthVault Wallet",
+  appUrl: STEALTHVAULT_SITE_URL,
+  email: "donnywork@users.noreply.github.com",
 } as const;
 
 export interface ConnectOperation {
@@ -218,7 +218,7 @@ export function createTrezorConnectAdapter(sdk: ConnectSdk) {
     if (activeOperation === operation)
       sdk.cancel({
         callId: operation.callId,
-        reason: "WalletChan cancelled the Trezor request.",
+        reason: "StealthVault Wallet cancelled the Trezor request.",
       });
   }
 

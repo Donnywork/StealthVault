@@ -23,7 +23,7 @@ export type BackgroundResetDependencies = WalletResetExecutionDependencies & {
 };
 
 const RESET_CONFLICT_ERROR =
-  "A wallet request is currently being resolved. Wait for it to finish before resetting WalletChan.";
+  "A wallet request is currently being resolved. Wait for it to finish before resetting StealthVault Wallet.";
 
 export function createBackgroundResetMessageRouter(
   dependencies: BackgroundResetDependencies,

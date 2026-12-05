@@ -73,7 +73,7 @@ export function QRCodeModal({ isOpen, onClose, address, title = "Receive" }: QRC
                   size={200}
                   level="H"
                   imageSettings={{
-                    src: "walletchan-icon-white-bg.png",
+                    src: "stealthvault-icon.png",
                     height: 40,
                     width: 40,
                     excavate: true,

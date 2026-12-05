@@ -129,7 +129,7 @@ export async function processUsdcTransactionInBackground(input: {
     if (context.needsAuthorization) {
       if (!signer.privateKey || context.eoaNonce === null) {
         throw new Error(
-          "This account must first enable WalletChan's smart-account delegation",
+          "This account must first enable StealthVault Wallet's smart-account delegation",
         );
       }
       eip7702Auth = await signFeePaymentEip7702Authorization(

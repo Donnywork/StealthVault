@@ -199,7 +199,7 @@ export default function EditCustomTokenModal({
 
               <ScreenSection
                 title="Display details"
-                description="These labels are stored locally and only affect how the token appears in WalletChan."
+                description="These labels are stored locally and only affect how the token appears in StealthVault Wallet."
                 headingProps={{ fontSize: "lg" }}
               >
                 <VStack align="stretch" spacing={4}>
@@ -236,7 +236,7 @@ export default function EditCustomTokenModal({
 
               <ScreenSection
                 title="Remove custom token"
-                description="Removing it deletes this custom token entry from WalletChan."
+                description="Removing it deletes this custom token entry from StealthVault Wallet."
                 headingProps={{ fontSize: "lg" }}
               >
                 <Button
@@ -285,7 +285,7 @@ export default function EditCustomTokenModal({
           </AlertDialogHeader>
           <AlertDialogBody>
             <Text color="fg.secondary" fontSize="sm">
-              This removes the custom token entry from WalletChan. You can add
+              This removes the custom token entry from StealthVault Wallet. You can add
               the contract again later.
             </Text>
           </AlertDialogBody>

@@ -6,7 +6,7 @@ export function createPreviewChatHistory(scenario: string): Conversation[] {
   const message = (id: string, role: Message["role"], content: string, status: Message["status"] = "complete"): Message =>
     ({ id, role, content, status, timestamp: PREVIEW_EPOCH_MS });
   const reply = scenario === "access-error" ? message("reply", "assistant",
-    "Bankr chat requires Agent API access. Open https://bankr.bot/api-keys, enable Agent API access for the API key you use in WalletChan, then send your message again.", "error") :
+    "Bankr chat requires Agent API access. Open https://bankr.bot/api-keys, enable Agent API access for the API key you use in StealthVault Wallet, then send your message again.", "error") :
     scenario === "error" ? message("reply", "assistant", "Bankr is temporarily unavailable. Please try again in a moment.", "error") :
     scenario === "locked" ? { ...message("reply", "assistant", "Wallet is locked. Please unlock first.", "error"), isWalletLockedError: true } :
     scenario === "pending" ? message("reply", "assistant", "", "pending") :

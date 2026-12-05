@@ -64,7 +64,7 @@ export function previewSignatureHistory(
       message.type === "exportActivity"
         ? {
             schemaVersion: 1,
-            application: "WalletChan",
+            application: "StealthVault Wallet",
             exportedAt: new Date().toISOString(),
             transactions: environment.txHistory,
             signatures,

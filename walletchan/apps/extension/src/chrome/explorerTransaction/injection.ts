@@ -193,10 +193,10 @@ function mountInputDataTabs(
   tabList.setAttribute("role", "tablist");
   tabList.setAttribute("aria-label", "Transaction input view");
   const explorerTab = createTab(getExplorerSiteName(page.pageUrl), "explorer");
-  const walletTab = createTab("WalletChan", "wallet");
+  const walletTab = createTab("StealthVault Wallet", "wallet");
   const logo = document.createElement("img");
   logo.className = "logo";
-  logo.src = chrome.runtime.getURL("walletchan-icon.png");
+  logo.src = chrome.runtime.getURL("stealthvault-icon.png");
   logo.alt = "";
   walletTab.prepend(logo);
   tabList.append(explorerTab, walletTab);
@@ -243,7 +243,7 @@ function mountInputDataTabs(
     frameUrl.searchParams.set("page", sourceUrl);
     frameUrl.searchParams.set("token", token);
     frame.src = frameUrl.toString();
-    frame.title = "WalletChan decoded transaction";
+    frame.title = "StealthVault Wallet decoded transaction";
     frame.style.colorScheme = "light dark";
     framePanel.appendChild(frame);
     chrome.runtime.onMessage.addListener(onMessage);

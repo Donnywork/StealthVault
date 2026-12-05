@@ -248,7 +248,7 @@ test("Safe service JSON origins become compact activity labels", () => {
     "app.safe.global",
   );
   assert.equal(formatSafeProposalOrigin("https://app.uniswap.org/swap"), "app.uniswap.org");
-  assert.equal(formatSafeProposalOrigin(undefined), "WalletChan");
+  assert.equal(formatSafeProposalOrigin(undefined), "StealthVault Wallet");
   assert.equal(formatSafeProposalOrigin("{broken"), "Safe app");
 });
 

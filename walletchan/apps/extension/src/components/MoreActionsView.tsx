@@ -237,7 +237,7 @@ export default function MoreActionsView({
     ...(!isFirefox
       ? [
           {
-            title: "WalletChan Browser",
+            title: "StealthVault Wallet Browser",
             detail: "Search and Browse Dapps",
             icon: <GlobeIcon boxSize={5} />,
             iconBg: "chart.positive",
@@ -275,7 +275,7 @@ export default function MoreActionsView({
         trailing={fromAddress ? <FromAccountDisplay address={fromAddress} /> : undefined}
       />
       <ScreenBody pt={4} pb={6}>
-        <ScreenSection title="WalletChan">
+        <ScreenSection title="StealthVault Wallet">
           <ListSurface>
             {primaryActions.map((action) => (
               <ActionListRow key={action.title} action={action} />

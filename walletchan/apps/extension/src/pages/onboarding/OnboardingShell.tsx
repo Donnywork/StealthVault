@@ -172,7 +172,7 @@ export function OnboardingFrame({
             >
               <Box>
                 <HStack spacing={3}>
-                  <Image src="/walletchan-icon.png" alt="" boxSize="38px" />
+                  <Image src="/stealthvault-icon.png" alt="" boxSize="38px" />
                   <VStack align="stretch" spacing={0}>
                     <BrandWordmark />
                     <Text color="fg.muted" fontSize="xs">
@@ -291,7 +291,7 @@ export function OnboardingHeader({
           </Box>
         ) : (
           <HStack spacing={2} minW="44px" display={{ base: "flex", lg: "none" }}>
-            <Box as="img" src="/walletchan-icon.png" alt="" w="32px" h="32px" borderRadius="md" />
+            <Box as="img" src="/stealthvault-icon.png" alt="" w="32px" h="32px" borderRadius="md" />
           </HStack>
         )}
 

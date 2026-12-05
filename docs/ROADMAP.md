@@ -13,8 +13,9 @@ Design references are to `docs/DESIGN.md`.
   `main` and CI is green on macOS and Linux.
 - [ ] **M2 Rename user-facing names.** Done 2026-12-03: binary `svault`,
   `SVAULT_FILE`, extension name "StealthVault Wallet" and its LocalVault
-  wording. Still to do: product name in vault output, config dir
-  `StealthVault/`, extension icons, Go module `github.com/Donnywork/StealthVault/vault`.
+  wording. The wallet UI, dapp discovery and browser download use the fork name.
+  The desktop packages and wallet share the green shield-and-lock icon.
+  Still to do: product name in vault output, config dir `StealthVault/`, Go module `github.com/Donnywork/StealthVault/vault`.
   Stored identifiers unchanged (DESIGN §17). *Done when:* checks pass and
   `grep -ri localvault` hits only stored identifiers, history and credits.
 
@@ -32,6 +33,8 @@ Found during migration (2026-12-03); both also fail on the original
   (`components/Stealth/`). Fix ours; for upstream files, prefer an ESLint
   override or ignore list over editing upstream code. *Done when:* `pnpm
   lint` passes and runs in `extension.yml` and `make extension`.
+- [x] **W3 Quiet extension installs.** Skip the eight known dependency install
+  scripts and keep pnpm warnings enabled for newly encountered packages.
 
 ## P — Desktop app (DESIGN §17)
 

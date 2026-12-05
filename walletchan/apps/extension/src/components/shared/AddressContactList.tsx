@@ -156,7 +156,7 @@ export function AddressContactList({
   description,
   canAddContact = false,
   emptyTitle = "No contacts",
-  emptyDescription = "Add a contact to recognize this address across WalletChan.",
+  emptyDescription = "Add a contact to recognize this address across StealthVault Wallet.",
   isFiltering = false,
   selectedAddress,
   onSelectAddress,
@@ -244,7 +244,7 @@ export function AddressContactList({
         <AlertDialogContent mx={4}>
           <AlertDialogHeader>Delete contact?</AlertDialogHeader>
           <AlertDialogBody>
-            <Text><strong>{deleting?.label}</strong> will stop resolving across WalletChan. The address itself is not affected.</Text>
+            <Text><strong>{deleting?.label}</strong> will stop resolving across StealthVault Wallet. The address itself is not affected.</Text>
           </AlertDialogBody>
           <AlertDialogFooter gap={2}>
             <Button ref={cancelRef} variant="secondary" onClick={() => setDeleting(null)}>Cancel</Button>
