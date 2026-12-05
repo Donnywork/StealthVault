@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Donnywork/localvault/internal/chromereg"
 	"github.com/Donnywork/localvault/internal/core"
 	"github.com/Donnywork/localvault/internal/envelope"
 	"github.com/Donnywork/localvault/internal/ipc"
@@ -58,9 +59,10 @@ func (a *API) setListening(r *http.Request) (any, error) {
 		return nil, err
 	}
 	var in struct {
-		Repair      bool   `json:"repair,omitempty"`
-		Enabled     *bool  `json:"enabled"`
-		ExtensionID string `json:"extensionId,omitempty"`
+		ReleaseWallet bool   `json:"releaseWallet,omitempty"`
+		Repair        bool   `json:"repair,omitempty"`
+		Enabled       *bool  `json:"enabled"`
+		ExtensionID   string `json:"extensionId,omitempty"`
 	}
 	if err := decode(r, &in); err != nil {
 		return nil, err
@@ -80,6 +82,12 @@ func (a *API) setListening(r *http.Request) (any, error) {
 		}
 		a.setupError = ""
 		return a.status(r)
+	}
+	if in.ReleaseWallet {
+		if in.ExtensionID != "" {
+			return nil, fmt.Errorf("%w: choose one wallet", errBadInput)
+		}
+		in.ExtensionID = chromereg.ReleaseID()
 	}
 	if in.Repair || (in.ExtensionID != "" && in.ExtensionID != a.extensionID) {
 		a.stopListening()

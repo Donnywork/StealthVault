@@ -4,7 +4,7 @@ Run this check for each macOS, Windows and Linux release candidate and after a W
 
 ## Run the candidate
 
-1. Start in `vault/`. Run `make release-gui`, or unpack the exact candidate artifact you intend to ship. On Windows use the GUI `.exe`. Install the matching wallet extension in a disposable browser profile. If testing an unpacked wallet, configure its extension ID on the vault's Browser wallet page.
+1. Start in `vault/`. Run `make release-gui`, or unpack the exact candidate artifact you intend to ship. On Windows use the GUI `.exe`. Install the matching wallet extension in a disposable browser profile. For the normal release ZIP, unlock the desktop with Browser wallet On and request accounts from Chrome. First use must reach the account-sharing review directly. Test an existing 0.1.0 installation with the Legacy-Upgrade ZIP in its original folder.
 2. Launch the candidate under the observer. On macOS and Linux use the first command below. On Windows use the second from PowerShell, adjusting the architecture or artifact path as needed. Choose an isolated test vault using `SVAULT_FILE`. The observer needs Python 3 and the OS tools listed below.
 
    ```sh

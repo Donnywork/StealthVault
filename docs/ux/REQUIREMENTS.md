@@ -343,7 +343,7 @@ Transaction review shows the complete, grouped sender and recipient or contract 
 
 ### First-run acceptance in Chrome
 
-On an empty Chrome profile, **Connect StealthVault desktop** must be reachable from the welcome screen. Enrolling one public address must open the wallet on Ethereum Sepolia. If Chrome needs to restart the extension after granting permission, show **Restart wallet**, return to setup, and let the user request the address again. Show the current extension ID when host setup is required. Opening Network settings masks saved RPC credentials. The desktop Browser wallet page exposes the ID field when connection setup is required.
+On an empty Chrome profile, **Connect StealthVault desktop** must be reachable from the welcome screen. Enrolling one public address must open the wallet on Ethereum Sepolia. If Chrome needs to restart the extension after granting permission, show **Restart wallet**, return to setup, and let the user request the address again. With the normal release ZIP, the desktop registers its one permitted origin on unlock. First use opens the sharing review without a copied ID, extra permission prompt or extension restart. If another wallet was previously paired, **Set up again → Connect release wallet** switches origins and asks for fresh account consent. Source and Legacy-Upgrade builds can show the ID for advanced troubleshooting. Opening Network settings masks saved RPC credentials. The desktop puts the custom ID field under **Other wallet or development build**.
 
 ### Private payment approval
 

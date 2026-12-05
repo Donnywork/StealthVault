@@ -178,7 +178,7 @@ download links stay simple.
 | Site | deploy on merge to `main` | GitHub Pages |
 
 Release steps that touch the site:
-1. Collect the desktop candidates and the companion `StealthVault-Wallet-Chrome-Extension-X.Y.Z.zip` from the tag build. The extension version comes from its manifest. To reproduce the ZIP, check out the tag and run `pnpm install --frozen-lockfile` and `pnpm zip` in `walletchan/`. Include the ZIP in the combined `SHA256SUMS` and publish both with the desktop packages.
+1. Collect the desktop candidates and both companion Chrome ZIPs (regular and `-Legacy-Upgrade`) from the tag build. The extension version comes from its manifest. To reproduce the ZIP, check out the tag and run `pnpm install --frozen-lockfile` and `pnpm zip` in `walletchan/`. Include both ZIPs in the combined `SHA256SUMS` and publish both with the desktop packages.
 2. From `site/`, run `hugo new content release/vault-X.Y.Z.md`. Complete the generated draft at `site/content/release/vault-X.Y.Z.md` with
    `release_url: https://github.com/Donnywork/StealthVault/releases/tag/vault-vX.Y.Z`,
    `{{< release-card >}}` and the `SHA256SUMS` lines in a ` ```checksums ` fence.
@@ -219,8 +219,7 @@ Audience: people who want to **understand** StealthVault and **download** it.
   upgrade guide.
 - **Extension distribution:** normal users need the Chrome Web Store
   (unpacked extensions require developer mode). StealthVault's
-  native-messaging manifest pins the extension ID, so releases use the Web
-  Store ID and development uses a fixed `key` in the dev manifest.
+  official desktop packages and GitHub extension ZIP share one public release identity. Source builds use the unpacked build folder; existing 0.1.0 users upgrade in place with the Legacy-Upgrade ZIP. See the [install and upgrade guide](vault/docs/PACKAGING.md#connect-the-chrome-wallet).
 
 ## Decided
 

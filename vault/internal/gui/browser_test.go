@@ -200,7 +200,12 @@ func TestBrowserReviewLifecycle(t *testing.T) {
 	checkAccounts(<-exchange(accounts))
 	c.call("POST", "/api/sharing", map[string]any{"address": other.Address, "shared": true}, 200, nil)
 	checkAccounts(<-exchange(accounts), other.Address)
-	c.call("POST", "/api/listening", map[string]any{"enabled": true, "extensionId": "pppppppppppppppppppppppppppppppp"}, 200, nil)
+	c.call("POST", "/api/listening", map[string]any{"enabled": true, "releaseWallet": true, "extensionId": testWalletID}, 400, nil)
+	st = Status{}
+	c.call("POST", "/api/listening", map[string]any{"enabled": true, "repair": true, "releaseWallet": true}, 200, &st)
+	if st.ExtensionID != chromereg.ReleaseID() || len(st.SharedAccounts) != 0 {
+		t.Fatalf("switching to the release wallet reused legacy grants: %+v", st)
+	}
 	second := exchange(accounts)
 	req = waitReview(t, c)
 	c.call("POST", "/api/reject", map[string]any{"id": req.ID, "ticket": req.Ticket}, 200, nil)
@@ -357,5 +362,43 @@ func TestPastedScanRequiresItsOwnReview(t *testing.T) {
 	c.call("POST", "/api/approve", Approve{ID: "scan", Digest: sub.Request.Digest, Ticket: sub.Request.Ticket}, 200, &out)
 	if !scanned || !strings.Contains(out.Response, `"matches":[]`) {
 		t.Fatal(out)
+	}
+}
+
+func TestUnlockRegistersReleaseWalletWithoutSetup(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the packaged Windows smoke test owns the disposable registry entry")
+	}
+	dir := t.TempDir()
+	t.Setenv("HOME", dir)
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	t.Setenv("CHROME_CONFIG_HOME", "")
+	t.Setenv("CHROME_USER_DATA_DIR", "")
+	socket, err := os.MkdirTemp("/tmp", "sv-pair-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(socket) })
+	t.Setenv("XDG_RUNTIME_DIR", socket)
+	c := newClient(t)
+	c.api.listen = ipc.Listen
+	c.unlocked()
+	var st Status
+	c.call("GET", "/api/status", nil, 200, &st)
+	if !st.Listening || st.ExtensionID != chromereg.ReleaseID() || st.Sharing || len(st.SharedAccounts) != 0 {
+		t.Fatalf("first unlock did not register the release with empty grants: %+v", st)
+	}
+	base := dir
+	if runtime.GOOS == "darwin" {
+		base = filepath.Join(dir, "Library", "Application Support", "Google", "Chrome")
+	} else {
+		base = filepath.Join(dir, "google-chrome")
+	}
+	raw, err := os.ReadFile(filepath.Join(base, "NativeMessagingHosts", chromereg.HostName+".json"))
+	var host struct {
+		Origins []string `json:"allowed_origins"`
+	}
+	if err != nil || json.Unmarshal(raw, &host) != nil || !slices.Equal(host.Origins, []string{"chrome-extension://" + st.ExtensionID + "/"}) {
+		t.Fatalf("wrong first-unlock registration: %s, %v", raw, err)
 	}
 }

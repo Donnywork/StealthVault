@@ -1,3 +1,4 @@
+import { supportsDesktopAccess } from "@/chrome/localVault/nativeClient";
 import { Alert, AlertIcon, Button, Checkbox, Text, VStack } from "@chakra-ui/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { reviewDesktopPayment, publishDesktopPayment } from "@/chrome/stealth/desktopPayment";
@@ -41,7 +42,7 @@ export function SavedPayment({
   const [publishing, setPublishing] = useState(false);
   useEffect(() => () => delivery.current?.abort(), [item.id]);
   const grouped = offline && !separateApprovals && !terminalMode && !item.transferData && ["ETH", "USDC"].includes(assetLabel(item.asset))
-    && globalThis.chrome?.runtime?.getManifest?.().optional_permissions?.includes("nativeMessaging");
+    && supportsDesktopAccess();
   const [editingFee, setEditingFee] = useState(false);
   const { request, next, reverted, submitting, watching, submit, dismiss, discard } = useSavedPayment(
     item,

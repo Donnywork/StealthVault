@@ -5,6 +5,20 @@ import { createLocalVaultRequestId, LOCAL_VAULT_MAX_ENVELOPE_BYTES } from "./env
 import { parseMetaAddress } from "../stealth/metaAddress";
 
 export const NATIVE_VAULT_HOST = "com.donnywork.stealthvault";
+// The release wallet declares desktop access at install time. Source and legacy
+// builds keep Chrome's optional permission and its user-gesture requirement.
+export function bundledDesktopAccess(): boolean {
+  return globalThis.chrome?.runtime?.getManifest?.().permissions?.includes("nativeMessaging") === true;
+}
+
+export function supportsDesktopAccess(): boolean {
+  return bundledDesktopAccess() || globalThis.chrome?.runtime?.getManifest?.().optional_permissions?.includes("nativeMessaging") === true;
+}
+
+export function allowDesktopAccess(): boolean | Promise<boolean> {
+  return bundledDesktopAccess() || chrome.permissions.request({ permissions: ["nativeMessaging"] });
+}
+
 const methods = new Set(["signPrivatePayment", "pairViewingKey", "walletBalances", "walletAccounts", "ping", "getAccounts", "signTransaction", "personal_sign", "stealthScan"]);
 const validId = /^[A-Za-z0-9_-]{1,64}$/;
 export class DesktopVaultError extends Error {
@@ -156,7 +170,7 @@ export class NativeVaultClient {
 
 // Call directly from a user gesture so Chrome can show the optional permission prompt.
 export async function connectNativeVault(signal: AbortSignal): Promise<NativeVaultClient> {
-  if (!await chrome.permissions.request({ permissions: ["nativeMessaging"] }))
+  if (!await allowDesktopAccess())
     throw new Error("Allow native messaging to connect to StealthVault.");
   signal.throwIfAborted();
   if (typeof chrome.runtime.connectNative !== "function")

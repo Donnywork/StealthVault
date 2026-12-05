@@ -84,8 +84,6 @@ jobs:
           make SHELL=bash release VERSION=windows-ci
           go test -count=1 -v ./internal/tty -run '^TestWindowsRelease$' -windows-release "$(cygpath -aw "dist/windows-$(go env GOARCH)")"
       - name: Package a desktop candidate
-        env:
-          WALLET_EXTENSION_ID: ${{ vars.WALLET_EXTENSION_ID }}
         shell: bash
         run: |
           version=0.0.0

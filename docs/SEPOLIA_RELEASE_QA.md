@@ -35,3 +35,9 @@ pnpm build:extension
 pnpm --filter @walletchan/extension exec playwright install chromium
 node apps/extension/scripts/stealthvault-onboarding-smoke.mjs
 ```
+
+### December 5 · automatic pairing and in-place upgrades
+
+Using the macOS arm64 candidate, two independent Chrome profiles loaded the normal ZIP from different folders. Both got the same release ID. Installing the desktop first and installing Chrome first both allowed the first account request without entering an ID or restarting the extension. A separate visible run created a fresh account in the desktop app, opened the native sharing review from Chrome, allowed that one account, completed wallet setup and checked the matching Sepolia address on Home. The test profile and vault were isolated from the normal Chrome installation.
+
+The upgrade test first created and locked a password-protected account with the published 0.1.0 Chrome ZIP. It replaced the extension files in place with Legacy-Upgrade and registered the new desktop. The original Chrome ID and single allowed origin survived. Unlocking with the original password showed the existing account. The Extension workflow repeats both install orders and the upgrade against the SHA-256-pinned public 0.1.0 artifact. The Vault workflow checks registration with the packaged binary on macOS, Windows and Linux.

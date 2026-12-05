@@ -8,6 +8,8 @@ import tempfile
 from pathlib import Path
 
 HOST = "com.donnywork.stealthvault"
+# Changing the released ID creates a different Chrome wallet and storage namespace.
+RELEASE_ID = "chdonllkebcdekknfckbcfldgfhmglaj"
 
 
 def check(binary, version, home):
@@ -31,14 +33,32 @@ def check(binary, version, home):
 
     if execute("version") != f"svault {version}":
         raise AssertionError("incorrect package version")
-    default_id = env.get("WALLET_EXTENSION_ID", "")
-    receipt = execute("browser", "install", ok=bool(default_id))
-    if default_id and default_id not in receipt:
+    default_id = env.get("WALLET_EXTENSION_ID") or RELEASE_ID
+    receipt = execute("browser", "install")
+    if default_id not in receipt:
         raise AssertionError("the packaged wallet ID did not register")
-    wallet = "abcdefghijklmnopabcdefghijklmnop"
-    execute("browser", "install", wallet)
+    manifest, expected = host_paths(home)
+
+    def check_origin(wallet):
+        data = json.loads(manifest.read_bytes())
+        if manifest != expected or data["name"] != HOST or data["type"] != "stdio":
+            raise AssertionError("wrong host registration")
+        if not binary.samefile(data["path"]) or data["allowed_origins"] != [
+            f"chrome-extension://{wallet}/"
+        ]:
+            raise AssertionError("wrong executable or extension in manifest")
+
+    check_origin(default_id)
+    execute("browser", "install")
+    check_origin(default_id)
+    legacy = "abcdefghijklmnopabcdefghijklmnop"
+    execute("browser", "install", legacy)
     execute("browser", "install", "*", ok=False)
     execute("browser", "install")
+    check_origin(legacy)
+
+
+def host_paths(home):
     if sys.platform == "win32":
         import winreg
 
@@ -51,13 +71,7 @@ def check(binary, version, home):
         )
     else:
         expected = manifest = home / ".config/google-chrome/NativeMessagingHosts" / f"{HOST}.json"
-    data = json.loads(manifest.read_bytes())
-    if manifest != expected or data["name"] != HOST or data["type"] != "stdio":
-        raise AssertionError("wrong host registration")
-    if not binary.samefile(data["path"]) or data["allowed_origins"] != [
-        f"chrome-extension://{wallet}/"
-    ]:
-        raise AssertionError("wrong executable or extension in manifest")
+    return manifest, expected
 
 
 def windows_key():

@@ -2,7 +2,7 @@ import { Button, Text, useClipboard, VStack } from "@chakra-ui/react";
 import { useEffect, useRef, useState } from "react";
 import { restartForDesktop } from "@/chrome/localVault/restart";
 import { getCurrentExtensionViewKind } from "@/app/extensionSurface";
-import { connectNativeVault, DesktopVaultError, type NativeVaultClient } from "@/chrome/localVault/nativeClient";
+import { bundledDesktopAccess, supportsDesktopAccess, connectNativeVault, DesktopVaultError, type NativeVaultClient } from "@/chrome/localVault/nativeClient";
 
 export function DesktopVaultAction<T>({ label, disabled, request, onResult, onUnsupported }: {
   label: string;
@@ -41,7 +41,7 @@ export function DesktopVaultAction<T>({ label, disabled, request, onResult, onUn
     }
   }
 
-  if (typeof window === "undefined" || !globalThis.chrome?.runtime?.getManifest?.().optional_permissions?.includes("nativeMessaging"))
+  if (typeof window === "undefined" || !supportsDesktopAccess())
     return null;
 
   // The action popup disappears when the user switches to the desktop app.
@@ -82,7 +82,8 @@ export function DesktopVaultAction<T>({ label, disabled, request, onResult, onUn
       const gas = /^unsupported request: gas limit (\d+) is above your maxGas limit of (\d+)/.exec(hint);
       if (gas) hint = `This request needs a limit of ${BigInt(gas[1]).toLocaleString()} gas. Your vault allows ${BigInt(gas[2]).toLocaleString()}. Nothing was signed. Check the expected fee in your wallet. Your saved limit is in StealthVault’s Settings → Fee safety limits.`;
     } else if (failure.code === "setup") {
-      heading = "Set up browser wallet";
+      heading = "Connect to StealthVault desktop";
+      if (bundledDesktopAccess()) hint = "Open and unlock the desktop app from the same release, then try again. If it was paired with another wallet, choose Browser wallet → Set up again → Connect release wallet.";
     } else if (failure.code === "unavailable") {
       heading = "Open StealthVault on this computer";
       hint = "Unlock it and check Browser wallet at the top. Then try again.";
@@ -92,7 +93,7 @@ export function DesktopVaultAction<T>({ label, disabled, request, onResult, onUn
     }
     return <VStack align="stretch" spacing={1}>
       <Text role="alert" fontWeight="semibold">{heading}</Text>
-      {failure.code === "setup" && <VStack align="start" spacing={1}>
+      {failure.code === "setup" && !bundledDesktopAccess() && <VStack align="start" spacing={1}>
         <Text fontSize="sm" userSelect="all">This wallet’s extension ID: {extensionId}</Text>
         <Button size="sm" variant="outline" onClick={onCopy}>{hasCopied ? "Copied" : "Copy extension ID"}</Button>
       </VStack>}

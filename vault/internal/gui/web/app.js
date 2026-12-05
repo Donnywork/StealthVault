@@ -1133,9 +1133,9 @@
     text("gas-default", "Recommended " + s.recommendedMaxGas.toLocaleString());
     text("fee-default", "Recommended " + s.recommendedMaxFeePerGasGwei + " gwei");
   }
-  async function changeListening(enabled, repair = false) {
-    const extensionId = repair ? input("wallet-id").value.trim() : "";
-    updateStatus(await api("listening", { enabled, extensionId, repair }));
+  async function changeListening(enabled, repair = false, releaseWallet = false) {
+    const extensionId = repair && !releaseWallet ? input("wallet-id").value.trim() : "";
+    updateStatus(await api("listening", { enabled, extensionId, repair, releaseWallet }));
     input("wallet-id").value = "";
     show("setup-form", false);
   }
@@ -1143,8 +1143,9 @@
   click("turn-on", () => changeListening(true));
   click("setup-again", async () => {
     show("setup-form", true);
-    button("setup-wallet").focus();
+    button("connect-release-wallet").focus();
   });
+  click("connect-release-wallet", () => changeListening(true, true, true));
   click("setup-wallet", () => changeListening(true, true));
   for (const [id, key] of [["gas", "maxGas"], ["fee", "maxFeePerGasGwei"]]) {
     form(id + "-form", async () => {
