@@ -10,13 +10,13 @@ menus:
       icon: fa-solid fa-download
 ---
 
-StealthVault 0.1.0 is a public testnet prerelease. Use a fresh Ethereum Sepolia test account. Download your platform’s package under **Assets** on GitHub, or [build from source](/docs/get-started/build/).
+StealthVault 0.1.1 is a public testnet prerelease. Use a fresh Ethereum Sepolia test account. Download your platform’s package under **Assets** on GitHub, or [build from source](/docs/get-started/build/).
 
 {{< download "stealthvault" >}}
 
 ## Verify and open your download
 
-Download `SHA256SUMS` from the same release. On macOS, run `shasum -a 256 StealthVault-0.1.0-darwin-arm64.zip`. On Linux, run `sha256sum` followed by your package filename. On Windows, use PowerShell’s `Get-FileHash .\StealthVault-0.1.0-windows-amd64.zip -Algorithm SHA256`. Compare the output with the entry for your file before opening it. The checksum list for this prerelease is unsigned. [Published checksums](/release/vault-0.1.0/)
+Download `SHA256SUMS` from the same release. On macOS, run `shasum -a 256 StealthVault-0.1.1-darwin-arm64.zip`. On Linux, run `sha256sum` followed by your package filename. On Windows, use PowerShell’s `Get-FileHash .\StealthVault-0.1.1-windows-amd64.zip -Algorithm SHA256`. Compare the output with the entry for your file before opening it. The checksum list for this prerelease is unsigned. [Published checksums](/release/vault-0.1.1/)
 
 | Computer | Open the vault |
 | --- | --- |
@@ -29,8 +29,12 @@ On macOS, terminal users can choose **Tools → Install command-line tool** to c
 
 ## Install and connect the Chrome wallet {#chrome-wallet}
 
-1. Download the [StealthVault Wallet 4.4.0 ZIP for Chrome](https://github.com/Donnywork/StealthVault/releases/download/vault-v0.1.0/StealthVault-Wallet-Chrome-Extension-4.4.0.zip) from the same prerelease as the desktop app. Compare its SHA-256 digest with the entry in `SHA256SUMS`.
-2. Extract it to a folder you plan to keep. In Chrome, open `chrome://extensions`, turn on **Developer mode**, and click **Load unpacked**. Select the extracted folder containing `manifest.json`.
-3. Copy the ID on the **StealthVault Wallet** card. Unlock the desktop app, open **Browser wallet → Set up again → Wallet extension ID**, paste the ID and choose **Set up browser wallet**. In Chrome, click **Get addresses from desktop vault** and approve the accounts you want to share in StealthVault.
+### New installation
 
-Chrome uses the folder path to identify this unpacked wallet. For an update, replace the files in the same folder and click **Reload** on the wallet card. Moving to another folder creates a separate extension with its own storage and ID. [Build and load the extension](/docs/get-started/build/#build-the-extension) · [Desktop walkthrough](/docs/get-started/desktop/)
+1. Download the regular Chrome ZIP and compare its digest with the entry in `SHA256SUMS`. [StealthVault Wallet 4.4.0 for Chrome](https://github.com/Donnywork/StealthVault/releases/download/vault-v0.1.1/StealthVault-Wallet-Chrome-Extension-4.4.0.zip)
+2. Extract it to a folder you plan to keep. Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`.
+3. Unlock the desktop app. On the Chrome welcome screen choose **Connect StealthVault desktop**, then **Get addresses from desktop vault**. The app recognizes the regular ZIP automatically. Approve the accounts Chrome can see and choose one in the wallet.
+
+### Upgrade an existing 0.1.0 wallet
+
+Download the **Legacy-Upgrade** ZIP and verify its checksum. Close Chrome, replace the program files inside the original unpacked folder, then reopen the same Chrome profile. Keep the extension installed and use that folder for future legacy upgrades so Chrome preserves the wallet’s accounts, password and permissions. [Legacy-Upgrade ZIP](https://github.com/Donnywork/StealthVault/releases/download/vault-v0.1.1/StealthVault-Wallet-Chrome-Extension-4.4.0-Legacy-Upgrade.zip) · [Desktop walkthrough](/docs/get-started/desktop/)

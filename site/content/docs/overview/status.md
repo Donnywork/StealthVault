@@ -15,7 +15,7 @@ weight: 20
   requests, takes the signed response, verifies it and broadcasts. It also
   sends, discovers and spends Sepolia stealth payments.
 - **Desktop review** receives requests from Chrome over a local connection. The vault displays the decoded transaction and returns the signed response after approval. The CLI also accepts a file or a pipe.
-- **Desktop 0.1.0** is available as a public Sepolia prerelease for macOS, Windows and Linux. The same release includes StealthVault Wallet 4.4.0 as a Chrome ZIP you can load unpacked. [Downloads](/download/)
+- **Desktop 0.1.1** is available as a public Sepolia prerelease for macOS, Windows and Linux. It includes the Chrome wallet for new installations and an in-place upgrade for existing 0.1.0 wallets. [Downloads](/download/)
 
 ## Next {#next}
 

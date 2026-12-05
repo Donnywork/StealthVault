@@ -20,9 +20,9 @@ weight: 50
 
 ## Chrome cannot connect after moving the wallet or desktop app {#chrome-pairing}
 
-Chrome uses a native messaging host manifest to find the desktop executable. Its `path` names the executable and its `allowed_origins` names the Chrome extension allowed to launch it. Loading StealthVault Wallet unpacked from another checkout gives it a different ID. On unlock, StealthVault reuses the ID in an existing registration. Chrome may then report that access to the host is forbidden. A missing manifest or an executable that has moved can also leave the host unavailable.
+Chrome uses a native messaging host manifest to find the desktop executable. Its `path` names the executable and its `allowed_origins` names the Chrome extension allowed to launch it. The regular 0.1.1 Chrome ZIP keeps the same ID in any folder. Source and Legacy-Upgrade builds take their ID from the folder path. On unlock, StealthVault reuses the ID in an existing registration. Chrome may then report that access to the host is forbidden. A missing manifest or an executable that has moved can also leave the host unavailable.
 
-**To reconnect**, move the desktop app to its permanent location. In `chrome://extensions`, enable **Developer mode** and copy the ID of the StealthVault Wallet you are using. Unlock the desktop app and open **Browser wallet → Set up again → Wallet extension ID**. Paste the ID and choose **Set up browser wallet**. A fresh install of the 0.1.0 prerelease needs this ID once. To verify the connection, choose **Get addresses from desktop vault** in Chrome, approve one account in StealthVault and check that its address appears in Chrome.
+**To reconnect**, move the desktop app to its permanent location and unlock it. If it was previously paired with another wallet, open **Browser wallet → Set up again → Connect release wallet** for the regular 0.1.1 Chrome ZIP. For a source or legacy wallet, choose **Other wallet or development build** and enter the ID shown in `chrome://extensions` with **Developer mode** enabled. To verify the connection, choose **Get addresses from desktop vault** in Chrome, approve one account in StealthVault and check that its address appears in Chrome.
 
 ### Remove the old pairing on macOS for a clean-install test {#reset-chrome-pairing-macos}
 
