@@ -31,8 +31,25 @@ export async function reportDesktopBalances(port: NativeVaultClient, shared: str
   });
 }
 
+type BalanceClient = Pick<StealthClient, "getChainId" | "getBlockNumber" | "getBalance" | "readContract">;
+
+async function readSepoliaAccount(rpc: BalanceClient, account: string, blockNumber: bigint) {
+  const address = getAddress(account);
+  const [eth, usdc] = await Promise.all([
+    rpc.getBalance({ address, blockNumber }),
+    rpc.readContract({ address: PINNED_TOKEN.address, abi: erc20Abi, functionName: "balanceOf", args: [address], blockNumber }),
+  ]);
+  return { eth, usdc };
+}
+
+export async function homeSepoliaBalances(rpc: BalanceClient, account: string) {
+  if (await rpc.getChainId() !== 11155111) throw new Error("Choose an Ethereum Sepolia endpoint.");
+  const { eth, usdc } = await readSepoliaAccount(rpc, account, await rpc.getBlockNumber());
+  return { eth: eth.toString(), usdc: usdc.toString() };
+}
+
 export async function reportSepoliaBalances(
-  rpc: Pick<StealthClient, "getChainId" | "getBlockNumber" | "getBalance" | "readContract">,
+  rpc: BalanceClient,
   shared: string[],
   isCurrent: () => boolean,
   report: (account: string, eth: bigint, usdc: bigint) => Promise<void>,
@@ -42,10 +59,7 @@ export async function reportSepoliaBalances(
   for (let i = 0; i < shared.length && isCurrent(); i += 4) {
     await Promise.allSettled(shared.slice(i, i + 4).map(async account => {
       const address = getAddress(account);
-      const [eth, usdc] = await Promise.all([
-        rpc.getBalance({ address, blockNumber }),
-        rpc.readContract({ address: PINNED_TOKEN.address, abi: erc20Abi, functionName: "balanceOf", args: [address], blockNumber }),
-      ]);
+      const { eth, usdc } = await readSepoliaAccount(rpc, address, blockNumber);
       if (isCurrent()) await report(address, eth, usdc);
     }));
   }

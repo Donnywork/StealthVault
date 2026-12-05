@@ -6,6 +6,7 @@ import PortfolioTabs, { type PortfolioTabsProps } from "@/components/PortfolioTa
 import type { Account, LocalVaultAccount } from "@/chrome/types";
 import { StealthDialog } from "./StealthDialog";
 import { useStealthWallet } from "./useStealthWallet";
+import { usePublicSepoliaBalances } from "./usePublicSepoliaBalances";
 import { accountBalances } from "./accountBalances";
 import { AddressActivity } from "./AddressActivity";
 import { assetLabel, displayAmount } from "./model";
@@ -36,18 +37,21 @@ export function AccountPortfolio({ owner, ...props }: HomeProps & { owner: Accou
 function LocalHome({ owner, openAddress, ...props }: HomeProps & { owner: LocalVaultAccount }) {
   const wallet = useStealthWallet(owner.id);
   const state = wallet.state;
+  const balances = usePublicSepoliaBalances(wallet.call, state?.enabled ? state.rpcUrl : undefined, props.refreshTrigger);
   const funded = (state?.matches ?? []).filter((m) => m.balances.length);
   return (
     <PortfolioTabs
       {...props}
+      accountTokens={balances.tokens}
       additionalBalance={(s) => ({ chainId: 11155111, usd: accountBalances(funded, s.tokens).usd })}
       balanceDetail={(s) =>
-        funded.length ? (
-          <Box px={2} aria-label="Combined Sepolia balances">
-            {accountBalances(funded, s.tokens).combined.map((b) => (
+        (funded.length || balances.tokens || balances.failed) ? (
+          <Box px={2} aria-label="Sepolia balances">
+            {balances.failed && <Text fontSize="sm" color="fg.secondary">Couldn’t refresh this account’s Sepolia balance.</Text>}
+            {accountBalances(funded, s.tokens, balances.tokens).combined.map((b) => (
               <Text key={b.asset} fontSize="sm" color="fg.secondary">
                 {s.hideValue ? "••••" : formatTokenAmountFromBase(b.amount.toString(), b.decimals)}{" "}
-                {b.symbol ?? (assetLabel(b.asset) === "raw units" ? b.asset : assetLabel(b.asset))} · Sepolia
+                {b.symbol ?? (assetLabel(b.asset) === "raw units" ? b.asset : assetLabel(b.asset))} · {b.privateOnly ? "In private addresses" : "Sepolia"}
               </Text>
             ))}
           </Box>
@@ -104,9 +108,10 @@ function LocalHome({ owner, openAddress, ...props }: HomeProps & { owner: LocalV
         );
       }}
       refreshAddresses={
-        state?.enabled && state.matches.length
+        state?.enabled
           ? () =>
               wallet.run(async () => {
+                balances.refresh();
                 for (const m of state.matches)
                   await wallet.call("refresh", { stealthAddress: m.stealthAddress });
               })

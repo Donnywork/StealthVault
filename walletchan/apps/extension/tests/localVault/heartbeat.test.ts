@@ -133,7 +133,7 @@ test("a paired Chrome worker checks readiness without a wallet page and recovers
 });
 
 test("only complete same-block Sepolia reads reach a currently connected desktop", async () => {
-  const { reportSepoliaBalances } = await import("../../src/chrome/localVault/desktopBalances");
+  const { reportSepoliaBalances, homeSepoliaBalances } = await import("../../src/chrome/localVault/desktopBalances");
   const { createStealthClient } = await import("../../src/chrome/stealth/rpc");
   const network = { enabled: true, rpcUrl: "https://rpc.example" };
   const a = "0x1111111111111111111111111111111111111111";
@@ -158,8 +158,11 @@ test("only complete same-block Sepolia reads reach a currently connected desktop
   const run = () => reportSepoliaBalances(rpc, [a, b], () => connected, async (...result) => { reported.push(result); });
   await run();
   assert.deepEqual(reported, [[a, 0x10000000000000001n, 0n]]);
+  assert.deepEqual(await homeSepoliaBalances(rpc, a), { eth: String(0x10000000000000001n), usdc: "0" });
+  await assert.rejects(homeSepoliaBalances(rpc, b));
   reported.length = 0;
   chain = "0x1";
+  await assert.rejects(homeSepoliaBalances(rpc, a), /Sepolia/);
   await run();
   assert.deepEqual(reported, []);
   chain = "0xaa36a7";

@@ -55,6 +55,14 @@ export async function handleStealthWallet(message: Record<string, unknown>) {
       return walletStateView(session);
     case "configure":
       return configure(session, message).catch(describeReadFailure);
+    case "homeBalances": {
+      if (session.account.type !== "localVault" || session.account.stealthParentId)
+        throw new Error("Select the owning StealthVault account.");
+      const { homeSepoliaBalances } = await import("../localVault/desktopBalances");
+      const amounts = await homeSepoliaBalances(session.client(), session.address).catch(describeReadFailure);
+      await session.current();
+      return amounts;
+    }
     case "registration":
       if (session.account.type !== "localVault" || session.account.stealthParentId)
         throw new Error("Select the owning StealthVault account");

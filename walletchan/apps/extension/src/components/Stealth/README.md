@@ -31,3 +31,5 @@ guide (`site/content/docs/guides/stealth-payments.md` in the StealthVault
 repository).
 
 `WalletScanning.tsx` owns the per-account Registered checkbox, one-time pairing code, scanning status, Check now and removal. The extension worker retains all key material.
+
+For a parent desktop account, Home reads ETH and pinned Sepolia USDC at one block from the enabled Stealth endpoint. These public balances replace indexed rows for the same assets and also work when the index has no Sepolia coverage. Positive rows respect hidden tokens. Combined quantities add each known private address once.

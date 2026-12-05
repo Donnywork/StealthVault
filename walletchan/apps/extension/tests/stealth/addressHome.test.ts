@@ -4,6 +4,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { privateKeyToAccount } from "viem/accounts";
 import { bytesToHex, decodeFunctionData, erc20Abi } from "viem";
+import { mergeAccountTokens } from "../../src/components/Portfolio/Holdings/mergeAccountTokens";
+import { stealthPortfolioToken } from "../../src/components/Stealth/stealthPortfolioToken";
 import { accountBalances } from "../../src/components/Stealth/accountBalances";
 import { messageRequest, verifyMessageReply } from "../../src/chrome/localVault/personalMessage";
 import { assertPaymentProofs, paymentProof } from "../../src/chrome/stealth/paymentProof";
@@ -55,6 +57,24 @@ test("Sepolia balance combines main and child units once and prices only the add
   assert.equal(accountBalances([match],[{...token,balance:"1e-18"}]).combined[0].amount, 10000000000000001n);
   assert.equal(accountBalances([match],[{...token,balance:"1"}]).combined[0].amount, 1010000000000000000n);
   assert.equal(usd, 20);
+});
+test("Home includes the account's RPC balances even when the indexer has no Sepolia assets", () => {
+  const owned = [stealthPortfolioToken("eth", "728668534787093512"), stealthPortfolioToken(USDC, "19000000")];
+  const received = { ...match, balances: [{ asset: USDC, amount: "1000000" }] };
+  const merged = mergeAccountTokens([], owned, new Set());
+  const { combined } = accountBalances([received, received], merged.tokens, owned);
+  assert.equal(combined.find(row => row.asset === USDC)?.amount, 20_000_000n);
+  assert.equal(combined.find(row => row.asset === "eth")?.amount, 728668534787093512n);
+  assert.equal(merged.valueChange, 0);
+  assert.equal(accountBalances([received], [], undefined).combined[0].privateOnly, true);
+
+  const stale = { ...owned[0], contractAddress: "0x0000000000000000000000000000000000000000", valueUsd: 10 };
+  const other = { ...owned[0], chainId: 1 };
+  const refreshed = mergeAccountTokens([stale, other], [stealthPortfolioToken("eth", "0")], new Set());
+  assert.deepEqual(refreshed.tokens, [other]);
+  assert.equal(refreshed.valueChange, -10);
+  const hidden = mergeAccountTokens([], owned, new Set(["11155111-" + USDC.toLowerCase()]));
+  assert.equal(accountBalances([received], hidden.tokens, owned).combined.some(row => row.asset === USDC), false);
 });
 test("dapp personal_sign uses the exact bytes, signer, and offline request ID", async () => {
   const text = "Meet at 8\n東京";
