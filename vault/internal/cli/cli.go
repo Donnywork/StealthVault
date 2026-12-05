@@ -463,7 +463,7 @@ func cmdSign(args []string) error {
 		signal.Notify(brokenPipe, syscall.SIGPIPE)
 		defer signal.Stop(brokenPipe)
 		if term.IsTerminal(int(os.Stdout.Fd())) {
-			if err := t.Printf("Response envelope (copy it into WalletChan):\n"); err != nil {
+			if err := t.Printf("Response envelope (copy it into StealthVault Wallet):\n"); err != nil {
 				return storedResponseError(resp, err)
 			}
 		}

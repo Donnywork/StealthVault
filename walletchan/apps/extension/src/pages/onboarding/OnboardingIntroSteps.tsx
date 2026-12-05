@@ -3,7 +3,6 @@ import { Box, Button, HStack, Image, Spinner, Text, VStack } from "@chakra-ui/re
 import { WarningIcon } from "@chakra-ui/icons";
 import { keyframes } from "@emotion/react";
 import BrandWordmark from "@/components/BrandWordmark";
-import UnlockMascot from "@/components/UnlockMascot";
 import { playInteractionSound } from "@/sounds/soundManager";
 import { OnboardingCanvas, OnboardingHeader } from "./OnboardingShell";
 import { getOnboardingWalletTarget, openOnboardingWallet, type OnboardingWalletTarget } from "./openOnboardingWallet";
@@ -164,7 +163,7 @@ export function SuccessStep() {
             role="img"
             aria-label="Wallet ready"
           >
-            <UnlockMascot state="success" />
+            <Image src="/stealthvault-icon.png" alt="" boxSize="full" objectFit="contain" />
           </Box>
           <Text as="h1" fontSize="2xl" fontWeight="700" letterSpacing="-0.02em">
             Your wallet is ready

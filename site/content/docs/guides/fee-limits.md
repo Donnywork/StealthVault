@@ -26,6 +26,8 @@ A transfer to an already funded address without code typically estimates at 21,0
 
 In the desktop app, open **Settings → Fee safety limits** to inspect or change the limits you chose. Prepare a fresh request after a change.
 
+Registering private payments writes the account’s public profile to the Sepolia registry. In the December release test, the wallet estimated 465,905 gas and the transaction used 461,078. That estimate exceeds the 300,000 default. If your vault declines registration, compare the estimate, registry address and maximum network fee. If you choose a higher limit for registration, you can restore your usual limit after inclusion. Estimates vary. [Test registration receipt](https://sepolia.etherscan.io/tx/0x991465d27e2ea263f5fdd5c961ca3cd1a13bfe8df246a14bae9edbb0cb4da1a4)
+
 ## Changing a limit {#change}
 
 ```bash

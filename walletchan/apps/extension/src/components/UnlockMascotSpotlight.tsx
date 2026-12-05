@@ -1,46 +1,27 @@
-import { Box } from "@chakra-ui/react";
-import { LockIcon } from "@chakra-ui/icons";
+import { Box, Image } from "@chakra-ui/react";
+import { CheckIcon, LockIcon, WarningIcon } from "@chakra-ui/icons";
 import type { ReactNode } from "react";
-import UnlockMascot from "./UnlockMascot";
 import type { UnlockMascotState } from "./unlockMascotState";
 
 export default function UnlockMascotSpotlight({ state, badge = <LockIcon boxSize="16px" /> }: { state: UnlockMascotState; badge?: ReactNode }) {
+  const statusBadge = state === "invalid" ? <WarningIcon /> : state === "success" ? <CheckIcon /> : badge;
   return (
-    <Box
-      position="relative"
-      w="clamp(120px, 36vw, 148px)"
-      h="clamp(120px, 36vw, 148px)"
-      mx="auto"
-      aria-hidden="true"
-    >
+    <Box position="relative" boxSize="clamp(100px, 30vw, 140px)" mx="auto" aria-hidden="true">
+      <Image src="/stealthvault-icon.png" alt="" boxSize="full" objectFit="contain" />
       <Box
         position="absolute"
-        inset="12%"
-        bg="status.warning.tint"
-        border="1px solid"
-        borderColor="accent.highlight"
-        borderRadius="12px"
-        opacity={0.8}
-        transform="rotate(-7deg)"
-      />
-      <Box position="relative" w="full" h="full">
-        <UnlockMascot state={state} />
-      </Box>
-      <Box
-        position="absolute"
-        right="0"
-        bottom="2px"
+        right="1"
+        bottom="1"
         display="grid"
         placeItems="center"
-        boxSize="34px"
-        bg="accent.highlight"
-        color="accentFg.highlight"
-        border="3px solid"
-        borderColor="surface.base"
-        borderRadius="8px"
-        transform="rotate(4deg)"
+        boxSize="32px"
+        border="1px solid"
+        borderColor="border.subtle"
+        borderRadius="full"
+        bg="surface.base"
+        color={state === "invalid" ? "status.error.fg" : "text.primary"}
       >
-        {badge}
+        {statusBadge}
       </Box>
     </Box>
   );

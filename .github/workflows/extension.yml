@@ -39,9 +39,16 @@ jobs:
       - run: pnpm typecheck:extension
       - run: pnpm --filter @walletchan/extension test:sa1
       # Lint is added once green (ROADMAP W2).
+      - name: Build the Chrome extension
+        if: "!startsWith(github.ref, 'refs/tags/')"
+        run: pnpm build:extension
       - name: Build the companion Chrome extension for the release
         if: startsWith(github.ref, 'refs/tags/')
         run: pnpm zip
+      - name: Test onboarding, artwork and Sepolia routing in Chromium
+        run: |
+          pnpm --filter @walletchan/extension exec playwright install --with-deps chromium
+          node apps/extension/scripts/stealthvault-onboarding-smoke.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: startsWith(github.ref, 'refs/tags/')
         with:

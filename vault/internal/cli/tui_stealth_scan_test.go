@@ -87,7 +87,7 @@ func TestScanResultMenu(t *testing.T) {
 		if len(terminal.copies) != 2 || terminal.copies[0] != terminal.copies[1] {
 			t.Fatal("clipboard response changed")
 		}
-		if strings.Count(screen, "WalletChan scan response (JSON)\n"+terminal.copies[0]+"\n") != 1 {
+		if strings.Count(screen, "StealthVault Wallet scan response (JSON)\n"+terminal.copies[0]+"\n") != 1 {
 			t.Fatal("the scan must display the same JSON it copies once, before any menu command")
 		}
 		if strings.Contains(screen, "Clipboard delivery unconfirmed") == confirmed {

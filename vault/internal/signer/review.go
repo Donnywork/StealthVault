@@ -181,7 +181,7 @@ func (r Review) OperationFields(row func(string, string)) {
 func (r Review) Format() string {
 	var b strings.Builder
 	row := func(k, v string) { fmt.Fprintf(&b, "  %-24s %s\n", k, v) }
-	b.WriteString("Transaction request (decoded by LocalVault from the request bytes)\n")
+	b.WriteString("Transaction request (decoded by StealthVault from the request bytes)\n")
 	row("Network:", fmt.Sprintf("%s, chain ID %d", r.Network, r.ChainID))
 	switch {
 	case r.To == nil:

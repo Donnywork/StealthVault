@@ -14,8 +14,8 @@ Design references are to `docs/DESIGN.md`.
 - [ ] **M2 Rename user-facing names.** Done 2026-12-03: binary `svault`,
   `SVAULT_FILE`, extension name "StealthVault Wallet" and its LocalVault
   wording. The wallet UI, dapp discovery and browser download use the fork name.
-  The desktop packages and wallet share the green shield-and-lock icon.
-  Still to do: product name in vault output, config dir `StealthVault/`, Go module `github.com/Donnywork/StealthVault/vault`.
+  The desktop packages, wallet lock screen and completed setup share the green shield-and-lock icon. Terminal prompts identify the extension as StealthVault Wallet.
+  Still to do: config dir `StealthVault/`, Go module `github.com/Donnywork/StealthVault/vault`.
   Stored identifiers unchanged (DESIGN §17). *Done when:* checks pass and
   `grep -ri localvault` hits only stored identifiers, history and credits.
 

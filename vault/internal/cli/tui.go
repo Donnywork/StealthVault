@@ -86,7 +86,7 @@ func (s *vaultSession) menu() string {
 }
 
 func (s *vaultSession) run() error {
-	if err := s.t.Printf("LocalVault · Sepolia\n"); err != nil {
+	if err := s.t.Printf("StealthVault · Sepolia\n"); err != nil {
 		return err
 	}
 	for {
@@ -229,7 +229,7 @@ func (s *vaultSession) config() error {
 }
 
 func (s *vaultSession) sign() error {
-	data, err := s.t.ReadPaste("Paste the WalletChan request and press Enter (blank Enter to go back):", envelope.MaxSize, true)
+	data, err := s.t.ReadPaste("Paste the StealthVault Wallet request and press Enter (blank Enter to go back):", envelope.MaxSize, true)
 	if err != nil {
 		s.dismiss()
 		return err
@@ -263,7 +263,7 @@ func (s *vaultSession) sign() error {
 }
 
 func (s *vaultSession) deliverSignedResponse(resp *envelope.Response) error {
-	if err := s.t.Printf("Signed request %s\nTransaction hash: %s\nPaste this response into WalletChan:\n%s\n", resp.ID, resp.Result.Hash, s.response); err != nil {
+	if err := s.t.Printf("Signed request %s\nTransaction hash: %s\nPaste this response into StealthVault Wallet:\n%s\n", resp.ID, resp.Result.Hash, s.response); err != nil {
 		return storedResponseError(resp, err)
 	}
 	if err := s.writeResponse("copy", s.response); err != nil {

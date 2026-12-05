@@ -78,7 +78,7 @@ func (r *Review) applyOperation(sender *envelope.StealthSender, tx *types.Transa
 				known := *tx.To() == sepoliaUSDC && r.ChainID == SepoliaChainID
 				r.Token = &TokenTransfer{Recipient: common.BytesToAddress(data[16:36]), Amount: new(big.Int).SetBytes(data[36:]), Known: known}
 				if !known {
-					r.Warnings = append(r.Warnings, "UNKNOWN TOKEN: LocalVault cannot verify what this contract is or does. It can put this stealth address's balance at risk.")
+					r.Warnings = append(r.Warnings, "UNKNOWN TOKEN: StealthVault cannot verify what this contract is or does. It can put this stealth address's balance at risk.")
 				}
 				if r.Token.Recipient == (common.Address{}) {
 					r.Warnings = append(r.Warnings, "token recipient is the zero address; funds may be unrecoverable")

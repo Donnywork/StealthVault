@@ -22,7 +22,7 @@ import (
 	"github.com/Donnywork/localvault/internal/signer"
 )
 
-const usage = `lvtool - LocalVault development helper (plays the WalletChan side)
+const usage = `lvtool - StealthVault development helper (plays the browser wallet side)
 
 Usage:
   lvtool request -from ADDR -to ADDR -value ETH -nonce N [-max-fee GWEI] [-tip GWEI] [-gas N] [-chain ID]
@@ -144,7 +144,7 @@ func cmdVerify(args []string) error {
 	fmt.Printf("  hash        %s\n  chainId     %s\n  from        %s\n  to          %s\n  value       %s ETH\n  nonce       %d\n  gas         %d\n  maxFee      %s gwei\n  maxPriority %s gwei\n  data        %d bytes\n  v,r,s       %s, 0x%x, 0x%x\n",
 		tx.Hash().Hex(), tx.ChainId(), req.Params.From, to, signer.FormatUnits(tx.Value(), 18), tx.Nonce(), tx.Gas(),
 		signer.FormatUnits(tx.GasFeeCap(), 9), signer.FormatUnits(tx.GasTipCap(), 9), len(tx.Data()), v, r, s)
-	fmt.Println("WalletChan must still re-check chain and nonce before broadcasting.")
+	fmt.Println("StealthVault Wallet must still re-check chain and nonce before broadcasting.")
 	return nil
 }
 

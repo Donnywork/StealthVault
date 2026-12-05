@@ -33,7 +33,7 @@ var ErrRejected = errors.New("rejected")
 var ErrNotApproved = errors.New("approval does not match the review shown")
 
 // ErrQuoteExpired means the swap deadline passed before signing.
-var ErrQuoteExpired = errors.New("swap quote expired; get a new quote in WalletChan")
+var ErrQuoteExpired = errors.New("swap quote expired; get a new quote in StealthVault Wallet")
 
 // Session owns at most one unlocked vault.
 type Session struct {
