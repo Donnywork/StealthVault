@@ -45,7 +45,7 @@ For private receiving, choose **Private: Off → Turn on private receiving** on 
 
 ## Connect Chrome to the desktop vault
 
-1. Unlock StealthVault. **Browser wallet** starts On and registers the running app with Chrome. Click the status button at the top (or **Settings → Browser wallet**) to see the switch, last check-in and shared accounts.
+1. Unlock StealthVault. **Browser wallet** starts On and registers the running app with Chrome when it has a saved or built-in wallet ID. On a fresh 0.1.0 prerelease install, enter the unpacked wallet’s ID as described below. Click the status button at the top (or **Settings → Browser wallet**) to see the switch, last check-in and shared accounts.
 2. In StealthVault Wallet, choose **Get addresses from desktop vault**. Allow Chrome’s native messaging permission if prompted. In StealthVault, choose **Review**, tick the accounts you want to share and choose **Allow**. Select and add one of those addresses in Chrome. **Not now** shares nothing. Choose **Ask StealthVault again** when ready.
 3. After you add the account, Chrome checks in every 30 seconds, including when the wallet tab is closed. **Browser wallet: On** means the desktop heard from it recently. **Open Chrome** appears after about a minute without contact. Open Chrome again to resume check-ins. **Browser sharing: On** on an account card means you allowed the wallet to see its address. If its balance is missing, the card tells you to open the wallet, add the account, or wait for its Sepolia balance based on Chrome’s latest account list.
 4. To change the selection later, click the top status button and change the ticks under **Accounts it can see**. New accounts start unshared. Turning the switch Off prevents browser requests immediately. The switch and your selection are remembered on this computer after locking and restarting. Locking closes the listener. Every payment still needs your approval in StealthVault.
@@ -57,6 +57,6 @@ A source build knows the unpacked wallet from the same checkout. If you loaded t
 | What you see | What to do |
 | --- | --- |
 | **Welcome back** when you expected a new account | You opened an existing vault file. Use its password. To choose a separate file, set `SVAULT_FILE` to a new file path before launching the desktop app. |
-| **Open Chrome** | Keep StealthVault unlocked and click **Get addresses from desktop vault** in Chrome. If Chrome reports the host is forbidden, compare the registered wallet ID with the ID in `chrome://extensions`. |
+| **Open Chrome** | Keep StealthVault unlocked and click **Get addresses from desktop vault** in Chrome. If Chrome reports that the host is missing or forbidden, [check or reset the Chrome pairing](../reference/troubleshooting.md#chrome-pairing). |
 | **This request was stopped** | Read the reason. Check the network and fees in Chrome and prepare a fresh request. |
 | **Approved** in the desktop app, but no transfer in Chrome | Recover the reply from History and check Chrome’s Activity before starting another transfer. The desktop records the signature before the browser sends it. |

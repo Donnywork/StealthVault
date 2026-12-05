@@ -18,6 +18,33 @@ weight: 50
 | Vault too large | The file would exceed 128 MiB. Clear older history and retry; the previous file stays usable. |
 | Interrupted after approving | The record may already be saved. Check `history` before signing the same request again. |
 
+## Chrome cannot connect after moving the wallet or desktop app {#chrome-pairing}
+
+Chrome uses a native messaging host manifest to find the desktop executable. Its `path` names the executable and its `allowed_origins` names the Chrome extension allowed to launch it. Loading StealthVault Wallet unpacked from another checkout gives it a different ID. On unlock, StealthVault reuses the ID in an existing registration. Chrome may then report that access to the host is forbidden. A missing manifest or an executable that has moved can also leave the host unavailable.
+
+**To reconnect**, move the desktop app to its permanent location. In `chrome://extensions`, enable **Developer mode** and copy the ID of the StealthVault Wallet you are using. Unlock the desktop app and open **Browser wallet → Set up again → Wallet extension ID**. Paste the ID and choose **Set up browser wallet**. A fresh install of the 0.1.0 prerelease needs this ID once. To verify the connection, choose **Get addresses from desktop vault** in Chrome, approve one account in StealthVault and check that its address appears in Chrome.
+
+### Remove the old pairing on macOS for a clean-install test {#reset-chrome-pairing-macos}
+
+1. Quit every running copy of StealthVault to release the browser listener and its in-memory sharing grants.
+2. In Terminal, inspect the registration for your macOS user. Note the old extension ID in `allowed_origins` and check which copy of the app `path` points to.
+
+   ```sh
+   host_manifest="$HOME/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.donnywork.stealthvault.json"
+   plutil -p "$host_manifest"
+   ```
+
+3. Once you have confirmed this is the old registration, remove that single file and verify its absence.
+
+   ```sh
+   rm -i "$host_manifest"
+   test ! -e "$host_manifest" && echo "Chrome host registration removed"
+   ```
+
+4. For a test that must also forget prior account consent, inspect the per-vault JSON files in `~/Library/Application Support/StealthVault/browser-wallet/` while the app is closed. In each file whose `wallet` value exactly matches the old extension ID, remove the `wallet`, `decided` and `grants` fields, preserving valid JSON and the existing `off` setting. These preference files are separate from the encrypted `.lvault` file. Regular re-pairing with a different extension ID already asks for fresh consent.
+
+For a fresh-install test, open only the new app and follow the reconnect steps above.
+
 Still stuck? [Open an issue](https://github.com/Donnywork/StealthVault/issues)
 with the exact message. Never paste passwords, keys or vault files into an
 issue.
