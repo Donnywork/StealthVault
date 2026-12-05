@@ -17,6 +17,7 @@ export function AccountTypeStep({ onChoose, onBack }: {
   const trezorAvailable = TREZOR_BUILD_ENABLED && typeof chrome !== "undefined" &&
     "offscreen" in chrome && typeof chrome.runtime?.getContexts === "function";
   const options = [
+    { title: "StealthVault desktop", type: "localVault", group: "Connect", icon: <Image src="/stealthvault-icon.png" alt="" boxSize="32px" /> },
     { title: "Trezor", type: "trezor", group: "Connect", icon: <TrezorLogo variant="lettermark" h="22px" /> },
     { title: "Ledger", type: "ledger", group: "Connect", icon: <LedgerLogo variant="lettermark" w="20px" /> },
     { title: "Safe", type: "safe", group: "Connect", icon: <SafeIcon boxSize="24px" color="status.success.emphasis" /> },

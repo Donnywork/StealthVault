@@ -1,4 +1,5 @@
 import { ACCOUNTS_STORAGE_KEY, getAccountsByType } from "../accounts/repository";
+import { DESKTOP_RESTART_ALARM, reopenAfterDesktopRestart } from "./restart";
 import { withStorageLock } from "../storage/lock";
 import { NATIVE_VAULT_HOST, NativeVaultClient } from "./nativeClient";
 
@@ -10,6 +11,9 @@ const ALARM = "stealthvault-desktop-heartbeat";
 // Account lists and reviews continue to use their own user-initiated ports.
 export function registerVaultHeartbeat() {
   if (!chrome.runtime.getManifest().optional_permissions?.includes("nativeMessaging")) return;
+
+  const reopen = () => void withStorageLock(DESKTOP_RESTART_ALARM, reopenAfterDesktopRestart).catch(() => {});
+  reopen();
 
   let active: NativeVaultClient | undefined;
   let enrolled = "";
@@ -70,7 +74,10 @@ export function registerVaultHeartbeat() {
     });
   }
 
-  chrome.alarms.onAlarm.addListener(alarm => { if (alarm.name === ALARM) sync(true); });
+  chrome.alarms.onAlarm.addListener(alarm => {
+    if (alarm.name === ALARM) sync(true);
+    if (alarm.name === DESKTOP_RESTART_ALARM) reopen();
+  });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === "local" && ACCOUNTS_STORAGE_KEY in changes) sync(true);
   });

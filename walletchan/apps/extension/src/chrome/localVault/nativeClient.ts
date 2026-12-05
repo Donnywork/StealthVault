@@ -159,5 +159,7 @@ export async function connectNativeVault(signal: AbortSignal): Promise<NativeVau
   if (!await chrome.permissions.request({ permissions: ["nativeMessaging"] }))
     throw new Error("Allow native messaging to connect to StealthVault.");
   signal.throwIfAborted();
+  if (typeof chrome.runtime.connectNative !== "function")
+    throw new DesktopVaultError("restart_required", "Chrome granted permission. Restart the wallet once to finish connecting to the desktop app.");
   return new NativeVaultClient(chrome.runtime.connectNative(NATIVE_VAULT_HOST));
 }

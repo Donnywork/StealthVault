@@ -3584,3 +3584,6 @@ First-party TypeScript in the production service-worker bundle uses local-variab
 ### StealthVault viewing access
 
 The wallet-page-only `stealthWallet` route requires a current master session for viewing-key pairing and scanning. A finalized registration must match the desktop profile. The recipient is a fresh, non-extractable RSA-OAEP private key held by the worker. A 48-bit public-key fingerprint and per-request desktop approval identify the intended recipient on a same-user IPC channel. The relay and renderer see public data or ciphertext. The worker verifies the recovered scalar against the registered viewing public key and encrypts it under the local wallet vault key using AES-GCM with account/profile AAD. The scan worker performs matching locally. Only ordinary block, registry, log and balance requests go to the configured endpoint. A copied viewing key can link past and future payments for its profile. Removing the local key cannot revoke a copy already made outside the wallet.
+
+
+The desktop-permission restart marker contains a fixed screen choice. The worker constructs the return URL inside the extension and discards other values. Restarting creates no payment, signature or account-sharing grant.

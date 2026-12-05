@@ -41,7 +41,7 @@ export async function recentScanStart(client: StealthClient, checkpoint: number 
   }
   if (low > endBlock) return { done: true as const, throughBlock: endBlock, fromBlock: low };
   const cursor: ScanCursor = {
-    nextBlock: latestBlock, afterLogIndex: -1, endBlock, endHash: finalized.hash,
+    nextBlock: endBlock, afterLogIndex: -1, endBlock, endHash: finalized.hash,
     recent: { days: 7, latestBlock, floorBlock: low, rangeSize: RECENT_RANGE_SIZE },
   };
   return cursor;

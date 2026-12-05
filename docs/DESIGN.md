@@ -1086,3 +1086,10 @@ history. A filesystem that refuses the replacement leaves the old vault locked.
 5. JSON API over `core` (tested with `httptest`), then the Wails shell and
    TypeScript UI.
 6. Packaging, signing, Chrome self-registration.
+
+
+### First connection and scan limits
+
+A fresh Chrome profile can enroll a desktop account from the welcome screen using its public address. The wallet opens on Ethereum Sepolia. If Chrome grants native messaging before making its API available to the running extension, the wallet offers a one-time restart. The restart remembers only which screen to reopen. Signing, address sharing and viewing-key consent still require their usual actions.
+
+The seven-day cutoff uses the timestamp of the latest block. Log queries begin at the finalized head, where a match can first be accepted. When an endpoint reports an explicit range limit, the scanner uses that size immediately and saves it with the cursor. A quota error stops the request. RPC URLs remain masked whenever Network settings opens.

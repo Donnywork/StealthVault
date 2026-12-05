@@ -90,6 +90,9 @@ export function useOnboardingController() {
             setupStatus?.error ||
               "Incomplete wallet data was found. Open StealthVault Wallet settings to reset only if you have safely backed up every key and recovery phrase.",
           );
+        } else if (new URLSearchParams(window.location.search).get("connect") === "desktop") {
+          setAccountTypeChoice("localVault");
+          setStep("localVault");
         }
       } catch {
         setSetupRecoveryError(
@@ -245,6 +248,9 @@ export function useOnboardingController() {
         } else setStep("password");
         break;
       }
+      case "localVault":
+        setStep("password");
+        break;
       case "viewOnly":
         if (await validateViewOnlySetup()) setStep("password");
         break;

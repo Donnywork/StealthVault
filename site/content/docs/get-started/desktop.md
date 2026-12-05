@@ -27,6 +27,12 @@ On Windows, double-click **svault.exe** in that folder. The window opens with an
 
 In **Settings → Appearance**, choose **Match this computer**, **Light**, or **Dark**. Match this computer follows changes to the system theme. The preference applies immediately and is remembered on this computer the next time you open the app.
 
+## Connect a new Chrome wallet
+
+In a build with desktop onboarding, choose **Connect StealthVault desktop** on the Chrome welcome screen. Choose **Get addresses from desktop vault**, grant Chrome permission, and allow the intended accounts on the desktop. Select one address and create the password for the browser wallet. The wallet opens on Ethereum Sepolia.
+
+If the wallet offers **Restart wallet**, use it once, then choose **Get addresses from desktop vault** again. If asked to set up the host, copy the extension ID shown in Chrome into the desktop’s **Browser wallet** page. Each unpacked installation can have a different ID. On the 0.1.0 prerelease, desktop accounts are added from **Accounts → Add account → StealthVault** after initial browser wallet setup.
+
 ## Receive Sepolia test ETH
 
 1. On your account card, choose **Receive**. With a private profile already set up, choose **Normal address** for an ordinary Sepolia transfer.

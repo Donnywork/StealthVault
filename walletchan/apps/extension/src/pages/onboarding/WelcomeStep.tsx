@@ -1,11 +1,11 @@
 import { Box, Button, VisuallyHidden, VStack } from "@chakra-ui/react";
 import { useEffect, useRef, useState } from "react";
-import UnlockMascot from "@/components/UnlockMascot";
+import { Image } from "@chakra-ui/react";
 import { UNLOCK_SUCCESS_HOLD_MS, UNLOCK_SUCCESS_REDUCED_MOTION_HOLD_MS } from "@/app/unlockRouting";
 import { playInteractionSound } from "@/sounds/soundManager";
 import { OnboardingCanvas, OnboardingHeader } from "./OnboardingShell";
 
-export function WelcomeStep({ onCreate, onImport, onConfigureRpc }: { onCreate: () => void; onImport: () => void; onConfigureRpc: () => void }) {
+export function WelcomeStep({ onCreate, onImport, onConfigureRpc, onDesktop }: { onDesktop: () => void; onCreate: () => void; onImport: () => void; onConfigureRpc: () => void }) {
   const [isCelebrating, setIsCelebrating] = useState(false);
   const navigationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -34,11 +34,12 @@ export function WelcomeStep({ onCreate, onImport, onConfigureRpc }: { onCreate: 
     }>
       <VStack align="center" justify="center" minH="calc(100dvh - 240px)" spacing={8}>
         <Box boxSize={{ base: "144px", sm: "180px" }} aria-hidden="true">
-          <UnlockMascot state={isCelebrating ? "success" : "attentive"} />
+          <Image src="/stealthvault-icon.png" alt="" w="full" h="full" objectFit="contain" />
         </Box>
         <VisuallyHidden as="h1">Set up your wallet</VisuallyHidden>
         <VStack w="full" spacing={3}>
-          <Button variant="brand" size="lg" w="full" isDisabled={isCelebrating} onClick={() => chooseFlow(onCreate)}>Create new wallet</Button>
+          <Button variant="brand" size="lg" w="full" isDisabled={isCelebrating} onClick={onDesktop}>Connect StealthVault desktop</Button>
+          <Button variant="secondary" size="lg" w="full" isDisabled={isCelebrating} onClick={() => chooseFlow(onCreate)}>Create new wallet</Button>
           <Button variant="secondary" size="lg" w="full" h="auto" minH="48px" py={3} whiteSpace="normal" isDisabled={isCelebrating} onClick={() => chooseFlow(onImport)}>
             Import or connect existing account
           </Button>

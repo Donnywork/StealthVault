@@ -1,3 +1,4 @@
+import { isValidLocalVaultAddress } from "@/components/AddAccount/localVaultAccount";
 import type { SeedGroup, SafeBunkerAccount } from "@/chrome/types";
 import type { RestoredBunkerSelection } from "./useBunkerOnboardingSelection";
 import type { LedgerAccountSelection } from "@/components/Ledger/AddLedgerFlow";
@@ -51,6 +52,9 @@ export async function submitOnboardingAccount(
     let resolvedBankrAddress: string | null = null;
     let resolvedViewOnlyAddress: string | null = null;
 
+    if (input.accountType === "localVault" && !isValidLocalVaultAddress(input.viewOnlyAddress)) {
+      throw new Error("Choose or paste a valid public StealthVault address");
+    }
     if (input.accountType === "privateKey") {
       const result = validateAndDeriveAddress(input.privateKey);
       if (!result.valid || !result.address || !result.normalizedKey) {
@@ -163,6 +167,13 @@ export async function submitOnboardingAccount(
       );
       finalAddress = result.address;
       finalDisplayAddress = input.privateKeyDisplayName.trim() || result.address;
+    } else if (input.accountType === "localVault") {
+      await initializeCredential("pk-only-mode");
+      const address = input.viewOnlyAddress.trim();
+      await requireSuccess({ type: "addLocalVaultAccount", address, displayName: "StealthVault" }, "Could not add the desktop account");
+      finalAddress = address;
+      finalDisplayAddress = "StealthVault";
+      finalChainName = "Ethereum Sepolia";
     } else if (input.accountType === "viewOnly") {
       const resolvedAddress = resolvedViewOnlyAddress!;
       const displayName =

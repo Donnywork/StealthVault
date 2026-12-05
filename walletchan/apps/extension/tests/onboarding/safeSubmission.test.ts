@@ -57,3 +57,17 @@ test("Safe without reviewed networks cannot start credential setup", async () =>
   await assert.rejects(submitOnboardingAccount(input(null)), /verify your Safe/);
   assert.equal(calls.length, 0);
 });
+
+test("a desktop address can be the first account with no key import or name lookup", async () => {
+  const { calls, writes } = install();
+  const desktop = { ...input(), trezorSelection: null, accountType: "localVault" as const,
+    viewOnlyAddress: address, resolveAddress: async () => { throw Error("unexpected name lookup"); } };
+  await assert.rejects(submitOnboardingAccount({ ...desktop, viewOnlyAddress: "not an address" }));
+  assert.equal(calls.length, 0);
+  await submitOnboardingAccount(desktop);
+  assert.deepEqual(calls.slice(0, 4).map((c) => c.type), ["beginOnboardingInitialization",
+    "initializeOnboardingCredential", "addLocalVaultAccount", "completeOnboardingInitialization"]);
+  assert.equal(calls[1].credential, "pk-only-mode");
+  assert.equal(calls[2].address, address);
+  assert.equal(writes[0].chainName, "Ethereum Sepolia");
+});

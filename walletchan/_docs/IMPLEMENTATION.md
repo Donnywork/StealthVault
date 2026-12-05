@@ -8420,3 +8420,8 @@ account selection, onboarding completion and wallet-opening behavior.
 During Bunker setup, pagehide requests best-effort owner-bound rollback. The
 existing initialization-marker recovery remains the fallback after a crash or
 closed page; committed accounts remain protected by structural completeness.
+
+
+### StealthVault first connection
+
+The fresh onboarding flow uses the existing master-gated public-address enrollment and selects Ethereum Sepolia. If granting native messaging leaves Chrome’s current API bindings stale, the user can restart the extension and return to the setup screen. The worker consumes the one-time local return-screen marker during bootstrap.

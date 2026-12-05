@@ -21,7 +21,7 @@ import type { Wallet, WalletState } from "./useStealthWallet";
 
 export function Network({ wallet, state }: { wallet: Wallet; state: WalletState }) {
   const [url, setUrl] = useState(state.rpcUrl);
-  const [visible, setVisible] = useState(true);
+  const [visible, setVisible] = useState(false);
   const [issue, setIssue] = useState("");
   const [saving, setSaving] = useState(false);
   const toast = useThemedToast();
