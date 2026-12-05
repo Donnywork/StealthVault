@@ -8,17 +8,15 @@ weight: 40
 No. The vault refuses every chain except Sepolia (11155111).
 
 **Does the vault ever go online?**
-No. It never opens a network connection, and a test fails the build if the
-binary links HTTP, TLS, RPC or peer-to-peer packages. See [Security](/security/#no-internet).
+The vault stays offline. It uses a local socket to receive browser requests. The extension contacts the Sepolia RPC. [Offline checks](/security/#no-internet)
 
 **Why do I have to type a code instead of pressing Enter?**
-A code you must read from the screen makes approval a deliberate act: a
+In the terminal, a code you must read from the screen makes approval a deliberate act: a
 stray Enter, or text queued in the clipboard, cannot approve. The code is
 random and new for every request.
 
 **The extension can see my addresses. Isn't that a leak?**
-The extension needs your public addresses to build transactions and show
-balances. It never sees private keys, viewing keys or spending keys.
+You choose which public accounts to share. Separately, you can grant Chrome an account’s private viewing key to recognize incoming private payments in the background. Its spending key stays in the vault. [Scanning options](/docs/guides/stealth-payments/#scan)
 
 **What if I lose the vault file or its password?**
 The keys are gone. There is no seed phrase and no recovery service. Keep
@@ -33,4 +31,4 @@ accepted. Only use keys that have never held real funds.
 Check **Settings → Fee safety limits**. New vaults allow 300,000 gas. A vault created with a 100,000 limit retains it after an upgrade. First funding of a new Sepolia address can require more gas. Check the maximum fee shown with the request. [Gas and fee limits](/docs/guides/fee-limits/)
 
 **Where is the desktop app?**
-Build and launch the desktop executable, then choose a backup folder in Settings. [Desktop getting started](/docs/get-started/desktop/)
+Get the test package for your computer or build the app from source. On macOS, extract the ZIP, move **StealthVault.app** to **Applications**, then open it. [Downloads](/download/)

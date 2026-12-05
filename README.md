@@ -178,11 +178,10 @@ download links stay simple.
 
 Release steps that touch the site:
 1. Publish the GitHub release with assets and `SHA256SUMS`.
-2. Add `site/content/release/vault-X.Y.Z.md` with
+2. From `site/`, run `hugo new content release/vault-X.Y.Z.md`. Complete the generated draft at `site/content/release/vault-X.Y.Z.md` with
    `release_url: https://github.com/Donnywork/StealthVault/releases/tag/vault-vX.Y.Z`,
    `{{< release-card >}}` and the `SHA256SUMS` lines in a ` ```checksums ` fence.
-3. Update the version in `data/download/stealthvault.yaml`. Merge; the site
-   redeploys. The build never contacts GitHub.
+3. Update the version, tag and publication status in `site/data/download/stealthvault.yaml`. Check the links with `make site`. Merging to main deploys the website. See the [site release instructions](site/README.md#publish-desktop-release-notes). The build never contacts GitHub.
 
 ## Working with agents
 

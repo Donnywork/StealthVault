@@ -10,6 +10,7 @@ Place `-vault FILE` before positional arguments.
 | Command | What it does |
 | --- | --- |
 | `tui` | Open the [terminal session](/docs/guides/terminal-session/): unlock once, then sign, browse history and manage accounts |
+| `browser install [EXTENSION_ID]` | Register this executable with Chrome for the current user. Lock the vault or stop browser listening first. For an unpacked wallet use the 32-letter extension ID from Chrome. |
 | `new` | Generate a key from OS randomness and add it, creating the vault on first use. Prints the address |
 | `accounts` | List the vault's addresses (needs the password: addresses are encrypted) |
 | `stealth init ADDRESS` | Create the account's stealth profile and print its meta-address |

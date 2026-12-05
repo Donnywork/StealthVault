@@ -16,7 +16,7 @@ Start with the desktop app to create an account, back up its file and try
 receiving. Add the Chrome extension when you want to send Sepolia test ETH.
 
 1. [Check the requirements](requirements.md).
-1. [Build from source](build.md).
+1. [Get the desktop test package](/download/) or [build from source](build.md).
 1. [Open the desktop app and review your first transfer](desktop.md).
 {.steps}
 

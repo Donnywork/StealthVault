@@ -1,0 +1,15 @@
+# 0.0.0 is the test build version. Set the public version and tag after publication.
+version: "0.0.0"
+tag: vault-v0.0.0
+repo: Donnywork/StealthVault
+published: false
+channels:
+  - id: release
+    kind: pinned
+    title: Signed desktop release
+    url: https://github.com/Donnywork/StealthVault/releases/tag/${tag}
+  - id: testing
+    kind: rolling
+    title: Sepolia test build
+    note: The macOS, Windows and Linux packages are attached to this verified build. GitHub expires test artifacts.
+    url: https://github.com/Donnywork/StealthVault/actions/runs/47442115206

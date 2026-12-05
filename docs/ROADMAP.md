@@ -60,7 +60,7 @@ the design changed.
 | --- | --- | --- |
 | S1 ✓ | Scaffold from `pgsty/oink-starter`, pin OINK v1.8.0, `github_subdir: site`, GitHub Pages workflow | M1 |
 | S2 ✓ | Home landing (`data/home/en.yaml`), How it works, Security pages; Docs (getting started, guides, reference) | S1 |
-| S3 | Download page and release page template (`release-card`, `checksums`) | S1 |
+| S3 | Download page, release index and draft template implemented and build-tested. Desktop/mobile light and dark visual review pending. | S1 |
 | S4 | Demo video (local MP4 + poster, hosted outside git) | P10 |
 
 *Done when:* `make site` builds with no warnings and the page reads well on

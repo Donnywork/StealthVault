@@ -31,8 +31,13 @@ Check the [platform requirements](requirements.md) before starting.
    `svault.com` alongside it for terminal commands. Use a writable folder.
 
    Without `OUT_DIR`, the build asks for a directory in the terminal.
+{.steps}
 
-1. To use Chrome for a transfer, build the extension. You can already open the desktop app after step 2.
+## Build the extension {#build-the-extension}
+
+Start at the root of the StealthVault checkout. If you downloaded a desktop package, you can begin here after cloning the repository.
+
+1. Build the extension.
 
    ```bash
    cd walletchan

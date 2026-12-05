@@ -8,9 +8,9 @@ You can create an account, back it up and display a receiving QR code offline. T
 
 ## Open the desktop window
 
-Build the desktop binary for your operating system. The build guide also covers loading the extension into Chrome. [Requirements](requirements.md) · [Build from source](build.md)
+With a downloaded package, open **StealthVault.app** from Applications on macOS, **svault.exe** from its extracted folder on Windows, or **StealthVault** from the Linux applications menu. [Downloads and system requirements](/download/)
 
-Open the binary from the output folder printed by the build. On macOS or Linux, the example output path gives this command.
+If you built from source, open the binary from the output folder printed by the build. On macOS or Linux, the example output path gives this command.
 
 ```sh
 "$HOME/stealthvault/svault"

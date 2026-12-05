@@ -11,7 +11,7 @@ menus:
 ---
 
 StealthVault moves keys out of the browser into an offline program that trusts
-only what it decodes and what you type. This page says what that protects and
+the transaction bytes it decodes and the approval you give in its window or terminal. This page says what that protects and
 where its limits are. The full threat model is in
 [`docs/DESIGN.md` §2](https://github.com/Donnywork/StealthVault/blob/main/docs/DESIGN.md#2-trust-model-and-invariants).
 
@@ -27,8 +27,8 @@ where its limits are. The full threat model is in
 | The review and the signature disagree | The vault re-derives the signing hash from the decoded fields and refuses a mismatch. |
 | Hidden or unusual calldata | Only known operations are decoded; anything else is refused. |
 | Fees drained by a careless approval | Your `maxGas` and `maxFeePerGasGwei` limits refuse anything above them. |
-| Clipboard or keystroke injection approves a request | Approval needs a fresh random code read from the terminal; queued input is flushed before every prompt; a paste with trailing text is refused. |
-| Passwords leak through process lists or shell history | Passwords and codes are read from `/dev/tty` with echo off, never from arguments, environment or stdin. |
+| Clipboard or keystroke injection approves a request | In the terminal, approval needs a fresh random code; queued input is flushed before every prompt; a paste with trailing text is refused. |
+| Passwords leak through process lists or shell history | The desktop takes the password in its window. The terminal reads passwords from its controlling terminal with echo off. |
 | A signature is lost after approval | It is saved durably to history before it is shown, copied or written. |
 | Stolen vault file | scrypt and AES-256-GCM; the password is needed to read even the addresses. |
 
@@ -49,39 +49,19 @@ reason and produces no output.
   broadcasting.
 - **What you approve.** An ordinary Ethereum key has unrestricted authority.
   If you approve a transfer to the wrong address, it is signed.
-- **Privacy beyond the protocol.** Stealth payments hide the link between a
-  payment and your other addresses, but spending carelessly (for example,
-  sending a stealth balance to one of your known accounts) re-links them.
+- **Privacy beyond the protocol.** The receiving address is fresh for each payment. Public amounts, timing and later transfers can still connect addresses. If you grant Chrome the viewing key, it can recognize this account’s past and future payments. The RPC operator can observe the queries it receives.
 
 ## The no-internet guarantee {#no-internet}
 
-The vault never opens a network connection. Its test suite includes
-`TestNoNetworkingPackages`, which fails if the binary links `net/http`,
-`crypto/tls`, `net/rpc`, `net/smtp`, `os/exec` or go-ethereum's RPC, client
-or peer-to-peer packages. Go's base `net` package is linked, because a
-dependency (`google/uuid`) imports it, but no code path dials or listens.
+The desktop loads its interface from embedded files. Chrome talks to the vault over a user-only local socket. The extension makes the internet requests. The desktop webview’s content security policy restricts what it can load.
 
-You can check this yourself:
+From the `vault/` directory, run the source check for the desktop and the dependency check for the terminal-only build.
 
-```bash {tab="Run the test"}
-cd vault
-go test -run TestNoNetworkingPackages -v .
+```sh
+go test -run '^(TestOfflineSource|TestNoNetworkingPackages)$' -v .
 ```
 
-```bash {tab="macOS: deny all network"}
-nonet() { sandbox-exec -p '(version 1)(allow default)(deny network*)' "$@"; }
-nonet ./svault tui     # works exactly as without the sandbox
-```
-
-```bash {tab="Linux: no network namespace"}
-unshare -rn ./svault tui   # a new user and network namespace with no interfaces
-```
-
-The planned desktop window adds a web view, so the release process adds a
-content-security policy that allows only embedded content, a source test that
-our code never opens a TCP or UDP socket, and a recorded check with `lsof -i`
-or `ss -p` that the running app has no network sockets. The only socket it
-will ever open is a user-only local Unix socket for the extension link.
+The Vault CI job also exercises the native window and samples the vault and webview helpers for open IP sockets on macOS, Windows and Linux. Before publication, the release checklist repeats the observation on the exact packaged build through an unlock, browser approval and lock. [Offline release check](https://github.com/Donnywork/StealthVault/blob/main/vault/docs/OFFLINE_RELEASE.md)
 
 ## Reporting a problem {#report}
 
