@@ -49,13 +49,19 @@ export function walletStateView(session: StealthSession) {
   const { state, address, account, auth } = session;
   const scan = state.viewingScanners?.find(r => account.type === "localVault" && r.accountId === account.id && r.address === address);
   const sameOwner = (row: { account: string }) => row.account.toLowerCase() === address.toLowerCase();
-  const draft = state.vaultDrafts.find(
+  const drafts = state.vaultDrafts.filter(
     (d) =>
       d.accountId === account.id &&
       (d.uncertainHash || (d.networkId === state.networkId && d.session === auth.binding)),
   );
-  const tx = draft && parseTransaction(draft.request.unsignedTx);
-  const maxFeeWei = tx && String((tx.gas ?? 0n) * (tx.maxFeePerGas ?? 0n));
+  const pendingVaults = drafts.map(({ request, ownDestination, uncertainHash }) => {
+    const tx = parseTransaction(request.unsignedTx);
+    return {
+      id: request.id, from: request.from, kind: request.intent.kind, intent: request.intent,
+      maxFeeWei: String((tx.gas ?? 0n) * (tx.maxFeePerGas ?? 0n)),
+      envelope: request.envelope, ownDestination, uncertainHash,
+    };
+  });
   const matches = account.type === "localVault" ? state.matches.filter(sameOwner) : [];
   const proofs = [
     ...(state.paymentProofs ?? []),
@@ -92,15 +98,7 @@ export function walletStateView(session: StealthSession) {
     matches,
     pendingSends: state.pendingSends.filter((s) => s.accountId === account.id).map(publicSend),
     withdrawals: state.submissions.filter(sameOwner),
-    pendingVault: draft && {
-      id: draft.request.id,
-      from: draft.request.from,
-      kind: draft.request.intent.kind,
-      intent: draft.request.intent,
-      maxFeeWei,
-      envelope: draft.request.envelope,
-      ownDestination: draft.ownDestination,
-      uncertainHash: draft.uncertainHash,
-    },
+    pendingVaults,
+    pendingVault: pendingVaults[0],
   };
 }

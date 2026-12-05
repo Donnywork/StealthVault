@@ -18,7 +18,7 @@ export function AddressSend({
   owner: string;
   ownAddresses: string[];
   wallet: Wallet;
-  prepared(): void;
+  prepared(id: string): void;
 }) {
   const funded = match.balances.filter((b) => BigInt(b.amount) > 0n);
   const [selected, setSelected] = useState(initialAsset ?? funded[0]?.asset ?? "eth");
@@ -73,13 +73,13 @@ export function AddressSend({
             const units = rawAmount(amount, selected);
             if (!balance || BigInt(units) > BigInt(balance.amount))
               throw new Error("Amount exceeds the recorded balance. Refresh the balance to check again.");
-            await wallet.call("withdraw", {
+            const request = await wallet.call<{ id: string }>("withdraw", {
               stealthAddress: match.stealthAddress,
               asset: selected,
               amount: units,
               recipient: destination.trim(),
             });
-            prepared();
+            prepared(request.id);
           })
         }
       >

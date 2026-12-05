@@ -1,5 +1,6 @@
 import { Button, FormControl, FormLabel, Input, Text } from "@chakra-ui/react";
 import { useEffect, useState, type ReactNode } from "react";
+import type { VaultRequest } from "./model";
 import { CopyValue } from "./CopyValue";
 import { WalletScanningChoice } from "./WalletScanning";
 import { RegistrationCard } from "./RegistrationCard";
@@ -14,6 +15,7 @@ interface RegistrationProps {
   state: WalletState;
   submitting: boolean;
   submission?: WalletState["withdrawals"][number];
+  draft?: VaultRequest;
   recovery: ReactNode;
   onPrepared(): void;
 }
@@ -25,9 +27,8 @@ export function Registration(props: RegistrationProps) {
   </>;
 }
 
-function RegistrationInfo({ owner, wallet, state, submitting, submission, recovery, onPrepared }: RegistrationProps) {
+function RegistrationInfo({ owner, wallet, state, submitting, submission, draft, recovery, onPrepared }: RegistrationProps) {
   const { call } = wallet;
-  const draft = state.pendingVault?.kind === "register" ? state.pendingVault : undefined;
   const pending = submission?.status === "pending";
   const hash = draft ? draft.uncertainHash : submission?.hash;
   const saved = draft?.intent?.kind === "register" ? draft.intent.metaAddress : submission?.metaAddress;
@@ -81,7 +82,7 @@ function RegistrationInfo({ owner, wallet, state, submitting, submission, recove
   if (pending || submitting) {
     let message = hash ? "Waiting for a Sepolia block." : "Submitting to Sepolia.";
     if (delayed) message = "Couldn’t check the receipt. Retrying automatically.";
-    else if (receipt?.status === "pending" && receipt.receipt === "missing") message = "Waiting for a Sepolia receipt.";
+    else if (receipt?.status === "pending" && receipt.receipt === "missing") message = "Waiting for a Sepolia receipt. You can still send from a funded private address.";
     return (
       <RegistrationCard
         title={delayed ? "Tracking delayed" : "Processing"}
@@ -145,7 +146,7 @@ function RegistrationInfo({ owner, wallet, state, submitting, submission, recove
       </FormControl>
       <Button
         variant="brand"
-        isDisabled={wallet.busy || !!state.pendingVault || !meta.trim()}
+        isDisabled={wallet.busy || !!draft || !meta.trim()}
         onClick={() => void wallet.run(async () => {
           await call("register", { metaAddress: meta.trim() });
           onPrepared();

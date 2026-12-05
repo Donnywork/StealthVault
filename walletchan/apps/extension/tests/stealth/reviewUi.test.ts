@@ -260,7 +260,6 @@ test("reopening Receive keeps the prepared meta-address visible through approval
   const html = render(
     createElement(Receive, {
       state,
-      onlyRegistration: true,
       owner: account,
       ownAddresses: [account],
       wallet: { busy: false } as Wallet,
@@ -277,6 +276,25 @@ test("reopening Receive keeps the prepared meta-address visible through approval
   const prepared = render(createElement(Receive, { state, owner: account, wallet: { busy: false } as Wallet }));
   assert(prepared.includes("Ready to sign") && prepared.includes(metaAddress));
   assert(!prepared.includes("Prepare registration"));
+});
+
+test("Receive and a one-time address each show just their own pending transaction", () => {
+  const child = "0x2222222222222222222222222222222222222222";
+  const state = {
+    enabled: true, rpcUrl: "", checkpoint: null, startBlock: null, matches: [], pendingSends: [],
+    withdrawals: [{ kind: "register", account, from: account, status: "pending", hash: previous }],
+    pendingVaults: [
+      { id: "withdrawal", from: child, kind: "withdraw", envelope: "withdrawal", uncertainHash: latest },
+      { id: "registration", from: account, kind: "register", envelope: "registration", uncertainHash: previous },
+    ],
+  } as WalletState;
+  const props = { wallet: { busy: false } as Wallet, state, owner: account };
+  const receive = render(createElement(Receive, props));
+  assert(receive.includes(previous) && !receive.includes(latest));
+  const withdrawal = render(createElement(Receive, { ...props, showSetup: false, requestId: "withdrawal" }));
+  assert(withdrawal.includes(latest) && !withdrawal.includes(previous));
+  const other = render(createElement(Receive, { ...props, showSetup: false, requestId: "settled" }));
+  assert(other.includes("No pending approval") && !other.includes(latest) && !other.includes(previous));
 });
 
 test("a mined receipt shows execution and both block heights while the user waits for finality", () => {

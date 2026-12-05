@@ -49,6 +49,8 @@ meta-address in the ERC-6538 registry, so senders can look it up.
    broadcast**. The extension shows **Registered** after the successful transaction appears in a Sepolia block. Discovery scans use finalized announcements.
 {.steps}
 
+If registration is still processing, **Receive** continues checking its transaction hash. To spend an existing private payment, open the funded address and choose **Send**. Each address has its own nonce and approval. **Activity** lists pending requests so you can reopen either one. Retrying the registration with its saved signed response uses the original fee.
+
 ## 3. Send a stealth payment {#send}
 
 Any funded account in the extension can pay a registered recipient.

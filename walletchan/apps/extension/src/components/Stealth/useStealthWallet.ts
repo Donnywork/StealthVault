@@ -21,7 +21,12 @@ export interface WalletState {
   matches: Match[];
   pendingSends: SendPreview[];
   withdrawals: (Submission & { kind: "register" | "withdraw" | "swap" | "approve"; account: string; from: string; metaAddress?: string; transfer?: {asset: import("./model").Asset; amount: string; recipient: string} })[];
+  pendingVaults?: VaultRequest[];
   pendingVault?: VaultRequest | null;
+}
+
+export function pendingVaultRequests(state: WalletState | null) {
+  return state?.pendingVaults ?? (state?.pendingVault ? [state.pendingVault] : []);
 }
 
 function message<T>(

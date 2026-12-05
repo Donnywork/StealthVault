@@ -155,6 +155,8 @@ git diff --name-status "$(git log -1 --format=%H --grep="^Squashed 'walletchan/'
 
 Scan controls and recoverable pairing update `chrome/stealth/{browserScan,browserScanAlarm,handlers,repository,session,viewingPair}.ts` and `components/Stealth/{WalletScanning,Scan,StealthDialog,Registration,useStealthWallet}`. Terminal mode adds `components/Settings/TerminalModeSetting.tsx` and `components/Stealth/terminalMode.ts`, with its dedicated Security page routed through `components/Settings/{settingsRegistry.tsx,index.tsx,types.ts}`, `components/TransactionConfirmation/LocalVaultSigning.tsx` and `components/Stealth/EnvelopeExchange.tsx`. The signup copy in `components/AddAccount/LocalVaultAccountSection.tsx` now describes desktop approval.
 
+Pending transaction recovery is scoped by the verified sender. Under `apps/extension/`, `src/chrome/stealth/{vaultActions,session}.ts` preserve separate drafts and `src/components/Stealth/{AddressSend,AddressSwap,Receive,Registration,StealthDialog,useStealthWallet}` route each recovery to its address. `tests/stealth/{reviewUi,vaultRecovery}.test.ts` cover concurrent registration and private-address spending. The worker and UI contracts are documented in `_docs/{IMPLEMENTATION,SECURITY}.md`.
+
 One-block registration and private-send settlement share `chrome/stealth/receipt.ts`. Hooks in `chrome/stealth/{vaultActions,vaultFlow,sendExecution,handlers,viewingPair}.ts` and `components/Stealth/Registration.tsx` check canonical inclusion, reload current registration, and distinguish browser scan setup.
 
 ### Fresh-profile release acceptance
