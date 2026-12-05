@@ -21,6 +21,9 @@ changes touch upstream code.
 | 2026-12-03 | Renamed to StealthVault Wallet in the manifest; our screens and messages say StealthVault instead of LocalVault and "the wallet" instead of WalletChan. Upstream screens and stored identifiers (`type: "localVault"`) are unchanged |
 | 2026-12-03 | Desktop vault review and ordinary account discovery over optional Chrome native messaging (P8) |
 | 2026-12-04 | Chrome checks desktop readiness in the background while an enrolled StealthVault account and native messaging permission are present. |
+| 2026-12-04 | The workspace `package.json` explicitly skips the eight known dependency install scripts. pnpm still flags new packages that request script execution. |
+
+If an existing checkout still lists the previously skipped scripts after updating, run `pnpm rebuild` once from `walletchan/` to refresh pnpm's cached list. Fresh installs pick up the setting automatically.
 
 The Sepolia RPC URL field in `apps/extension/src/components/Stealth/Network.tsx` reserves space inside the input for its Show/Hide button.
 
