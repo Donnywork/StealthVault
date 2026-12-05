@@ -205,6 +205,7 @@ test("scan and endpoint settings handle free-tier HTTP and JSON-RPC failures thr
       assert.ok(limited.scanCooldown && limited.scanCooldown.until >= started + 120_000);
       const beforeRetry = rpcCalls;
       assert.match((await route("scan")).error, /progress is saved/);
+      assert.deepEqual((await route("scanInWallet")).data, { retryAt: limited.scanCooldown.until });
       assert.equal(rpcCalls, beforeRetry);
       // The saved deadline survives rereading storage and blocks another RPC request.
       assert.deepEqual(spans, [[start, start + 9]]);

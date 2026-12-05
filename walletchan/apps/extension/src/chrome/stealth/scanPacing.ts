@@ -12,10 +12,16 @@ export async function paceNarrowLogRead() {
   if (slot > now) await new Promise(resolve => setTimeout(resolve, slot - now));
 }
 
+export class ScanCooldownError extends Error {
+  constructor(readonly until: number, reason = "The provider is limiting scans.") {
+    super(reason + " Your progress is saved. Next scan after " + new Date(until).toLocaleTimeString() + ".");
+  }
+}
+
 export function checkScanCooldown(state: StealthState) {
   const until = state.scanCooldown?.until ?? 0;
   if (until > Date.now()) {
-    throw new Error("The provider is limiting scans. Your progress is saved. Try again after " + new Date(until).toLocaleTimeString() + ".");
+    throw new ScanCooldownError(until);
   }
 }
 
@@ -40,6 +46,6 @@ export async function withScanCooldown<T>(s: StealthSession, read: () => Promise
       next.scanCooldown = { retries, until: now + delay };
       return next.scanCooldown.until;
     });
-    throw new Error(failure.message + " Your progress is saved. Next scan after " + new Date(until).toLocaleTimeString() + ".");
+    throw new ScanCooldownError(until, failure.message);
   }
 }
