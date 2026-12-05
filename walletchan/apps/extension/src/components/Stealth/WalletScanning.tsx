@@ -63,22 +63,31 @@ export function WalletScanStatus({ wallet, state }: Props) {
     ++generation.current;
     void wallet.run(() => wallet.call(action), true);
   };
+  const retryAt = scan.retryAt ?? 0;
+  const cooling = retryAt > Date.now();
+  useEffect(() => {
+    if (!cooling) return;
+    const timer = setTimeout(() => void wallet.refresh().catch(() => {}), Math.min(retryAt - Date.now() + 1, 2_147_483_647));
+    return () => clearTimeout(timer);
+  }, [cooling, retryAt, wallet.refresh]);
   const paused = !state.enabled || scan.paused;
   const changed = scan.issue === "registration";
   return (
     <VStack align="stretch" spacing={3}>
-      <Text fontWeight="semibold">{paused ? "Browser scanning is paused" : scan.issue ? "Browser scanning needs attention" : "Browser scanning is on"}</Text>
+      <Text fontWeight="semibold">{paused ? "Browser scanning is paused" : cooling ? "Waiting for your Sepolia provider" : scan.issue ? "Browser scanning needs attention" : "Browser scanning is on"}</Text>
       <VStack align="stretch" spacing={1} role="status" fontSize="sm" color="fg.secondary">
         {!state.enabled ? <Text>Enable Sepolia in Network to resume checks.</Text>
           : changed ? <Text>Registration changed. Turn scanning off and set it up again in Receive.</Text>
           : scan.paused ? <Text>Resume to continue from the saved block.</Text>
+          : cooling ? <Text>Your progress is saved. Automatic checks can resume after {new Date(retryAt).toLocaleTimeString()} while your wallet is unlocked.</Text>
           : scan.issue ? <Text>The last check failed. Check your Sepolia network settings and try again.</Text>
           : !scan.checkedAt && <Text>{checking ? "Reading the latest Sepolia block…" : "Waiting for the first seven-day scan."}</Text>}
         {scan.recent && <Text>Seven-day range: blocks {scan.recent.latestBlock.toLocaleString()} to {scan.recent.floorBlock.toLocaleString()}.</Text>}
         {scan.nextBlock !== undefined && <Text>Next block: {scan.nextBlock.toLocaleString()}.</Text>}
+        {scan.checkpoint != null && scan.nextBlock === undefined && <Text>Caught up through block {scan.checkpoint.toLocaleString()}.</Text>}
         {scan.checkedAt !== undefined && <Text>Last successful check: {new Date(scan.checkedAt).toLocaleString()}. {state.matches.length} private {state.matches.length === 1 ? "address found" : "addresses found"} so far.</Text>}
       </VStack>
-      {state.enabled && !changed && !checking && <Button variant="brand" isDisabled={wallet.busy} onClick={check}>{scan.paused ? "Resume scan" : "Check now"}</Button>}
+      {state.enabled && !changed && !checking && <Button variant="brand" isDisabled={wallet.busy || cooling} onClick={check}>{scan.paused ? "Resume scan" : "Check now"}</Button>}
       {state.enabled && !scan.paused && !changed && <Button variant="secondary" onClick={() => stop("pauseWalletScan")}>Pause scan</Button>}
       <Button variant="outline" onClick={() => stop("disableWalletScan")}>Turn off browser scanning</Button>
       <Text fontSize="xs" color="fg.secondary">Turning off removes the saved viewing key. Payments already found stay in Activity.</Text>

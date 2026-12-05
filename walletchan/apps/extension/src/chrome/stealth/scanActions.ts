@@ -3,12 +3,13 @@ import { getAccounts } from "../accountStorage";
 import { finishScanBatch, prepareScanBatch, refreshMatchBalances } from "./announcements";
 import { ANNOUNCER_START_BLOCK } from "./deployment";
 import { validBlock } from "./repository";
+import { checkScanCooldown } from "./scanPacing";
 import { publicScanBatch } from "./scanState";
 import type { StealthSession } from "./session";
 
 export async function scanAction(s: StealthSession, msg: Record<string, unknown>) {
   if (s.account.type !== "localVault" || s.account.stealthParentId) throw new Error("Select a StealthVault account to scan");
-  const client = s.client();
+  const client = s.client(checkScanCooldown);
   const { state } = s;
   if (msg.action === "rescan") {
     const start = msg.startBlock === undefined ? ANNOUNCER_START_BLOCK : msg.startBlock;

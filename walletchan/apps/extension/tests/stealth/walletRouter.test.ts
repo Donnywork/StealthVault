@@ -163,12 +163,14 @@ test("scan and endpoint settings handle free-tier HTTP and JSON-RPC failures thr
   const key = "test-provider-key";
   const secretUrl = endpoint + key;
   const spans: number[][] = [];
+  let rpcCalls = 0;
   let failure: "internal" | "range" | "quota" | "access" = "internal";
   t.mock.method(globalThis, "fetch", async (_url: URL, init: RequestInit) => {
+    rpcCalls++;
     const { id, method, params } = JSON.parse(String(init.body));
     const ok = (result: unknown) => Response.json({ id, jsonrpc: "2.0", result });
     const fail = (status: number, code: number, message: string) =>
-      Response.json({ id, jsonrpc: "2.0", error: { code, message: message + " " + secretUrl } }, { status });
+      Response.json({ id, jsonrpc: "2.0", error: { code, message: message + " " + secretUrl } }, { status, headers: status === 429 ? { "Retry-After": "120" } : undefined });
     if (method === "eth_chainId") return ok("0xaa36a7");
     if (method === "eth_getCode") {
       if (failure === "internal") return fail(200, -32603, "Internal error");
@@ -191,12 +193,24 @@ test("scan and endpoint settings handle free-tier HTTP and JSON-RPC failures thr
   assert.equal((await route("state")).data.enabled, false);
   failure = "range";
   assert.equal((await route("configure", config)).success, true);
-  for (const [mode, message] of [["quota", /quota.*HTTP 429/], ["access", /API key.*HTTP 403/]] as const) {
+  for (const [mode, message] of [["access", /API key.*HTTP 403/], ["quota", /quota.*HTTP 429/]] as const) {
     failure = mode;
     spans.length = 0;
+    const started = Date.now();
     const failed = await route("scan");
     assert.match(failed.error, message);
     assert.ok(!failed.error.includes(key));
+    if (mode === "quota") {
+      const limited = decodeStealthState(local.stealthV1);
+      assert.ok(limited.scanCooldown && limited.scanCooldown.until >= started + 120_000);
+      const beforeRetry = rpcCalls;
+      assert.match((await route("scan")).error, /progress is saved/);
+      assert.equal(rpcCalls, beforeRetry);
+      // The saved deadline survives rereading storage and blocks another RPC request.
+      assert.deepEqual(spans, [[start, start + 9]]);
+      limited.scanCooldown.until = Date.now() - 1;
+      local.stealthV1 = limited;
+    }
     assert.deepEqual(spans, [[start, start + 9]]);
     assert.equal((await route("state")).data.checkpoint, null);
   }

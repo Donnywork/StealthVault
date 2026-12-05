@@ -40,6 +40,7 @@ export interface ViewingScanner {
 }
 
 export interface StealthState {
+  scanCooldown?: { retries: number; until: number };
   viewingScanners?: ViewingScanner[];
   enabled: boolean;
   rpcUrl: string;
@@ -95,6 +96,11 @@ export function decodeStealthState(raw: unknown): StealthState {
     ![state.matches, state.vaultDrafts, state.pendingSends, state.submissions].every(Array.isArray)
   )
     invalid();
+  if (state.scanCooldown !== undefined) {
+    const cooldown = state.scanCooldown;
+    if (!cooldown || !Number.isInteger(cooldown.retries) || cooldown.retries < 1 || cooldown.retries > 5 ||
+        !Number.isSafeInteger(cooldown.until) || cooldown.until < 0 || cooldown.until > 8.64e15) invalid();
+  }
   if (state.rpcUrl) assertSecureRpcConfigurationUrl(state.rpcUrl);
   if (state.cursor !== null) assertScanCursor(state.cursor);
   if (state.pendingScan !== null) assertPendingScan(state.pendingScan);

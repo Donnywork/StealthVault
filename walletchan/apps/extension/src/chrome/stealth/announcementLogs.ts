@@ -29,6 +29,7 @@ import {
 } from "./scanState";
 import { stealthReadFailure, type StealthClient } from "./rpc";
 
+import { paceNarrowLogRead } from "./scanPacing";
 import { recentScanStart } from "./recentScan";
 
 const BLOCK_CHUNK = 10;
@@ -167,6 +168,7 @@ export async function prepareScanBatch(
     const to = recent ? block : Math.min(start.endBlock, block + size - 1);
     let logs;
     try {
+      if (size <= BLOCK_CHUNK) await paceNarrowLogRead();
       logs = await readChunk(client, from, to);
     } catch (err) {
       const span = to - from + 1;

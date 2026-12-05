@@ -104,3 +104,5 @@ announcement, checks it produces the requested sender, and shows
 > [!WARNING] Linking addresses
 > Sending from a stealth address to one of your own vault accounts publicly
 > links the two. The review warns when it happens.
+
+Some free endpoints accept only ten blocks per log request. A first seven-day scan can take a while. Recent payments appear as soon as they are found. If the provider limits requests, Scan shows when checks can resume and keeps your place across closing and reopening the wallet. You can pause at any time. **Caught up through block** shows where the completed check ended.

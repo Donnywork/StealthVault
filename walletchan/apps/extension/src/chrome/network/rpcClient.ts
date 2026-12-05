@@ -26,7 +26,7 @@ export class RpcResponseError extends Error {
 }
 
 export class RpcHttpError extends Error {
-  constructor(readonly status: number, readonly method: string, readonly rpcError?: RpcResponseError) {
+  constructor(readonly status: number, readonly method: string, readonly rpcError?: RpcResponseError, readonly retryAfter?: string) {
     super(`RPC request failed: ${status}`);
     this.name = "RpcHttpError";
   }
@@ -354,7 +354,7 @@ export async function fetchRpcEnvelope(
       } catch {
         // Gateways can return an empty body or HTML. Retain the HTTP status.
       }
-      throw new RpcHttpError(response.status, method, rpcError);
+      throw new RpcHttpError(response.status, method, rpcError, response.headers.get("Retry-After") ?? undefined);
     }
     return parseJsonObjectBounded(text, "Invalid RPC response");
   } finally {

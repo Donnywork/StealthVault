@@ -15,7 +15,7 @@ export interface StealthNetwork {
 
 // Provider messages can echo credentialed URLs. Use them to classify failures
 // but return only wallet-authored text to the settings and scan screens.
-export function stealthReadFailure(error: unknown): { shrink: boolean; message: string; maxBlocks?: number } | undefined {
+export function stealthReadFailure(error: unknown): { shrink: boolean; message: string; maxBlocks?: number; limited?: boolean; retryAfterMs?: number } | undefined {
   for (let e = error; e instanceof Error; e = "cause" in e ? e.cause : undefined) {
     if (e instanceof HttpResponseTooLargeError)
       return { shrink: true, message: "The Sepolia RPC response is too large." };
@@ -44,11 +44,15 @@ export function stealthReadFailure(error: unknown): { shrink: boolean; message: 
     if (http === 401 || http === 403 || /invalid api key|unauthori[sz]ed|forbidden/i.test(detail))
       reason = "Access denied. Check the API key and endpoint permissions";
     else if (
-      http === 429 ||
+      http === 429 || code === 429 ||
       http === 402 ||
       /rate.limit|too many requests|quota|credits|requests per second/i.test(detail)
-    )
-      reason = "The provider’s request limit was reached. Check your quota and retry later";
+    ) {
+      const header = e instanceof RpcHttpError ? e.retryAfter?.trim() : undefined;
+      const wait = header && /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header ?? "") - Date.now();
+      const retryAfterMs = Number.isSafeInteger(wait) && wait > 0 && Number.isSafeInteger(Date.now() + wait) && Date.now() + wait <= 8.64e15 ? wait : undefined;
+      return { shrink: false, limited: true, retryAfterMs, message: "The provider’s request limit was reached. Check your quota and retry later" + suffix };
+    }
     else if (code === -32601 || code === -32004)
       reason = `The endpoint does not support ${request}. Check the provider’s Ethereum Sepolia settings`;
     else if (
