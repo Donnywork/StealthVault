@@ -41,8 +41,8 @@ If your terminal is already in `site/`, use `make -C .. site-dev` to preview or 
 
 ## Publish desktop release notes
 
-The Download page links to a verified CI run while the first public release is pending. If its artifacts expire, update the testing channel in `data/download/stealthvault.yaml` to a passing run with downloadable packages.
+The Download page links to the tagged GitHub release. Its channel title identifies whether the download is a testnet prerelease or a signed production release.
 
-1. Publish the signed packages and verified checksum list on the tagged GitHub release. Follow the [packaging guide](../vault/docs/PACKAGING.md).
+1. Publish the packages and verified checksum list on the tagged GitHub release. For testnet prereleases, mark the release as a prerelease and state the signing status of the packages and checksum list. For production releases, follow the [signing guide](../vault/docs/PACKAGING.md#sign-a-production-release).
 2. From `site/`, generate the release note with `hugo new content release/vault-X.Y.Z.md`, using the numeric version in place of `X.Y.Z`. The archetype creates a draft with the matching tag. Add the changes and upgrade steps, replace the checksum placeholder with the exact published lines, then set `draft: false`.
-3. In `data/download/stealthvault.yaml`, set the version and tag to that release and set `published: true`. Update the availability text on the Download and Project status pages. Run `make -C .. site` and check the asset links against the signed release before merging.
+3. In `data/download/stealthvault.yaml`, set the version, tag and channel title for that release and set `published: true`. Update the Download and Project status pages. Run `make -C .. site` and check the asset links and checksums against the published files before merging.
