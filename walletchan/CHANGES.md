@@ -160,3 +160,5 @@ One-block registration and private-send settlement share `chrome/stealth/receipt
 ### Fresh-profile release acceptance
 
 Modified upstream onboarding files under `apps/extension/src/pages/` are `Onboarding.tsx` and `onboarding/{AccountTypeStep,WelcomeStep,onboardingSubmission,onboardingTypes,useOnboardingController}`. The new `DesktopSetupStep.tsx` reuses the public account picker. The native client, heartbeat, restart recovery, desktop action, account copy, RPC field and finalized log reader live in the StealthVault integration. Tests cover onboarding submission, native permission recovery, scan ranges and credential visibility. Updated upstream references are `_docs/{IMPLEMENTATION,SECURITY,STORAGE}.md` and `apps/extension/tests/onboarding/safeSubmission.test.ts`.
+
+The normal Home Send action and address explorer use Sepolia for a desktop account. Updated upstream files are `src/App.tsx`, `src/components/{AccountSwitcher,AccountExplorerMenu}.tsx`, `src/components/Transfer/model/sendEntry.ts` and `tests/ui/sendEntry.test.ts`.

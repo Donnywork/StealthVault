@@ -1,4 +1,4 @@
-import { Button, Text, VStack } from "@chakra-ui/react";
+import { Button, Text, useClipboard, VStack } from "@chakra-ui/react";
 import { useEffect, useRef, useState } from "react";
 import { restartForDesktop } from "@/chrome/localVault/restart";
 import { getCurrentExtensionViewKind } from "@/app/extensionSurface";
@@ -10,6 +10,8 @@ export function DesktopVaultAction<T>({ label, disabled, request, onResult }: {
   request(client: NativeVaultClient): Promise<T>;
   onResult(value: T): void;
 }) {
+  const extensionId = globalThis.chrome?.runtime?.id ?? "";
+  const { hasCopied, onCopy } = useClipboard(extensionId);
   const active = useRef<AbortController | null>(null);
   const [waiting, setWaiting] = useState(false);
   const [failure, setFailure] = useState<{ code: string; message: string }>();
@@ -78,7 +80,10 @@ export function DesktopVaultAction<T>({ label, disabled, request, onResult }: {
     }
     return <VStack align="stretch" spacing={1}>
       <Text role="alert" fontWeight="semibold">{heading}</Text>
-      {failure.code === "setup" && <Text fontSize="sm" userSelect="all">This wallet’s extension ID: {chrome.runtime.id}</Text>}
+      {failure.code === "setup" && <VStack align="start" spacing={1}>
+        <Text fontSize="sm" userSelect="all">This wallet’s extension ID: {extensionId}</Text>
+        <Button size="sm" variant="outline" onClick={onCopy}>{hasCopied ? "Copied" : "Copy extension ID"}</Button>
+      </VStack>}
       {failure.code === "timeout" && <ol style={{ paddingInlineStart: "1.5em" }}>
         <li>Is StealthVault open on this computer?</li>
         <li>Is it unlocked?</li>

@@ -1093,3 +1093,5 @@ history. A filesystem that refuses the replacement leaves the old vault locked.
 A fresh Chrome profile can enroll a desktop account from the welcome screen using its public address. The wallet opens on Ethereum Sepolia. If Chrome grants native messaging before making its API available to the running extension, the wallet offers a one-time restart. The restart remembers only which screen to reopen. Signing, address sharing and viewing-key consent still require their usual actions.
 
 The seven-day cutoff uses the timestamp of the latest block. Log queries begin at the finalized head, where a match can first be accepted. When an endpoint reports an explicit range limit, the scanner uses that size immediately and saves it with the cursor. A quota error stops the request. RPC URLs remain masked whenever Network settings opens.
+
+Home Send and the account-address explorer use Sepolia for a desktop account, including one enrolled before this change.
