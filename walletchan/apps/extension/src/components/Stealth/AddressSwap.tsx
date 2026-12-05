@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { SwapQuote } from "@/chrome/stealth/swap";
 import { displayAmount, rawAmount, USDC, type Match } from "./model";
 import type { Wallet } from "./useStealthWallet";
-export function AddressSwap({ wallet, match, prepared }: { wallet: Wallet; match: Match; prepared(): void }) {
+export function AddressSwap({ wallet, match, prepared }: { wallet: Wallet; match: Match; prepared(id: string): void }) {
   const [sell, setSell] = useState<SwapQuote["sell"]>("eth");
   const [amount, setAmount] = useState("");
   const [quote, setQuote] = useState<SwapQuote | null>(null);
@@ -80,11 +80,11 @@ export function AddressSwap({ wallet, match, prepared }: { wallet: Wallet; match
             isDisabled={wallet.busy}
             onClick={() =>
               void wallet.run(async () => {
-                await wallet.call(quote.needsApproval ? "approve" : "swap", {
+                const request = await wallet.call<{ id: string }>(quote.needsApproval ? "approve" : "swap", {
                   ...quote,
                   stealthAddress: match.stealthAddress,
                 });
-                prepared();
+                prepared(request.id);
               })
             }
           >

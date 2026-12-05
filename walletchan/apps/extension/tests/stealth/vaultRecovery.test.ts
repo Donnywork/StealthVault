@@ -12,10 +12,10 @@ import {
   type Hex,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { ANNOUNCER } from "../../src/chrome/stealth/deployment";
+import { ANNOUNCER, ANNOUNCER_START_BLOCK } from "../../src/chrome/stealth/deployment";
 import { decodeStealthState, type StealthState } from "../../src/chrome/stealth/repository";
 import type { StealthClient } from "../../src/chrome/stealth/rpc";
-import type { StealthSession } from "../../src/chrome/stealth/session";
+import { walletStateView, type StealthSession } from "../../src/chrome/stealth/session";
 import { vaultAction } from "../../src/chrome/stealth/vaultActions";
 import { registerStealthRegistrationTracking, settleStealthRegistrations } from "../../src/chrome/stealth/registrationTracking";
 import { addTxToHistory, getTxHistory } from "../../src/chrome/txHistoryStorage";
@@ -65,11 +65,7 @@ async function journal() {
     request: async ({ method, params }: { method: string; params: [Hex] }) => {
       assert.equal(method, "eth_sendRawTransaction");
       const hash = keccak256(params[0]);
-      assert.equal(
-        state.vaultDrafts[0].uncertainHash,
-        hash,
-        "recovery hash present before posting",
-      );
+      assert(state.vaultDrafts.some((draft) => draft.uncertainHash === hash), "recovery hash present before posting");
       assert.equal(state.submissions[0].hash, hash);
       posts.push(hash);
       if (!options.accepted) throw Error("connection dropped");
@@ -158,6 +154,47 @@ test("retry after a dropped POST requires the exact signed hash and unchanged no
   assert.equal(f.state().vaultDrafts.length, 0);
   assert.equal(f.state().submissions.length, 1);
   assert.equal(f.state().submissions[0].status, "confirmed");
+});
+
+test("a pending registration and a withdrawal from a separate sender recover independently", async () => {
+  const f = await journal();
+  await assert.rejects(f.submit(), /saved transaction hash/);
+  const registration = structuredClone(f.state().vaultDrafts[0]);
+  const child = privateKeyToAccount(numberToHex(2, { size: 32 }));
+  const withdraw = { action: "withdraw", stealthAddress: child.address, asset: "eth", amount: "1", recipient: owner.address };
+  await assert.rejects(vaultAction(f.newSession(), withdraw), /matched stealth address belonging to this account/);
+  f.state().matches.push({
+    account: owner.address, stealthAddress: child.address, ephemeralPubKey: metaAddress.slice(7, 75) as Hex,
+    viewTag: 0, metadata: "0x00", blockNumber: ANNOUNCER_START_BLOCK, logIndex: 0,
+    transactionHash: numberToHex(3, { size: 32 }), balances: [{ asset: "eth", amount: "2" }],
+  });
+  await vaultAction(f.newSession(), withdraw);
+  await assert.rejects(vaultAction(f.newSession(), { action: "cancelVault", id: registration.request.id }), /pending transaction/);
+  const payment = f.state().vaultDrafts[1].request;
+  assert.equal(payment.from, child.address);
+  assert.equal(payment.nonce, registration.request.nonce);
+  await assert.rejects(vaultAction(f.newSession(), withdraw), /this address’s pending/);
+  await assert.rejects(vaultAction(f.newSession(), { action: "register", metaAddress }), /already uses this nonce/);
+  f.options.nonce++;
+  await assert.rejects(vaultAction(f.newSession(), { action: "register", metaAddress }), /pending signed transaction from this address/);
+  f.options.nonce--;
+
+  const signed = await child.signTransaction(parseTransaction(payment.unsignedTx));
+  const hash = keccak256(signed);
+  const response = JSON.stringify({ v: 1, id: payment.id, result: { signedTx: signed, hash } });
+  f.options.accepted = true;
+  assert.deepEqual(await vaultAction(f.newSession(), { action: "submitVault", id: payment.id, response }),
+    { hash, status: "pending", receipt: "missing" });
+  f.restart();
+  const drafts = walletStateView(f.newSession()).pendingVaults;
+  assert.deepEqual(drafts.map((row) => [row.from, row.uncertainHash]), [[owner.address, f.hash], [child.address, hash]]);
+  f.options.receipt = "success";
+  await vaultAction(f.newSession(), { action: "checkReceipt", hash });
+  assert.deepEqual(f.state().vaultDrafts, [registration]);
+  assert.deepEqual(await f.check(), { hash: f.hash, status: "confirmed" });
+  assert.equal(f.state().vaultDrafts.length, 0);
+  assert.deepEqual(f.state().submissions.map((row) => row.status), ["confirmed", "confirmed"]);
+  assert.deepEqual(f.posts, [f.hash, hash]);
 });
 
 test("manual receipt check resolves an interrupted submission and clears its recovery marker", async () => {

@@ -6,7 +6,7 @@ import { CopyValue } from "./CopyValue";
 import { EnvelopeExchange } from "./EnvelopeExchange";
 import { displayAmount, USDC, type Asset } from "./model";
 import { Explorer } from "./Explorer";
-import type { Wallet, WalletState } from "./useStealthWallet";
+import { pendingVaultRequests, type Wallet, type WalletState } from "./useStealthWallet";
 
 export function ReceiptStatus({
   hash,
@@ -54,20 +54,22 @@ export function Receive({
   state,
   owner,
   showSetup = true,
-  onlyRegistration = false,
+  requestId,
 }: {
   wallet: Wallet;
   state: WalletState;
   owner: string;
   ownAddresses?: string[];
   showSetup?: boolean;
-  onlyRegistration?: boolean;
+  requestId?: string;
 }) {
   const [submitted, setSubmitted] = useState<CheckedReceipt | null>(null);
   const [checkingHash, setCheckingHash] = useState<string | null>(null);
   const [submittingRegistration, setSubmittingRegistration] = useState(false);
 
-  const current = onlyRegistration && state.pendingVault?.kind !== "register" ? null : state.pendingVault;
+  const current = pendingVaultRequests(state).find((draft) =>
+    showSetup ? draft.kind === "register" : draft.id === requestId,
+  );
   const registration = state.withdrawals.find((row) => row.kind === "register");
   const processing = showSetup && (submittingRegistration || registration?.status === "pending");
   const checked = submitted && submitted.hash === current?.uncertainHash ? submitted : undefined;
@@ -103,7 +105,7 @@ export function Receive({
               if (!registering || current.uncertainHash) throw error;
               // The initial broadcast may have reached Sepolia even if its response was lost.
               const saved = await wallet.call<WalletState>("state").catch(() => null);
-              if (saved?.pendingVault?.id !== current.id || !saved.pendingVault.uncertainHash) throw error;
+              if (!pendingVaultRequests(saved).some((draft) => draft.id === current.id && draft.uncertainHash)) throw error;
             }
           });
         } finally {
@@ -132,6 +134,7 @@ export function Receive({
           state={state}
           submitting={submittingRegistration}
           submission={registration}
+          draft={current}
           recovery={current?.uncertainHash && exchange}
           onPrepared={() => setSubmitted(null)}
         />

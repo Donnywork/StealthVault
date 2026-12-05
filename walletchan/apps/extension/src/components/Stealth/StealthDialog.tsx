@@ -30,8 +30,9 @@ import PortfolioBalanceChart from "@/components/Portfolio/PortfolioBalanceChart"
 import { AddressHoldings } from "./AddressHoldings";
 import { StealthAddressCard } from "./StealthAddressCard";
 import { usePortfolioValueVisibility } from "@/app/home/usePortfolioValueVisibility";
+import { truncateAddress } from "@/lib/addressUtils";
 import type { Asset } from "./model";
-import { useStealthWallet } from "./useStealthWallet";
+import { pendingVaultRequests, useStealthWallet } from "./useStealthWallet";
 
 const sections = ["Receive", "Scan", "Activity", "Network"] as const;
 type Page = (typeof sections)[number] | "Address" | "Send" | "Swap" | "Message" | "Request";
@@ -137,6 +138,7 @@ export function StealthDialog({
   const { hideValue, toggleHideValue } = usePortfolioValueVisibility();
   const [page, setPage] = useState<Page>(initialAddress ? "Address" : "Receive");
   const [child, setChild] = useState(initialAddress);
+  const [selectedRequest, setSelectedRequest] = useState<{ id: string; from?: string }>();
   const detailHost = useRef<HTMLDivElement>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const activityPage = embedded ? {} : { detailHost, onDetailChange: setDetailOpen };
@@ -152,10 +154,14 @@ export function StealthDialog({
     viewingAddress ? account.address : undefined,
     viewingAddress ? match.balances : [],
   );
-  const address = (page === "Request" && state?.pendingVault?.from) || child || account.address;
+  const address = (page === "Request" && selectedRequest?.from) || child || account.address;
   const atChild = !!child;
-  const pending = state?.pendingVault;
-  const nextRequest = () => setPage("Request");
+  const pending = pendingVaultRequests(state);
+  const childRequests = pending.filter((draft) => draft.from && draft.from.toLowerCase() === child?.toLowerCase());
+  const nextRequest = (id: string, from = child) => {
+    setSelectedRequest({ id, from });
+    setPage("Request");
+  };
   const back = () => {
     if (atChild && page !== "Address") setPage("Address");
     else if (atChild && !initialAddress) {
@@ -226,7 +232,7 @@ export function StealthDialog({
                 {page === "Network" && <Network key={state.rpcUrl} state={state} wallet={wallet} />}
                 {page === "Scan" && (state.enabled || state.walletScan || state.pairing) && <Scan wallet={wallet} state={state} />}
                 {page === "Receive" && (
-                  <Receive wallet={wallet} state={state} onlyRegistration owner={account.address} />
+                  <Receive wallet={wallet} state={state} owner={account.address} />
                 )}
                 {page === "Activity" && (
                   <>
@@ -247,17 +253,16 @@ export function StealthDialog({
                   </>
                 )}
                 {page === "Request" && (
-                  <Receive showSetup={false} wallet={wallet} state={state} owner={account.address} />
+                  <Receive key={selectedRequest?.id} showSetup={false} requestId={selectedRequest?.id} wallet={wallet} state={state} owner={account.address} />
                 )}
-                {pending &&
-                  (page === "Activity" ||
-                    page === "Send" ||
-                    page === "Swap" ||
-                    (page === "Address" && pending.from?.toLowerCase() === child?.toLowerCase())) && (
-                    <Button variant="outline" onClick={pending.kind === "register" ? () => setPage("Receive") : nextRequest}>
-                      Open pending {pending.kind === "register" ? "registration" : "StealthVault request"}
+                {(page === "Activity" ? pending : ["Address", "Send", "Swap"].includes(page) ? childRequests : [])
+                  .map((draft) => (
+                    <Button key={draft.id} variant="outline" whiteSpace="normal" minH="44px" h="auto" py={2}
+                      onClick={() => draft.kind === "register" ? setPage("Receive") : nextRequest(draft.id, draft.from)}>
+                      {draft.kind === "register" ? "Open pending registration" : draft.kind === "withdraw" ? "Open pending transfer" : "Open pending request"}
+                      {page === "Activity" && draft.from && draft.kind !== "register" && ` · ${truncateAddress(draft.from)}`}
                     </Button>
-                  )}
+                  ))}
                 {page === "Address" && match && (
                   <>
                     <VStack align="stretch" spacing={2}>
@@ -309,7 +314,7 @@ export function StealthDialog({
                   </>
                 )}
                 {atChild && !match && <Text>This address is no longer saved for this account.</Text>}
-                {page === "Send" && match && !pending && state.enabled && (
+                {page === "Send" && match && !childRequests.length && state.enabled && (
                   <AddressSend
                     initialAsset={sendAsset}
                     match={match}
@@ -319,7 +324,7 @@ export function StealthDialog({
                     prepared={nextRequest}
                   />
                 )}
-                {page === "Swap" && match && !pending && state.enabled && (
+                {page === "Swap" && match && !childRequests.length && state.enabled && (
                   <AddressSwap match={match} wallet={wallet} prepared={nextRequest} />
                 )}
                 {page === "Message" && match && <AddressMessage match={match} wallet={wallet} />}

@@ -103,7 +103,7 @@ export async function vaultAction(s: StealthSession, msg: Record<string, unknown
               const saved = next.vaultDrafts.find((d) => d.request.id === draft.request.id);
               if (!saved) throw new Error("The prepared request has changed");
               const existing = next.submissions.find(
-                (r) => r.from === draft.request.from && r.nonce === draft.request.nonce,
+                (r) => r.from.toLowerCase() === draft.request.from.toLowerCase() && r.nonce === draft.request.nonce,
               );
               if (existing) {
                 if (existing.status !== "pending" || saved.uncertainHash !== hash || existing.hash !== hash) {
@@ -199,24 +199,22 @@ export async function vaultAction(s: StealthSession, msg: Record<string, unknown
     await assertNonceAvailable(sepolia.id, request.from, request.nonce);
     await s.current();
     await s.update((state) => {
-      if (
-        state.submissions.some(
-          (r) => r.from === request.from && r.nonce === request.nonce && r.status === "pending",
-        )
-      ) {
-        throw new Error("A stealth submission holds this nonce. Check its receipt.");
+      const sender = request.from.toLowerCase();
+      if (state.submissions.some((r) => r.from.toLowerCase() === sender && r.nonce === request.nonce && r.status === "pending")) {
+        throw new Error("Check the pending transaction from this address before preparing another request.");
       }
-      if (state.vaultDrafts.some((d) => d.accountId === s.account.id && d.uncertainHash)) {
-        throw new Error("Resolve the pending signed transaction before preparing another request");
+      const sameSender = state.vaultDrafts.filter((d) => d.request.from.toLowerCase() === sender);
+      if (sameSender.some((d) => d.uncertainHash)) {
+        throw new Error("Resolve the pending signed transaction from this address first.");
       }
-      if (
-        state.vaultDrafts.some(
-          (d) =>
-            d.accountId === s.account.id && d.session === s.auth.binding && d.networkId === state.networkId,
-        )
-      )
-        throw new Error("Open or discard the pending StealthVault request first");
-      state.vaultDrafts = state.vaultDrafts.filter((d) => d.accountId !== s.account.id);
+      if (sameSender.some((d) => d.session === s.auth.binding && d.networkId === state.networkId)) {
+        throw new Error("Open or discard this address’s pending StealthVault request first.");
+      }
+      // Expired unsigned drafts can be replaced. Signed recovery records survive session changes.
+      state.vaultDrafts = state.vaultDrafts.filter((d) =>
+        d.uncertainHash || d.accountId !== s.account.id ||
+        (d.session === s.auth.binding && d.networkId === state.networkId),
+      );
       state.vaultDrafts.push({
         accountId: s.account.id,
         session: s.auth.binding,
