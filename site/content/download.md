@@ -29,7 +29,7 @@ On macOS, terminal users can choose **Tools → Install command-line tool** to c
 
 ## Install and connect the Chrome wallet {#chrome-wallet}
 
-1. Download the [StealthVault Wallet 4.4.0 ZIP for Chrome](https://github.com/Donnywork/StealthVault/releases/download/vault-v0.1.0/StealthVault-Wallet-4.4.0-chrome.zip) from the same prerelease as the desktop app. Compare its SHA-256 digest with the entry in `SHA256SUMS`.
+1. Download the [StealthVault Wallet 4.4.0 ZIP for Chrome](https://github.com/Donnywork/StealthVault/releases/download/vault-v0.1.0/StealthVault-Wallet-Chrome-Extension-4.4.0.zip) from the same prerelease as the desktop app. Compare its SHA-256 digest with the entry in `SHA256SUMS`.
 2. Extract it to a folder you plan to keep. In Chrome, open `chrome://extensions`, turn on **Developer mode**, and click **Load unpacked**. Select the extracted folder containing `manifest.json`.
 3. Copy the ID on the **StealthVault Wallet** card. Unlock the desktop app, open **Browser wallet → Set up again → Wallet extension ID**, paste the ID and choose **Set up browser wallet**. In Chrome, click **Get addresses from desktop vault** and approve the accounts you want to share in StealthVault.
 
