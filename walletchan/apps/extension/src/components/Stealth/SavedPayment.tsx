@@ -52,6 +52,12 @@ export function SavedPayment({
   );
   const review = item.status === "review";
   const confirmed = item.status === "confirmed";
+  const desktopReview = grouped && review && !request && !publishing;
+  const editAction = review && (
+    <Button variant={desktopReview ? "ghost" : "secondary"} isDisabled={busy} onClick={() => void discard()}>
+      {editable ? "Back to edit" : "Discard draft"}
+    </Button>
+  );
   const revise = (atomic: boolean, fees?: ReviewFees) =>
     void wallet.run(async () => {
       const updated = await wallet.call<SendPreview>("reviseSend", { id: item.id, atomic, fees });
@@ -161,18 +167,26 @@ export function SavedPayment({
       }
       confirmAction={
         publishing ? <Text role="status">Payment approved. Sending each step and checking its receipt…</Text>
-        : grouped && review && !request ? <DesktopVaultAction label="Review payment in StealthVault"
-          disabled={busy || editingFee || item.insufficientBalance}
-          onUnsupported={() => setSeparateApprovals(true)}
-          request={client => reviewDesktopPayment(item.id, wallet.call, client)}
-          onResult={approved => {
-            const controller = new AbortController();
-            delivery.current = controller;
-            setPublishing(true);
-            void wallet.run(() => publishDesktopPayment(approved, wallet.call, controller.signal)).finally(() => {
-              if (!controller.signal.aborted) setPublishing(false);
-            });
-          }} />
+        : desktopReview ? (
+          <VStack align="stretch" spacing={2}>
+            <DesktopVaultAction
+              label="Review payment in StealthVault"
+              waitingInstruction="Review the amount, recipient and maximum fee there. After you approve, return here to follow the payment."
+              disabled={busy || editingFee || item.insufficientBalance}
+              onUnsupported={() => setSeparateApprovals(true)}
+              request={client => reviewDesktopPayment(item.id, wallet.call, client)}
+              onResult={approved => {
+                const controller = new AbortController();
+                delivery.current = controller;
+                setPublishing(true);
+                void wallet.run(() => publishDesktopPayment(approved, wallet.call, controller.signal)).finally(() => {
+                  if (!controller.signal.aborted) setPublishing(false);
+                });
+              }}
+            />
+            {editAction}
+          </VStack>
+        )
         : confirmed ? (
           <Button variant="brand" isDisabled={busy} onClick={() => void dismiss()}>
             Done
@@ -189,13 +203,7 @@ export function SavedPayment({
           </Button>
         )
       }
-      rejectAction={
-        review && (
-          <Button variant="secondary" isDisabled={busy} onClick={() => void discard()}>
-            {editable ? "Back to edit" : "Discard draft"}
-          </Button>
-        )
-      }
+      rejectAction={!desktopReview && !publishing && editAction}
     />
   );
 }

@@ -5,6 +5,8 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PaymentReview } from "../../src/components/Stealth/PaymentReview";
+import { DesktopReviewPending } from "../../src/components/Stealth/DesktopVaultAction";
+import { USDC } from "../../src/components/Stealth/model";
 import { SavedPayment } from "../../src/components/Stealth/SavedPayment";
 import { useSavedPayment } from "../../src/components/Stealth/useSavedPayment";
 import type { PortfolioToken } from "../../src/chrome/portfolio/api";
@@ -133,6 +135,42 @@ test("review puts the exact amount and one-time address before technical details
   const reopened = render(createElement(SavedPayment, { ...props, editable: false }));
   assert(reopened.includes("Discard draft") && !reopened.includes("Back to edit"));
 });
+test("desktop payment guidance has the full footer width above its secondary controls", (t) => {
+  const savedChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
+  const savedWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  t.after(() => {
+    if (savedChrome) Object.defineProperty(globalThis, "chrome", savedChrome);
+    else Reflect.deleteProperty(globalThis, "chrome");
+    if (savedWindow) Object.defineProperty(globalThis, "window", savedWindow);
+    else Reflect.deleteProperty(globalThis, "window");
+  });
+  Object.defineProperty(globalThis, "chrome", { configurable: true, value: {
+    runtime: { getManifest: () => ({ permissions: ["nativeMessaging"] }) },
+  } });
+  Object.defineProperty(globalThis, "window", { configurable: true, value: {} });
+
+  for (const asset of ["eth", USDC]) {
+    const item: SendPreview = {
+      id: "draft", accountId: "sender", asset, amount: "1000", topUpWei: "0",
+      atomic: false, stealthAddress: account, maximumFees: "50000",
+      maxFeePerGas: "2", maxPriorityFeePerGas: "1", status: "review", steps: [],
+    };
+    const html = render(createElement(SavedPayment, {
+      item, wallet: { busy: false } as Wallet, editable: true, offline: true,
+      sender: "Sender", onExit() {}, onRevised() {}, onNetwork() {},
+    }));
+    const footer = html.slice(html.lastIndexOf("</details>"));
+    assert.match(footer, /grid-template-columns:minmax\(0,\s*1fr\)/);
+    assert.doesNotMatch(footer, /repeat\(auto-fit/);
+    assert.match(footer, /Review payment in StealthVault<\/button>.*Back to edit<\/button>/s);
+  }
+
+  const pending = render(createElement(DesktopReviewPending, {
+    instruction: "Review the amount in the desktop app.", onCancel() {},
+  }));
+  assert.match(pending, /role="status"[^>]*>.*Open the StealthVault desktop app.*Review the amount in the desktop app\.<\/p><\/div>.*Cancel desktop request<\/button>/s);
+});
+
 test("private Send keeps fee and delivery controls out of the empty and incomplete composer", () => {
   const wallet = { busy: false, state: { enabled: true, pendingSends: [] } } as Wallet;
   for (const [initialRecipient, initialAmount] of [

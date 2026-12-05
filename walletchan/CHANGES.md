@@ -165,7 +165,7 @@ The normal Home Send action and address explorer use Sepolia for a desktop accou
 
 ### Exact private payment approval
 
-Integration files `src/chrome/stealth/desktopPayment.ts`, `src/chrome/localVault/nativeClient.ts` and `src/components/Stealth/{SavedPayment,DesktopVaultAction}.tsx` implement one native review and ordered publication for private ETH and pinned USDC. The new `tests/stealth/desktopPayment.test.ts` exercises both assets, substituted responses and interrupted delivery.
+Integration files `src/chrome/stealth/desktopPayment.ts`, `src/chrome/localVault/nativeClient.ts` and `src/components/Stealth/{SavedPayment,DesktopVaultAction}.tsx` implement one native review and ordered publication for private ETH and pinned USDC. The new `tests/stealth/desktopPayment.test.ts` exercises both assets, substituted responses and interrupted delivery. The payment footer in `src/components/Stealth/{SavedPayment,DesktopVaultAction}.tsx` keeps the desktop instructions above the secondary controls. Render checks in `tests/stealth/reviewUi.test.ts` cover the ETH and USDC layouts.
 
 The relevant upstream references are `_docs/IMPLEMENTATION.md` and `_docs/SECURITY.md`.
 
