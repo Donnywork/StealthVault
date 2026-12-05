@@ -4,8 +4,7 @@ description: Register a meta-address, send to one, find incoming payments and sp
 weight: 30
 ---
 
-Stealth payments let someone pay you at a one-time address that only your
-vault can find and spend. The ideas are explained in
+Stealth payments let someone pay you at a fresh address that your vault can spend from. You choose whether to find the payment in the vault or grant Chrome viewing access. The ideas are explained in
 [How it works](/docs/overview/how-it-works/#stealth); this guide walks through
 the screens. Everything runs on Sepolia.
 
@@ -15,7 +14,7 @@ the screens. Everything runs on Sepolia.
 
 ## 1. Create a stealth profile {#profile}
 
-In the unlocked vault session:
+In the desktop window, choose **Private: Off → Turn on private receiving** on the account card, then back up the updated vault. If you use the terminal:
 
 1. `stealth`, then `init`, then the account number. The vault creates a
    spending key and a viewing key for that account and prints its
@@ -40,8 +39,7 @@ meta-address in the ERC-6538 registry, so senders can look it up.
    stealth meta-address*, your full meta-address and zero ETH value. The vault
    re-derives the meta-address from its own profile and refuses a mismatch.
 1. Paste the response into **Response from StealthVault** and click **Verify and
-   broadcast**. The extension tracks the transaction until Sepolia finalizes
-   it and then shows **Registered**.
+   broadcast**. The extension shows **Registered** after the successful transaction appears in a Sepolia block. Discovery scans use finalized announcements.
 {.steps}
 
 ## 3. Send a stealth payment {#send}

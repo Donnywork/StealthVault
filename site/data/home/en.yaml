@@ -9,30 +9,30 @@ hero:
     StealthVault is a private Ethereum wallet split in two. A browser extension
     talks to the network. An offline desktop vault holds the keys, shows you
     exactly what it will sign, and signs only after you approve.
-  note: The vault never connects to the network, and a test fails the build if it links HTTP, TLS, RPC or peer-to-peer code.
+  note: The desktop vault stays offline. Chrome can send a request over a local connection while the vault is unlocked.
   note_icon: fa-solid fa-plug-circle-xmark
   actions:
     - { label: Get started, url: docs/get-started/, icon: fa-solid fa-rocket, style: primary }
-    - { label: How it works, url: docs/overview/how-it-works/, icon: fa-solid fa-diagram-project, style: ghost }
+    - { label: Downloads, url: download/, icon: fa-solid fa-download, style: ghost }
     - { label: GitHub, url: 'https://github.com/Donnywork/StealthVault', external: true, icon: fa-brands fa-github, style: ghost }
 
 steps:
   eyebrow: How it works
   title: Three steps for every transaction
-  desc: The extension and the vault share no keys and no network. They exchange one small JSON message each way.
+  desc: You choose which accounts Chrome can see. Each payment needs your approval in StealthVault.
   items:
     - title: The extension prepares
       desc: >-
         StealthVault Wallet builds an unsigned transaction from live chain
-        data (nonce, fees, balance) and gives it to you as a request.
+        data and sends it to your unlocked vault over the local browser connection.
     - title: The vault reviews, you approve
       desc: >-
         The vault decodes the transaction bytes itself, checks them against
         its policy and your fee limits, and shows the real recipient, amount
-        and maximum cost. You type a fresh code to approve.
+        and maximum cost. You review and approve in the desktop window.
     - title: The extension broadcasts
       desc: >-
-        You paste the signed response back. The extension checks the signature
+        The vault records the signature and returns it to Chrome. The extension checks the signature
         and sender, re-checks the nonce, then broadcasts.
 
 capabilities:
@@ -59,14 +59,14 @@ capabilities:
           - { prefix: '  ', text: 'Max total cost:  0.00226 ETH' }
           - { class: p, prefix: '> ', text: 'To sign, type the code K7XM and press Enter' }
     - ref: 02 / Privacy
-      title: Stealth payments, found offline
+      title: Find private payments
       url: docs/guides/stealth-payments/
       motto: ERC-5564 one-time addresses and the ERC-6538 registry
       bullets:
         - Publish one meta-address; every payment lands at a fresh address
         - The vault matches payment notices with its viewing key and writes nothing while scanning
         - Spend, swap ETH↔USDC or sign messages from a stealth address
-      value: Senders can pay you without learning your other addresses, and the browser never holds the keys that find or spend those payments.
+      value: You can scan in the vault or share an account’s viewing key for background scans in Chrome. The spending key stays in the vault.
       visual:
         type: code
         title: svault tui · stealth scan
@@ -98,7 +98,7 @@ cards:
   columns: 4
   items:
     - title: Get started
-      desc: Build both apps from source and send your first Sepolia transfer.
+      desc: Set up the desktop vault and Chrome wallet for your first Sepolia transfer.
       icon: fa-solid fa-rocket
       url: docs/get-started/
     - title: How it works
@@ -129,14 +129,12 @@ faq:
         and you decide.
     - question: Is there a desktop window?
       answer: >-
-        Not yet. Today the vault runs in the terminal, as a menu-driven session
-        or as single commands. A desktop app with one-click approval and a
-        direct link to the extension is the agreed next step; see
-        [Project status](docs/overview/status/).
+        Yes. Open the desktop app to manage accounts, back up the vault and approve
+        requests from Chrome. The terminal interface is also available.
     - question: Which platforms?
       answer: >-
-        The vault runs on macOS and Linux; Windows is planned. The extension
-        runs in Chrome.
+        The vault runs on macOS, Windows and Linux. StealthVault Wallet runs in Chrome.
+        See [downloads and system requirements](download/).
 
 cta:
   title: Testnet only, for now.

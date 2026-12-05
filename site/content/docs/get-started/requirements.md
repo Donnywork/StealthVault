@@ -4,6 +4,8 @@ description: Operating system, tools and test funds you need before building.
 weight: 10
 ---
 
+If you use a [desktop test package](/download/), check the desktop and browser rows. The compiler and build tools are for source builds. Building the unpacked Chrome extension still requires Git, Node.js and pnpm.
+
 | Need | Version or note |
 | --- | --- |
 | Desktop | macOS 13 Ventura or later with WKWebView, Linux with GTK 3 and WebKitGTK 4.1, or Windows with the WebView2 Runtime. Use a graphical session to open the window. |

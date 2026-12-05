@@ -20,7 +20,7 @@ the network; the vault decodes each one, shows what it will sign, and signs
 only after you approve.
 
 - [Overview](/docs/overview/) — What StealthVault is, how the two halves work together, and what is finished.
-- [Get started](/docs/get-started/) — Build both apps and send your first Sepolia transfer.
+- [Get started](/docs/get-started/) — Set up the desktop vault and Chrome extension and send your first Sepolia transfer.
 - [Guides](/docs/guides/) — The terminal session, single commands, stealth payments, backups and fee limits.
 - [Reference](/docs/reference/) — Commands, exit codes, the request format, the vault file, FAQ and troubleshooting.
 {.cards}

@@ -4,21 +4,18 @@ description: The split design, the signing flow, and stealth payments in plain l
 weight: 10
 ---
 
-Most wallets keep your keys inside the browser, next to every web page you
-open. StealthVault splits the wallet in two:
+StealthVault splits preparing a transaction from authorizing it.
 
-| Half | Runs | Has | Does not have |
-| --- | --- | --- | --- |
-| **StealthVault Wallet** (Chrome extension) | In the browser | Internet access, live chain data, your public addresses | Private keys |
-| **StealthVault** (desktop vault) | On your computer, offline | Private keys, stealth profiles, signing history | Network access |
-
-> *The browser handles the internet. The vault handles the keys.*
+| Component | What it handles |
+| --- | --- |
+| **StealthVault Wallet** in Chrome | Uses the selected RPC, reads balances, prepares transactions and broadcasts signatures. It sees the accounts you share. You can also grant a viewing key for private-payment scans. |
+| **StealthVault** on your computer | Holds spending keys in the encrypted vault file, decodes the request, displays the review and signs after your approval. |
 
 ## Who trusts whom {#trust}
 
 Everything that reaches the vault is treated as untrusted input: the
 extension, the clipboard, files and pipes. The vault trusts only the bytes it
-decodes itself and the person typing at its terminal.
+decodes itself and your approval in the desktop window or terminal.
 
 ```mermaid
 flowchart LR
@@ -28,7 +25,7 @@ flowchart LR
   end
   subgraph T["Trusted: the vault"]
     P["strict request parser"] --> S["decode + policy"] --> R["review"]
-    TTY["your terminal: password + approval"]
+    TTY["your desktop window or terminal"]
     V[("encrypted vault file<br/>keys · profiles · history")]
     R --> TTY --> V
   end
@@ -38,30 +35,20 @@ flowchart LR
 
 ## Signing a transaction {#signing}
 
-Today the two halves exchange one JSON message each way by copy and paste (or
-a file). A direct link through Chrome native messaging is planned; see
-[Project status](/docs/overview/status/).
+With **Browser wallet** on, Chrome passes the request to the unlocked vault through a local native messaging host. The extension can also exchange requests manually when you enable terminal mode.
 
 ```mermaid
 sequenceDiagram
-  autonumber
-  participant W as StealthVault Wallet
+  participant W as Chrome wallet
+  participant V as Desktop vault
   actor U as You
-  participant L as Vault (terminal)
-  participant F as Vault file
-  W->>W: build unsigned EIP-1559 transaction, wrap it in a request
-  W-->>U: copy request
-  U->>L: paste request
-  U->>L: password (once per session)
-  L->>F: unlock
-  L->>L: decode bytes, apply policy and your fee limits
-  L-->>U: review: network, from, to, amount, fees, maximum cost
-  U->>L: type the 4-character approval code
-  L->>L: sign, then verify its own signature
-  L->>F: save the request and response (before showing it)
-  L-->>U: signed response, copied to the clipboard
-  U->>W: paste response
-  W->>W: verify signer and hash, re-check nonce, broadcast
+  W->>V: Unsigned Sepolia transaction
+  V->>V: Decode and check policy and fee limits
+  V-->>U: Display amount, addresses, network and maximum fee
+  U->>V: Approve the reviewed payment
+  V->>V: Sign, verify and save to History
+  V-->>W: Signed response
+  W->>W: Verify signer, check nonce and broadcast
 ```
 
 Three rules make this safe even if the browser is compromised:
@@ -71,9 +58,7 @@ Three rules make this safe even if the browser is compromised:
    The review contains only those decoded values.
 2. **Claims are expectations.** The request names a chain and a sender; the
    vault checks both against the transaction bytes and its own keys.
-3. **Only you approve.** Passwords and approval codes come from the terminal,
-   never from the request, arguments, environment or standard input. Each
-   approval needs a fresh random code.
+3. **Only you approve.** The desktop requires your local approval for each payment. Terminal signing prompts for a fresh code on the controlling terminal.
 
 The extension does the parts that need the internet: it reads the nonce and
 fees before building the request, and after signing it checks that the
@@ -84,7 +69,7 @@ broadcasting.
 
 A normal Ethereum address is public: anyone who pays you can see every other
 payment you received. A **stealth payment** lands at a brand-new address that
-only you can find and spend from.
+your viewing key can recognize and your vault can spend from.
 
 1. **You publish a meta-address.** The vault creates a *stealth profile* for
    one of your accounts: a spending key and a viewing key. Their public halves
@@ -94,9 +79,7 @@ only you can find and spend from.
    meta-address, picks a random number, and computes a fresh address from it.
    It sends the funds there and posts a short *announcement* (ERC-5564) so
    you can find it.
-1. **Your vault finds the payment.** The extension collects announcements from
-   the chain; the vault checks each one with your viewing key. Matching is
-   read-only and happens offline.
+1. **You discover the payment.** Chrome reads announcements from Sepolia. You can match them in the offline vault or grant Chrome viewing access for this account so it can scan while the desktop app is closed.
 1. **Your vault spends it.** For each found address the vault derives that
    address's private key from your spending key and the announcement, and
    signs from it like any other account.
@@ -113,8 +96,12 @@ sequenceDiagram
   S->>C: look up meta-address
   S->>C: pay one-time address + post announcement
   W->>C: fetch announcements
-  W->>V: scan request
-  V-->>W: matches (address, owning account)
+  alt Scan in the vault
+    W->>V: scan request
+    V-->>W: matches (address, owning account)
+  else Browser scanning allowed
+    W->>W: match with the granted account viewing key
+  end
   W->>V: spend from the one-time address
   V-->>W: signed transaction
 ```

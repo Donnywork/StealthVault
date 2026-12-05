@@ -5,8 +5,7 @@ weight: 20
 ---
 
 The **envelope** is the only contract between the extension and the vault.
-The same JSON moves by copy and paste today and will be carried unchanged
-over native messaging later. The normative specification is
+Chrome carries requests over native messaging. Signing and offline-scan requests also support manual copy and paste. The normative specification is
 [`vault/docs/ENVELOPE.md`](https://github.com/Donnywork/StealthVault/blob/main/vault/docs/ENVELOPE.md).
 
 ```json {title="signTransaction request"}

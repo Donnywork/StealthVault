@@ -38,3 +38,11 @@ make site
 The generated homepage is at `site/public/index.html`. Hugo rebuilds this directory, and Git ignores it. Commit your changes to the source files. After a site change merges to `main`, the Site workflow publishes the build to [GitHub Pages](https://donnywork.github.io/StealthVault/).
 
 If your terminal is already in `site/`, use `make -C .. site-dev` to preview or `make -C .. site` to build.
+
+## Publish desktop release notes
+
+The Download page links to a verified CI run while the first public release is pending. If its artifacts expire, update the testing channel in `data/download/stealthvault.yaml` to a passing run with downloadable packages.
+
+1. Publish the signed packages and verified checksum list on the tagged GitHub release. Follow the [packaging guide](../vault/docs/PACKAGING.md).
+2. From `site/`, generate the release note with `hugo new content release/vault-X.Y.Z.md`, using the numeric version in place of `X.Y.Z`. The archetype creates a draft with the matching tag. Add the changes and upgrade steps, replace the checksum placeholder with the exact published lines, then set `draft: false`.
+3. In `data/download/stealthvault.yaml`, set the version and tag to that release and set `published: true`. Update the availability text on the Download and Project status pages. Run `make -C .. site` and check the asset links against the signed release before merging.

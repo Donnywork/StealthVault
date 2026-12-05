@@ -14,9 +14,8 @@ weight: 20
 - **The extension** adds a *StealthVault* account type to the wallet: it builds
   requests, takes the signed response, verifies it and broadcasts. It also
   sends, discovers and spends Sepolia stealth payments.
-- **Desktop review** works by copy and paste. A registered Chrome native host can also relay requests to the unlocked app while it accepts browser requests. The CLI accepts a file or a pipe.
-- Both apps are built from source; there are no installers or store listing
-  yet.
+- **Desktop review** receives requests from Chrome over a local connection. The vault displays the decoded transaction and returns the signed response after approval. The CLI also accepts a file or a pipe.
+- **Desktop packages** are available for Sepolia testing. The Chrome extension is built from source and loaded unpacked. [Downloads](/download/)
 
 ## Next {#next}
 
@@ -24,7 +23,7 @@ The agreed target design ([DESIGN §17](https://github.com/Donnywork/StealthVaul
 
 | Change | What you get |
 | --- | --- |
-| Packaging | Signed installers per OS with published checksums; `svault browser install` registers the link with Chrome. |
+| Packaging | The first public desktop release needs publisher signing on macOS and Windows, release checks on the signed packages, and publication of the verified downloads and checksums. |
 | Rename | The remaining *LocalVault* wording in vault messages, the default `LocalVault/` folder and the extension icons. The command (`svault`) and the extension name are done. Existing vault files keep working. |
 
 ```mermaid
