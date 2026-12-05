@@ -1,6 +1,6 @@
 {
   "name": "StealthVault Wallet",
-  "version": "4.4.0",
+  "version": "0.1.1",
   "manifest_version": 3,
   "description": "Private Ethereum wallet that signs with the offline StealthVault desktop vault. Based on WalletChan.",
   "homepage_url": "https://donnywork.github.io/StealthVault/",

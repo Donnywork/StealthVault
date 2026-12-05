@@ -1,21 +1,17 @@
-// Run from the extension directory with an absolute packaged svault path and the 0.1.0 ZIP.
+// Run from the extension directory with the packaged svault path and release version.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { join, resolve } from "node:path";
 import { chromium, expect } from "@playwright/test";
 
-const [binary, original] = process.argv.slice(2);
+const [binary, version] = process.argv.slice(2);
 const host = "com.donnywork.stealthvault";
 const releaseID = "chdonllkebcdekknfckbcfldgfhmglaj";
-const oldDigest = "854bf50d12d6c28dc778e9403370a84f4dd01b0d18f307d1e970d13e8fb5a87c";
-assert.equal(createHash("sha256").update(await readFile(original)).digest("hex"), oldDigest);
-const version = JSON.parse(await readFile("build/manifest.json")).version;
 const release = `zip/StealthVault-Wallet-Chrome-Extension-${version}.zip`;
-const legacy = release.replace(".zip", "-Legacy-Upgrade.zip");
 
 const root = await mkdtemp("/tmp/sv-pair-");
 
@@ -102,6 +98,7 @@ try {
     if (first === "desktop") install(location.env);
     await withWallet(dir, location, async (page, id) => {
       assert.equal(id, releaseID);
+      assert.equal(await page.evaluate(() => chrome.runtime.getManifest().version), version);
       await page.getByRole("button", { name: "Connect StealthVault desktop" }).click();
       await expect(page.getByRole("button", { name: "Get addresses from desktop vault" })).toBeVisible();
       assert.equal(await page.evaluate(() => chrome.permissions.contains({ permissions: ["nativeMessaging"] })), true);
@@ -119,14 +116,18 @@ try {
   await mkdir(location.env.HOME, { mode: 0o700 });
   const dir = join(root, "old wallet folder");
   await mkdir(dir);
-  unpack(original, dir);
+  unpack(release, dir);
+  // The first stable-ID prerelease reported its upstream version. Exercise that transition.
+  const priorManifestPath = join(dir, "manifest.json");
+  const priorManifest = JSON.parse(await readFile(priorManifestPath, "utf8"));
+  await writeFile(priorManifestPath, JSON.stringify({ ...priorManifest, version: "4.4.0" }));
   const password = randomUUID() + "aA1!";
   const address = "0x09DaF397905914ED84fAB19D1F93df7488620ea5";
   let previousID;
   await withWallet(dir, location, async (page, id) => {
-    assert.notEqual(id, releaseID);
+    assert.equal(id, releaseID);
     previousID = id;
-    install(location.env, id); // Reproduce the existing 0.1.0 registration.
+    install(location.env);
     await page.evaluate(async ({ address, password }) => {
       const call = async message => {
         const reply = await chrome.runtime.sendMessage(message);
@@ -142,19 +143,20 @@ try {
   });
   // Replace only extension program files while Chrome is closed. Leave its profile untouched.
   for (const entry of await readdir(dir)) await rm(join(dir, entry), { recursive: true, force: true });
-  unpack(legacy, dir);
+  unpack(release, dir);
   install(location.env); // Upgrading the desktop must preserve the existing authorization.
   const manifest = JSON.parse(await readFile(join(location.profile, "NativeMessagingHosts", host + ".json")));
   assert.deepEqual(manifest.allowed_origins, ["chrome-extension://" + previousID + "/"]);
   await withWallet(dir, location, async (page, id) => {
     assert.equal(id, previousID);
+    assert.equal(await page.evaluate(() => chrome.runtime.getManifest().version), version);
     await page.goto(`chrome-extension://${id}/index.html`);
     await page.locator('input[type="password"]').fill(password);
     await page.getByRole("button", { name: "Unlock", exact: true }).click();
     await expect(page.getByRole("link", { name: "View active address on Ethereum Sepolia explorer" }))
       .toHaveAttribute("href", "https://sepolia.etherscan.io/address/" + address.toLowerCase());
   });
-  console.log("Published 0.1.0 upgraded in place with the same origin, desktop registration, account and password.");
+  console.log("Stable-ID wallet updated from 4.4.0 in place with the same origin, desktop registration, account and password.");
 } finally {
   await rm(root, { recursive: true, force: true });
 }

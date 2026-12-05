@@ -31,10 +31,8 @@ On macOS, terminal users can choose **Tools → Install command-line tool** to c
 
 ### New installation
 
-1. Download the regular Chrome ZIP and compare its digest with the entry in `SHA256SUMS`. [StealthVault Wallet 4.4.0 for Chrome](https://github.com/Donnywork/StealthVault/releases/download/vault-v0.1.1/StealthVault-Wallet-Chrome-Extension-4.4.0.zip)
+1. Download the Chrome ZIP and compare its digest with the entry in `SHA256SUMS`. [StealthVault Wallet 0.1.1 for Chrome](https://github.com/Donnywork/StealthVault/releases/download/vault-v0.1.1/StealthVault-Wallet-Chrome-Extension-0.1.1.zip)
 2. Extract it to a folder you plan to keep. Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`.
 3. Unlock the desktop app. On the Chrome welcome screen choose **Connect StealthVault desktop**, then **Get addresses from desktop vault**. The app recognizes the regular ZIP automatically. Approve the accounts Chrome can see and choose one in the wallet.
 
-### Upgrade an existing 0.1.0 wallet
-
-Download the **Legacy-Upgrade** ZIP and verify its checksum. Close Chrome, replace the program files inside the original unpacked folder, then reopen the same Chrome profile. Keep the extension installed and use that folder for future legacy upgrades so Chrome preserves the wallet’s accounts, password and permissions. [Legacy-Upgrade ZIP](https://github.com/Donnywork/StealthVault/releases/download/vault-v0.1.1/StealthVault-Wallet-Chrome-Extension-4.4.0-Legacy-Upgrade.zip) · [Desktop walkthrough](/docs/get-started/desktop/)
+For a stable-ID release wallet, close Chrome and update the files in its original unpacked folder. A 0.1.0 wallet with a folder-based ID has separate browser storage. Keep that installation and its backup while connecting your desktop accounts to the release wallet in a new Chrome profile. [Desktop walkthrough](/docs/get-started/desktop/)

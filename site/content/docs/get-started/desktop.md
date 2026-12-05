@@ -29,9 +29,9 @@ In **Settings → Appearance**, choose **Match this computer**, **Light**, or **
 
 ## Connect a new Chrome wallet
 
-For a new 0.1.1 installation, choose the regular **Chrome Extension** ZIP and load its extracted folder in Chrome. Unlock the matching desktop app. Choose **Connect StealthVault desktop** on the Chrome welcome screen. Choose **Get addresses from desktop vault** and allow the intended accounts on the desktop. Select one address and create the password for the browser wallet. The wallet opens on Ethereum Sepolia.
+For a new 0.1.1 installation, choose the **Chrome Extension** ZIP and load its extracted folder in Chrome. Unlock the matching desktop app. Choose **Connect StealthVault desktop** on the Chrome welcome screen. Choose **Get addresses from desktop vault** and allow the intended accounts on the desktop. Select one address and create the password for the browser wallet. The wallet opens on Ethereum Sepolia.
 
-For a wallet already set up with 0.1.0, download **Legacy-Upgrade**, close Chrome, replace the files inside the original unpacked folder, then reopen the same profile. Keep the extension installed so its wallet storage and password survive. Source and legacy builds use Chrome’s first-use permission prompt. If the legacy wallet offers **Restart wallet**, use it once, then choose **Get addresses from desktop vault** again. If the desktop asks for the legacy wallet ID, enter the one shown in Chrome. The regular 0.1.1 ZIP connects automatically. On a computer paired to an earlier wallet, choose **Browser wallet → Set up again → Connect release wallet** and select which accounts to share. On the 0.1.0 prerelease, desktop accounts are added from **Accounts → Add account → StealthVault** after initial browser wallet setup.
+For a stable-ID release wallet, close Chrome and update the files in its original unpacked folder. A 0.1.0 wallet with a folder-based ID has separate browser storage. Keep that installation and its backup while connecting your desktop accounts to the release wallet in a new Chrome profile. If the computer is paired to an earlier wallet, choose **Browser wallet → Set up again → Connect release wallet** and select the accounts to share.
 
 ## Receive Sepolia test ETH
 
