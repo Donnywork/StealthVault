@@ -39,8 +39,14 @@ jobs:
       - run: pnpm typecheck:extension
       - run: pnpm --filter @walletchan/extension test:sa1
       # Lint is added once green (ROADMAP W2).
-      - name: Build both distributed Chrome ZIPs
-        run: pnpm zip
+      - name: Build the version-matched Chrome ZIP
+        id: wallet
+        shell: bash
+        run: |
+          version=$(node -p "require('./apps/extension/public/manifest.json').version")
+          if [[ "$GITHUB_REF" == refs/tags/vault-v* ]]; then version="${GITHUB_REF#refs/tags/vault-v}"; fi
+          SVAULT_VERSION="$version" pnpm zip
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Test onboarding, artwork and Sepolia routing in Chromium
         run: |
           pnpm --filter @walletchan/extension exec playwright install --with-deps chromium
@@ -49,16 +55,14 @@ jobs:
         with:
           go-version-file: vault/go.mod
           cache-dependency-path: vault/go.sum
-      - name: Verify fresh pairing and upgrade from the published 0.1.0 wallet
+      - name: Verify fresh pairing and existing release wallet storage
         working-directory: .
         run: |
           make -C vault release-nogui VERSION=pairing-test OUT_DIR="$RUNNER_TEMP/pairing"
-          previous="$RUNNER_TEMP/wallet-0.1.0.zip"
-          curl --fail --location --retry 3 --output "$previous" https://github.com/Donnywork/StealthVault/releases/download/vault-v0.1.0/StealthVault-Wallet-Chrome-Extension-4.4.0.zip
           cd walletchan/apps/extension
-          node scripts/stealthvault-pairing-smoke.mjs "$RUNNER_TEMP/pairing/linux-$(go env GOARCH)/svault-nogui" "$previous"
+          node scripts/stealthvault-pairing-smoke.mjs "$RUNNER_TEMP/pairing/linux-$(go env GOARCH)/svault-nogui" "${{ steps.wallet.outputs.version }}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: chrome-extension
-          path: walletchan/apps/extension/zip/StealthVault-Wallet-Chrome-Extension-*.zip
+          path: walletchan/apps/extension/zip/StealthVault-Wallet-Chrome-Extension-${{ steps.wallet.outputs.version }}.zip
           if-no-files-found: error

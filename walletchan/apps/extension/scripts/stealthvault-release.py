@@ -1,7 +1,9 @@
-"""Package the Chrome wallet for new installations and in-place legacy upgrades."""
+"""Build the companion Chrome ZIP for a StealthVault desktop release."""
 
 import base64
 import json
+import os
+import re
 import tempfile
 import zipfile
 from pathlib import Path
@@ -10,32 +12,43 @@ EXTENSION = Path(__file__).resolve().parents[1]
 PUBLIC_KEY = EXTENSION.parents[2] / "vault/internal/chromereg/release-public-key.der"
 
 
-def package():
-    build = EXTENSION / "build"
-    original = (build / "manifest.json").read_bytes()
-    manifest = json.loads(original)
+def package(build, dest, version):
+    if not re.fullmatch(r"(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}", version):
+        raise ValueError("Expected a numeric desktop release such as 0.1.1")
+    if not any(map(int, version.split("."))) or max(map(int, version.split("."))) > 65535:
+        raise ValueError("Desktop version is outside the Chrome manifest version range")
+    manifest = json.loads((build / "manifest.json").read_bytes())
     if "key" in manifest or "nativeMessaging" not in manifest["optional_permissions"]:
-        raise SystemExit("Expected the source wallet to use its folder ID and optional native access.")
-    name = f"StealthVault-Wallet-Chrome-Extension-{manifest['version']}"
+        raise ValueError("Expected the unpacked source build")
+    manifest["version"] = version
     manifest["key"] = base64.b64encode(PUBLIC_KEY.read_bytes()).decode("ascii")
     manifest["optional_permissions"].remove("nativeMessaging")
     if not manifest["optional_permissions"]:
         del manifest["optional_permissions"]
     manifest["permissions"].append("nativeMessaging")
-    dest = EXTENSION / "zip"
+    notice = (build / "SOURCE_CODE.txt").read_text().split("\n", 1)[1]
+    metadata = {
+        "manifest.json": (json.dumps(manifest, indent=2) + "\n").encode(),
+        "SOURCE_CODE.txt": f"StealthVault Wallet Chrome Extension {version}\n{notice}".encode(),
+    }
     dest.mkdir(exist_ok=True)
-    files = sorted(p for p in build.rglob("*") if p.is_file() and p != build / "manifest.json")
-    variants = {name: json.dumps(manifest, indent=2) + "\n", name + "-Legacy-Upgrade": original}
-    with tempfile.TemporaryDirectory(dir=dest) as temp:
-        for stem, header in variants.items():
-            with zipfile.ZipFile(Path(temp) / (stem + ".zip"), "w", zipfile.ZIP_DEFLATED) as archive:
-                archive.writestr("manifest.json", header)
-                for file in files:
-                    archive.write(file, file.relative_to(build))
-        for stem in variants:
-            archive = Path(temp) / (stem + ".zip")
-            archive.replace(dest / archive.name)
+    target = dest / f"StealthVault-Wallet-Chrome-Extension-{version}.zip"
+    with tempfile.TemporaryDirectory(dir=dest) as tmp:
+        staged = Path(tmp) / target.name
+        with zipfile.ZipFile(staged, "w") as archive:
+            for file in sorted(p for p in build.rglob("*") if p.is_file()):
+                name = file.relative_to(build).as_posix()
+                info = zipfile.ZipInfo(name)
+                info.create_system = 3
+                info.external_attr = 0o100644 << 16
+                archive.writestr(info, metadata[name] if name in metadata else file.read_bytes(),
+                                 compress_type=zipfile.ZIP_DEFLATED)
+        staged.replace(target)
+    return target
 
 
 if __name__ == "__main__":
-    package()
+    build = EXTENSION / "build"
+    tag = os.environ.get("GITHUB_REF_NAME", "")
+    version = tag.removeprefix("vault-v") if tag.startswith("vault-v") else os.environ.get("SVAULT_VERSION")
+    package(build, EXTENSION / "zip", version or json.loads((build / "manifest.json").read_bytes())["version"])
