@@ -4,8 +4,19 @@ import { restartForDesktop } from "@/chrome/localVault/restart";
 import { getCurrentExtensionViewKind } from "@/app/extensionSurface";
 import { bundledDesktopAccess, supportsDesktopAccess, connectNativeVault, DesktopVaultError, type NativeVaultClient } from "@/chrome/localVault/nativeClient";
 
-export function DesktopVaultAction<T>({ label, disabled, request, onResult, onUnsupported }: {
+export function DesktopReviewPending({ instruction, onCancel }: { instruction?: string; onCancel(): void }) {
+  return <VStack align="stretch" spacing={3}>
+    <VStack role="status" align="start" spacing={1}>
+      <Text fontWeight="semibold">Open the StealthVault desktop app</Text>
+      <Text fontSize="sm" color="fg.secondary">{instruction ?? "Review the request there, then return to your browser wallet."}</Text>
+    </VStack>
+    <Button variant="outline" onClick={onCancel}>Cancel desktop request</Button>
+  </VStack>;
+}
+
+export function DesktopVaultAction<T>({ label, disabled, request, onResult, onUnsupported, waitingInstruction }: {
   label: string;
+  waitingInstruction?: string;
   disabled?: boolean;
   request(client: NativeVaultClient): Promise<T>;
   onResult(value: T): void;
@@ -108,14 +119,10 @@ export function DesktopVaultAction<T>({ label, disabled, request, onResult, onUn
       {failure.code !== "refused" && <Button isDisabled={disabled} onClick={() => void run()}>Try again</Button>}
     </VStack>;
   }
-  return <VStack align="stretch" spacing={1}>
-    {waiting ? <>
-      <Text role="status" fontSize="sm">Check the request in StealthVault on this computer.</Text>
-      <Button variant="outline" onClick={() => {
-        active.current?.abort();
-        active.current = null;
-        setWaiting(false);
-      }}>Cancel desktop request</Button>
-    </> : <Button variant="outline" isDisabled={disabled} onClick={() => void run()}>{label}</Button>}
-  </VStack>;
+  if (waiting) return <DesktopReviewPending instruction={waitingInstruction} onCancel={() => {
+    active.current?.abort();
+    active.current = null;
+    setWaiting(false);
+  }} />;
+  return <Button w="full" variant="outline" isDisabled={disabled} onClick={() => void run()}>{label}</Button>;
 }
