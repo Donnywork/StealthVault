@@ -43,7 +43,7 @@ export default function AddressBookScreen({ onBack }: { onBack: () => void }) {
         {!isLoading && contacts.length === 0 ? (
           <FullScreenPickerEmpty
             title="No contacts yet"
-            description="Save frequently used EVM addresses so they are recognizable everywhere in WalletChan."
+            description="Save frequently used EVM addresses so they are recognizable everywhere in StealthVault Wallet."
             action={<Button onClick={() => setIsAdding(true)}>Add contact</Button>}
           />
         ) : filtered.length === 0 ? (

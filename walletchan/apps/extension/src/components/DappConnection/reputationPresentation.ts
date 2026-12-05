@@ -44,7 +44,7 @@ export function buildDappReputationPresentation(
       return reputation.reason === "check-unavailable"
         ? {
             tone: "warning",
-            title: "WalletChan couldn't verify this site",
+            title: "StealthVault Wallet couldn't verify this site",
             description: "The reputation check is unavailable. Verify the URL before connecting.",
             requiresAcknowledgement: false,
           }

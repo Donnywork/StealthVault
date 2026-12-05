@@ -88,12 +88,12 @@ export function useOnboardingController() {
           // explicit reset/recovery decision outside this setup flow.
           setSetupRecoveryError(
             setupStatus?.error ||
-              "Incomplete wallet data was found. Open WalletChan settings to reset only if you have safely backed up every key and recovery phrase.",
+              "Incomplete wallet data was found. Open StealthVault Wallet settings to reset only if you have safely backed up every key and recovery phrase.",
           );
         }
       } catch {
         setSetupRecoveryError(
-          "WalletChan could not verify the current wallet state. Reload the extension before continuing.",
+          "StealthVault Wallet could not verify the current wallet state. Reload the extension before continuing.",
         );
       } finally {
         setIsCheckingSetup(false);

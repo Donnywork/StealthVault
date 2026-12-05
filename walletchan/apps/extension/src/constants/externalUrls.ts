@@ -92,7 +92,6 @@ export const SAFE_CONFIG_URL = "https://safe-config.safe.global/api/v1/chains/?l
 export const SAFE_TRANSACTION_SERVICE_HOST = "api.safe.global";
 
 // Trezor Connect application identity; keep distinct from the API gateway.
-export const WALLETCHAN_TREZOR_MANIFEST_URL = "https://walletchan.com";
 
 // Bankr API — optional remote-signing/chat accounts; website links are below
 export const BANKR_API_BASE = "https://api.bankr.bot";
@@ -127,12 +126,15 @@ export const IPFS_GATEWAY = "https://ipfs.io/ipfs/";
 export const WALLETCHAN_STAKE_URL = `${WALLETCHAN_SITE_URL}/stake`;
 export const WALLETCHAN_OS_URL = `${WALLETCHAN_SITE_URL}/os`;
 export const WALLETCHAN_MIGRATE_URL = `${WALLETCHAN_SITE_URL}/migrate`;
+export const STEALTHVAULT_SITE_URL = "https://donnywork.github.io/StealthVault/";
+export const STEALTHVAULT_ICON_URL = `${STEALTHVAULT_SITE_URL}wallet-icon.png`;
+export const STEALTHVAULT_SOURCE_URL = "https://github.com/Donnywork/StealthVault";
 export const WALLETCHAN_SOURCE_URL =
   "https://github.com/walletchan/walletchan";
 export const WALLETCHAN_EXTENSION_LICENSE_URL =
-  `${WALLETCHAN_SOURCE_URL}/blob/master/apps/extension/LICENSE.md`;
+  `${STEALTHVAULT_SOURCE_URL}/blob/main/walletchan/apps/extension/LICENSE.md`;
 export const WALLETCHAN_THIRD_PARTY_NOTICES_URL =
-  `${WALLETCHAN_SOURCE_URL}/blob/master/apps/extension/THIRD_PARTY_NOTICES.md`;
+  `${STEALTHVAULT_SOURCE_URL}/blob/main/walletchan/apps/extension/THIRD_PARTY_NOTICES.md`;
 export const TWITTER_URL = "https://x.com/apoorveth";
 export const WALLETCHAN_TWITTER_URL = "https://x.com/WalletChan_";
 

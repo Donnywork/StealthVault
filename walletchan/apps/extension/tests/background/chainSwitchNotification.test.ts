@@ -99,7 +99,7 @@ test("portfolio relinking bypasses notification cooldown while notification does
     [
       "chain-switch-12-8453-1000",
       "Switched to Base",
-      "app.example switched WalletChan network",
+      "app.example switched StealthVault Wallet network",
       {
         iconUrl:
           "chrome-extension://wallet/notificationChainIcons/base.png",

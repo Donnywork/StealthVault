@@ -4,11 +4,13 @@ import { getProviderInstance } from "./providerRegistry";
 
 type WindowWithEthereum = Window & { ethereum?: unknown };
 
+export const PROVIDER_RDNS = "io.github.donnywork.stealthvault";
+
 const providerInfo = {
   uuid: crypto.randomUUID(),
-  name: "WalletChan",
+  name: "StealthVault Wallet",
   icon: WALLET_ICON,
-  rdns: "com.walletchan",
+  rdns: PROVIDER_RDNS,
 };
 
 export function announceProvider(): void {
@@ -46,8 +48,8 @@ export function setWindowEthereum(provider: ImpersonatorProvider): boolean {
     return (window as WindowWithEthereum).ethereum === provider;
   } catch {
     console.warn(
-      "WalletChan: Could not set window.ethereum (another wallet may have claimed it).",
-      "Dapps supporting EIP-6963 will still be able to discover WalletChan.",
+      "StealthVault Wallet: Could not set window.ethereum (another wallet may have claimed it).",
+      "Dapps supporting EIP-6963 will still be able to discover StealthVault Wallet.",
     );
     return false;
   }

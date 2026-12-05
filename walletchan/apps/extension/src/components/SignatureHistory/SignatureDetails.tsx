@@ -150,7 +150,7 @@ export function SignatureDetails({
                 {[
                   ...(entry.source === "injected"
                     ? []
-                    : [["Source", entry.source === "walletconnect" ? "WalletConnect" : "WalletChan"]]),
+                    : [["Source", entry.source === "walletconnect" ? "WalletConnect" : "StealthVault Wallet"]]),
                   ["Method", entry.method],
                   ["Origin", entry.origin],
                   ["Chain ID", String(entry.chainId)],

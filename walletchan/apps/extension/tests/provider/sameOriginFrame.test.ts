@@ -22,7 +22,7 @@ test("same-origin contract frames discover and call the top provider, including 
         request: async (request: unknown) => { calls.push(request); return []; },
       };
       const announce = () => top.dispatchEvent(new CustomEvent("eip6963:announceProvider", {
-        detail: { info: { rdns: "com.walletchan" }, provider },
+        detail: { info: { rdns: "io.github.donnywork.stealthvault" }, provider },
       }));
       if (!late) top.addEventListener("eip6963:requestProvider", announce);
       const discovered: any[] = [];
@@ -33,7 +33,7 @@ test("same-origin contract frames discover and call the top provider, including 
       if (late) {
         assert.equal(child.ethereum, undefined);
         top.dispatchEvent(new CustomEvent("eip6963:announceProvider", {
-          detail: { info: { rdns: "io.rabby" }, provider: {} },
+          detail: { info: { rdns: "com.walletchan" }, provider: { request() {} } },
         }));
         assert.equal(child.ethereum, undefined);
         announce();
@@ -79,7 +79,7 @@ test("cross-origin, opaque, and top-level pages never acquire a top provider", (
     assert.equal(useSameOriginTopProvider(), true);
     child.dispatchEvent(new Event("pagehide"));
     top.dispatchEvent(new CustomEvent("eip6963:announceProvider", {
-      detail: { info: { rdns: "com.walletchan" }, provider: { request() {} } },
+      detail: { info: { rdns: "io.github.donnywork.stealthvault" }, provider: { request() {} } },
     }));
     assert.equal(child.ethereum, undefined, "unloaded frame listener is removed");
   } finally {

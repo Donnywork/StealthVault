@@ -234,7 +234,7 @@ function getProposalRejectionMessage({
   requestedMethods: string[];
 }): string {
   if (unconfiguredChains.length > 0) {
-    return `WalletChan needs ${formatList(
+    return `StealthVault Wallet needs ${formatList(
       unconfiguredChains.map(formatChainLabel),
     )} added before connecting to this dapp.`;
   }
@@ -246,7 +246,7 @@ function getProposalRejectionMessage({
     }
     return `This dapp requested chain ID ${formatList(
       unavailableChainIds,
-    )}, but it is hidden or unavailable in WalletChan.`;
+    )}, but it is hidden or unavailable in StealthVault Wallet.`;
   }
   if (
     requestedMethods.length > 0 &&
@@ -259,7 +259,7 @@ function getProposalRejectionMessage({
     )}.`;
   }
   if (requestedChainIds.length > 0) return fallbackError;
-  return "This dapp did not request any WalletConnect namespace WalletChan can approve.";
+  return "This dapp did not request any WalletConnect namespace StealthVault Wallet can approve.";
 }
 
 function formatChainLabel(chain: WalletConnectRequestedChain): string {

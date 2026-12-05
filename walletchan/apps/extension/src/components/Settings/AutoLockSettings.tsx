@@ -102,7 +102,7 @@ function AutoLockSettings({ onCancel }: AutoLockSettingsProps) {
                 Stays unlocked
               </Text>
               <Text color="fg.secondary" fontSize="sm" lineHeight="1.5">
-                WalletChan won’t lock from inactivity. Lock it manually or
+                StealthVault Wallet won’t lock from inactivity. Lock it manually or
                 close your browser when you’re done.
               </Text>
             </Box>

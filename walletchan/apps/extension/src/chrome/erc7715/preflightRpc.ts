@@ -73,7 +73,7 @@ export async function assertPermit2RevocationAvailable({
 
   if (!BUILT_IN_CHAIN_IDS.has(chainId)) {
     throw new Error(
-      "Permit2 approval revocation is only supported on WalletChan built-in chains",
+      "Permit2 approval revocation is only supported on StealthVault Wallet built-in chains",
     );
   }
 

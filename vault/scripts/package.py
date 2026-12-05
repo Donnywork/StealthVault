@@ -36,6 +36,7 @@ def mac_package(binary, work, dest, version, signed):
     contents = app / "Contents"
     resources = contents / "Resources"
     resources.mkdir(parents=True)
+    shutil.copyfile(ROOT / "packaging/StealthVault.icns", resources / "StealthVault.icns")
     shutil.copy2(ROOT / "LICENSE", resources / "LICENSE.txt")
     shutil.copy2(work / "NOTICE.txt", resources / "NOTICE.txt")
     (contents / "MacOS").mkdir()
@@ -45,6 +46,7 @@ def mac_package(binary, work, dest, version, signed):
         "CFBundleName": "StealthVault",
         "CFBundleExecutable": "svault",
         "CFBundlePackageType": "APPL",
+        "CFBundleIconFile": "StealthVault.icns",
         "CFBundleShortVersionString": version,
         "CFBundleVersion": version,
         "LSMinimumSystemVersion": "13.0",
@@ -87,7 +89,7 @@ def linux_package(binary, work, dest, version, arch):
         "usr/bin",
         "usr/share/applications",
         "usr/share/doc/stealthvault",
-        "usr/share/icons/hicolor/scalable/apps",
+        "usr/share/icons/hicolor/256x256/apps",
     ]:
         (tree / directory).mkdir(parents=True)
     shutil.copy2(binary, tree / "usr/bin/svault")
@@ -96,8 +98,8 @@ def linux_package(binary, work, dest, version, arch):
     (documentation / "copyright").write_bytes(copyright_text)
     shutil.copy2(ROOT / "packaging" / f"{APP_ID}.desktop", tree / "usr/share/applications")
     shutil.copy2(
-        ROOT.parent / "site/static/favicon.svg",
-        tree / f"usr/share/icons/hicolor/scalable/apps/{APP_ID}.svg",
+        ROOT / "internal/gui/web/app-icon.png",
+        tree / f"usr/share/icons/hicolor/256x256/apps/{APP_ID}.png",
     )
     # Let dpkg discover the runtime library versions from this executable's ELF imports.
     (work / "debian").mkdir()
@@ -130,9 +132,7 @@ def package(version, signed, work, output):
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     (work / "NOTICE.txt").write_text(
         "StealthVault is distributed under GNU GPL version 3. See the included license.\n"
-        f"Source: https://github.com/Donnywork/StealthVault/tree/{revision}\n"
-        "Linux desktop icon: StealthVault website contributors, CC BY 4.0.\n"
-        "https://creativecommons.org/licenses/by/4.0/\n",
+        f"Source: https://github.com/Donnywork/StealthVault/tree/{revision}\n",
         encoding="utf-8",
     )
     stem = f"StealthVault-{version}-{platform}-{arch}"

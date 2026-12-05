@@ -78,7 +78,7 @@ export default function WaitingForOnboardingScreen({
               borderRadius={isDarkTheme ? "xl" : 0}
               p={3}
             >
-              <Image src="walletchan-icon.png" w="3rem" borderRadius="lg" />
+              <Image src="stealthvault-icon.png" w="3rem" borderRadius="lg" />
             </Box>
             <Text fontSize="lg" fontWeight="700" color="fg.primary">
               Complete setup

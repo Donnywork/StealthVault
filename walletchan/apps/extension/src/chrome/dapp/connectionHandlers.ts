@@ -117,7 +117,7 @@ export async function handleRequestDappConnection(
   if (sender.frameId !== undefined && sender.frameId !== 0) {
     await writeResultToStorage(`dappConnectionResult:${requestId}`, {
       success: false,
-      error: "Connect WalletChan from the top-level site",
+      error: "Connect StealthVault Wallet from the top-level site",
       code: 4100,
     });
     return;

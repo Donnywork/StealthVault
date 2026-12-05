@@ -396,7 +396,7 @@ function AddChain({
             Connect a custom EVM network
           </Text>
           <Text mt={1} color="fg.secondary" fontSize="sm" lineHeight="1.45">
-            Enter a trusted RPC endpoint. WalletChan will check its chain ID
+            Enter a trusted RPC endpoint. StealthVault Wallet will check its chain ID
             before saving the connection.
           </Text>
         </Box>
@@ -483,7 +483,7 @@ function AddChain({
               }}
             />
             <Text mt={1} color="fg.secondary" fontSize="xs">
-              This is the name shown in WalletChan.
+              This is the name shown in StealthVault Wallet.
             </Text>
             {nameError && (
               <Text mt={1} color="chart.negative" fontSize="xs" fontWeight="600">

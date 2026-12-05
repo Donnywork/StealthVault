@@ -43,7 +43,7 @@ export default function ClearSigningSettings({ onBack }: ClearSigningSettingsPro
     <SettingsScreenFrame title="Clear signing" onBack={onBack}>
       <VStack align="stretch" spacing={6}>
         <Text fontSize="sm" color="fg.secondary" lineHeight="1.5">
-          Show a plain-language explanation when WalletChan recognizes a
+          Show a plain-language explanation when StealthVault Wallet recognizes a
           transaction or typed signature.
         </Text>
 
@@ -71,7 +71,7 @@ export default function ClearSigningSettings({ onBack }: ClearSigningSettingsPro
 
         <HStack align="start" spacing={3} color="fg.muted">
           <Text fontSize="sm" lineHeight="1.5">
-            When enabled, WalletChan contacts{" "}
+            When enabled, StealthVault Wallet contacts{" "}
             <Text as="span" fontFamily="mono" color="fg.secondary">
               {WALLETCHAN_SITE_HOST}
             </Text>{" "}

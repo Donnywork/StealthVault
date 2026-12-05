@@ -55,7 +55,7 @@ test("unsafe batch confirmation explains the corrective action on the button", a
     getBatchEncodingBlockedReason(
       "Call 1 targets your own account with payload — rejected to prevent ERC-7821 self-recursion",
     ),
-    "WalletChan blocked this batch because the call targeting your own account could bypass authorization. Remove or edit that call to continue.",
+    "StealthVault Wallet blocked this batch because the call targeting your own account could bypass authorization. Remove or edit that call to continue.",
   );
 
   const unsafePreview = createPreviewBatchScenario("bankr", "unsafe-self-call");
@@ -85,7 +85,7 @@ test("cross-dapp call attribution keeps dapp marks legible and identifies wallet
   );
   assert.match(
     crossDappSource,
-    /entry\.source\?\.kind === "walletGenerated"[\s\S]*"\/walletchan-icon\.png"/,
+    /entry\.source\?\.kind === "walletGenerated"[\s\S]*"\/stealthvault-icon\.png"/,
   );
   assert.equal(callCardSource.match(/\n\s+flat\n/g)?.length, 2);
 });

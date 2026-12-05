@@ -16,7 +16,7 @@ export class WalletConnectPay {
   }
 
   constructor() {
-    throw new Error("WalletConnect Pay is unavailable in WalletChan");
+    throw new Error("WalletConnect Pay is unavailable in StealthVault Wallet");
   }
 }
 

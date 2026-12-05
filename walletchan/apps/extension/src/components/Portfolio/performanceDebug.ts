@@ -23,7 +23,7 @@ export function logPortfolioPerformance(
   details: Record<string, unknown>,
 ): void {
   if (!isPortfolioPerformanceDebugEnabled()) return;
-  console.debug(`[WalletChan portfolio perf] ${event}`, details);
+  console.debug(`[StealthVault Wallet portfolio perf] ${event}`, details);
 }
 
 export function measurePortfolioPerformance<T>(

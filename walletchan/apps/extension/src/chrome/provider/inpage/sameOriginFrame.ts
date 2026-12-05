@@ -1,5 +1,6 @@
 import {
   announceProvider,
+  PROVIDER_RDNS,
   setWindowEthereum,
 } from "./announcement";
 import type { ImpersonatorProvider } from "./provider";
@@ -29,7 +30,7 @@ export function useSameOriginTopProvider(): boolean {
   };
   const onAnnouncement = (event: Event) => {
     const detail = (event as CustomEvent).detail;
-    if (detail?.info?.rdns !== "com.walletchan" ||
+    if (detail?.info?.rdns !== PROVIDER_RDNS ||
         typeof detail?.provider?.request !== "function") return;
     cleanup();
     // This is the actual top-realm object, not a new child-realm signer/router.

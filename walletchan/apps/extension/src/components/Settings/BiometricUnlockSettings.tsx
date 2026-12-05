@@ -223,7 +223,7 @@ function BiometricUnlockSettings({
             </Text>
             <Text fontSize="sm" color="fg.secondary" lineHeight="1.5">
               Use your fingerprint, face, or device passkey prompt to unlock
-              WalletChan.
+              StealthVault Wallet.
             </Text>
           </VStack>
         </HStack>

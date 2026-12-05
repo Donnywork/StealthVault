@@ -85,7 +85,7 @@ export function RecoveryBackupScreen(props: Props) {
       </ScreenSection>
       {props.phrase ? (
         <Text color="status.warning.emphasis" fontSize="sm" fontWeight="600">
-          Keep this phrase offline. WalletChan cannot recover it for you.
+          Keep this phrase offline. StealthVault Wallet cannot recover it for you.
         </Text>
       ) : null}
     </VStack>

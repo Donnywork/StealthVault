@@ -4,7 +4,7 @@ import {
 } from "../requests/dappPermissionStorage";
 
 export const DAPP_CONNECTION_REQUIRED_ERROR =
-  "Connect this site to WalletChan before requesting transactions or signatures";
+  "Connect this site to StealthVault Wallet before requesting transactions or signatures";
 
 export const DAPP_CONNECTION_REQUIRED_CODE = 4100;
 

@@ -15,7 +15,7 @@ export function RecoveryReplacementConfirm(props: Props) {
     <VStack spacing={5} align="stretch">
       <ScreenSection
         title="Replace current Shield phrase?"
-        description="Restoring another phrase removes the current Shield identity from this WalletChan installation."
+        description="Restoring another phrase removes the current Shield identity from this StealthVault Wallet installation."
       >
         <VStack spacing={4} align="stretch">
           <Box

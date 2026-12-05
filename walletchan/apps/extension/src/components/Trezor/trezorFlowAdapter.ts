@@ -113,7 +113,7 @@ export const trezorHardwareWalletProvider: HardwareWalletFlowProvider<TrezorDeri
           "Review and approve device actions in Trezor Suite.",
         readyStatusDescription: "Trezor ready",
         disconnectedDescription:
-          "WalletChan stores public addresses and paths only. Your keys stay on the device.",
+          "StealthVault Wallet stores public addresses and paths only. Your keys stay on the device.",
         disconnectedStatusDescription:
           "Approve the connection in Trezor Suite.",
       },

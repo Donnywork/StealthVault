@@ -163,7 +163,7 @@ async function prepareQuote(input: {
   const sender = input.account.address as Address;
   const context = await getFeePaymentChainContext(input.chainId, sender);
   if (context.needsAuthorization && input.account.type === "bankr") {
-    throw new Error("Enable WalletChan's smart account before paying with a token");
+    throw new Error("Enable StealthVault Wallet's smart account before paying with a token");
   }
   const dummyAuthorization = context.needsAuthorization
     ? createDummyFeePaymentAuthorization({

@@ -35,6 +35,23 @@ In the extracted workflow artifact directory run `shasum -a 256 -c SHA256SUMS` o
 
 After installing, run `svault version`, pair Chrome, and complete the [offline release check](OFFLINE_RELEASE.md) with a disposable Sepolia vault. Record the digest of the exact candidate tested. The PR workflow installs the Debian package, extracts both ZIPs, exercises registration using the packaged executable, and compares the Linux terminal binary with a second build. To reproduce the terminal executable use the same source revision, Go patch version, GOOS, GOARCH, VERSION and WALLET_EXTENSION_ID with `make release-nogui`. It uses `CGO_ENABLED=0`, `-trimpath` and `-buildvcs=false`.
 
+## Application artwork
+
+The original image is `packaging/StealthVault.png`. The macOS bundle references
+`StealthVault.icns` in its Info.plist. Debian installs the 256 px PNG in hicolor.
+Windows includes the multi-size `StealthVault.ico` as executable resources.
+The architecture-specific Go resource objects can be regenerated from
+`packaging/appicon.rc` with LLVM on any build machine. From `vault/packaging` run:
+
+```sh
+llvm-rc /FO appicon.res appicon.rc
+llvm-cvtres /MACHINE:X64 /TIMESTAMP:0 /OUT:../appicon_windows_amd64.syso appicon.res
+llvm-cvtres /MACHINE:ARM64 /TIMESTAMP:0 /OUT:../appicon_windows_arm64.syso appicon.res
+llvm-cvtres /MACHINE:X86 /TIMESTAMP:0 /OUT:../appicon_windows_386.syso appicon.res
+```
+
+The desktop header and window, wallet extension and public WalletConnect icon use the same 256 px PNG. After replacing the extension PNG, run `pnpm --filter @walletchan/extension icons` from `walletchan/` on macOS to update the toolbar sizes and the embedded dapp discovery icon.
+
 ## Sign a production release
 
 Build from a clean checkout of the reviewed tag. On each platform run `make package-signed VERSION=vault-vX.Y.Z`. The result goes under `dist/signed/X.Y.Z/<os>-<arch>/`. Only the release tools contact signing services. The distributed vault stays offline.

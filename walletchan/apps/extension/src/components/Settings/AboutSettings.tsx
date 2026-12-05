@@ -14,10 +14,9 @@ import {
 import BrandWordmark from "@/components/BrandWordmark";
 import {
   WALLETCHAN_EXTENSION_LICENSE_URL,
-  WALLETCHAN_SITE_URL,
-  WALLETCHAN_SOURCE_URL,
+  STEALTHVAULT_SITE_URL,
+  STEALTHVAULT_SOURCE_URL,
   WALLETCHAN_THIRD_PARTY_NOTICES_URL,
-  WALLETCHAN_TWITTER_URL,
 } from "@/constants/externalUrls";
 import { SettingsScreenFrame } from "./SettingsScreenFrame";
 
@@ -34,15 +33,15 @@ export default function AboutSettings({ themeName, onBack }: AboutSettingsProps)
       <VStack align="stretch" spacing={5}>
         <VStack spacing={3} pt={6} pb={2}>
           <Image
-            src="walletchan-icon-white-bg.png"
-            alt="WalletChan"
+            src="stealthvault-icon.png"
+            alt="StealthVault Wallet"
             boxSize="64px"
             borderRadius="lg"
           />
           <VStack spacing={0.5}>
             <BrandWordmark as="h2" fontSize="2xl" />
             <Text color="fg.secondary" fontSize="sm">
-              Browser wallet · Version {extensionPackage.version}
+              Version {extensionPackage.version} · Based on WalletChan
             </Text>
           </VStack>
         </VStack>
@@ -70,25 +69,18 @@ export default function AboutSettings({ themeName, onBack }: AboutSettingsProps)
 
         <ScreenSection title="Links">
           <ListSurface>
-            <ListItem interactive onClick={() => open(WALLETCHAN_SITE_URL)}>
+            <ListItem interactive onClick={() => open(STEALTHVAULT_SITE_URL)}>
               <ListItemContent>
-                <ListItemTitle>WalletChan website</ListItemTitle>
+                <ListItemTitle>StealthVault website</ListItemTitle>
                 <ListItemDescription>Product information and support</ListItemDescription>
               </ListItemContent>
               <ListItemMeta><ExternalLinkIcon aria-hidden="true" /></ListItemMeta>
             </ListItem>
-            <ListItem interactive onClick={() => open(WALLETCHAN_TWITTER_URL)}>
-              <ListItemContent>
-                <ListItemTitle>Follow on Twitter: @WalletChan_</ListItemTitle>
-                <ListItemDescription>Updates and announcements</ListItemDescription>
-              </ListItemContent>
-              <ListItemMeta><ExternalLinkIcon aria-hidden="true" /></ListItemMeta>
-            </ListItem>
-            <ListItem interactive onClick={() => open(WALLETCHAN_SOURCE_URL)}>
+            <ListItem interactive onClick={() => open(STEALTHVAULT_SOURCE_URL)}>
               <ListItemContent>
                 <ListItemTitle>Source code</ListItemTitle>
                 <ListItemDescription>
-                  WalletChan extension source on GitHub
+                  StealthVault Wallet source on GitHub
                 </ListItemDescription>
               </ListItemContent>
               <ListItemMeta><ExternalLinkIcon aria-hidden="true" /></ListItemMeta>

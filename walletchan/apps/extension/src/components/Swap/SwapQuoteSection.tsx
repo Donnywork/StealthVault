@@ -194,7 +194,7 @@ export function SwapQuoteSection({
           p={3}
         >
           <Text fontSize="sm" fontWeight="600">
-            WalletChan&apos;s built-in swap does not yet support Ledger. Use a
+            StealthVault Wallet&apos;s built-in swap does not yet support Ledger. Use a
             swap dapp and approve it through the normal Ledger confirmation.
           </Text>
         </Box>
@@ -209,7 +209,7 @@ export function SwapQuoteSection({
           p={3}
         >
           <Text fontSize="sm" fontWeight="600">
-            WalletChan&apos;s built-in swap does not support Trezor. Use a swap
+            StealthVault Wallet&apos;s built-in swap does not support Trezor. Use a swap
             dapp and approve it through the normal Trezor confirmation.
           </Text>
         </Box>

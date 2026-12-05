@@ -39,7 +39,7 @@ export interface PreviewAssetManifest {
 export const previewAssets = {
   brand: {
     walletChan: "/walletchan-icon.png",
-    walletChanWhiteBackground: "/walletchan-icon-white-bg.png",
+    walletChanWhiteBackground: "/stealthvault-icon.png",
     bankr: "/bankr-icon.png",
   },
   dapps: {

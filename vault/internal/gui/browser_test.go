@@ -240,7 +240,7 @@ func TestBrowserReviewLifecycle(t *testing.T) {
 
 func TestEmbeddedPageBoundary(t *testing.T) {
 	h := desktopHandler(newClient(t).api)
-	for _, path := range []string{"/", "/index.html", "/app.js", "/vault.css", "/api/status", "/app.ts", "/wails/runtime", "/web/index.html"} {
+	for _, path := range []string{"/", "/index.html", "/app.js", "/vault.css", "/app-icon.png", "/api/status", "/app.ts", "/wails/runtime", "/web/index.html"} {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest("GET", "wails://localhost"+path, nil))
 		policy := pagePolicy

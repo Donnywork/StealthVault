@@ -23,10 +23,10 @@ test("explorer injection mounts a selectable peer inside native Input Data", asy
   assert.match(source, /document\.getElementById\("inputdata"\)/);
   assert.match(source, /container\.insertBefore\(host, container\.firstChild\)/);
   assert.match(source, /createTab\(getExplorerSiteName\(page\.pageUrl\)/);
-  assert.match(source, /createTab\("WalletChan", "wallet"\)/);
+  assert.match(source, /createTab\("StealthVault Wallet", "wallet"\)/);
 });
 
-test("WalletChan is the default responsive view while the explorer remains selectable", async () => {
+test("StealthVault Wallet is the default responsive view while the explorer remains selectable", async () => {
   const source = await readFile(injectionUrl, "utf8");
 
   assert.match(source, /const ensureFrame = \(\) => \{/);

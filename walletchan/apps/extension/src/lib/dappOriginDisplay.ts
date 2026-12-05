@@ -1,3 +1,4 @@
+import { walletOriginLabel } from "@/lib/walletOriginLabel";
 import {
   ensLimoUrl,
   gnsGatewayUrl,
@@ -126,7 +127,7 @@ export function getDappOriginDisplay(
     url = new URL(rawOrigin);
   } catch {
     return {
-      label: rawOrigin,
+      label: walletOriginLabel(rawOrigin),
       hostname: null,
       resolvedName: null,
       contenthashEnsName: null,

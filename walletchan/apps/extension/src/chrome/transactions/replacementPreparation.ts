@@ -191,7 +191,7 @@ export async function prepareTransactionReplacement(
         tx: replacementTransaction(source, account, kindValue, fees),
         origin: kindValue === "cancel" ? "WalletChan" : history.origin,
         favicon:
-          kindValue === "cancel" ? "/walletchan-icon.png" : history.favicon,
+          kindValue === "cancel" ? "/stealthvault-icon.png" : history.favicon,
         chainName: history.chainName,
         timestamp: Date.now(),
         trustedInternal: true,

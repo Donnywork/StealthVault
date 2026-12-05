@@ -157,7 +157,7 @@ export async function exportActivity(filter: SignatureHistoryFilter) {
   }
   return {
     schemaVersion: 2,
-    application: "WalletChan",
+    application: "StealthVault Wallet",
     applicationVersion: chrome.runtime.getManifest?.().version ?? "unknown",
     exportedAt: new Date().toISOString(),
     filter,

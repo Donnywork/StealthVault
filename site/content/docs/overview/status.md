@@ -24,7 +24,7 @@ The agreed target design ([DESIGN §17](https://github.com/Donnywork/StealthVaul
 | Change | What you get |
 | --- | --- |
 | Packaging | The first public desktop release needs publisher signing on macOS and Windows, release checks on the signed packages, and publication of the verified downloads and checksums. |
-| Rename | The remaining *LocalVault* wording in vault messages, the default `LocalVault/` folder and the extension icons. The command (`svault`) and the extension name are done. Existing vault files keep working. |
+| Rename | The remaining *LocalVault* wording in vault messages, and the default `LocalVault/` folder. The command (`svault`), extension branding and shared desktop and browser icons are done. Existing vault files keep working. |
 
 ```mermaid
 flowchart LR

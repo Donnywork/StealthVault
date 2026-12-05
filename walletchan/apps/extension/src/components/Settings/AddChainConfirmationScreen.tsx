@@ -150,7 +150,7 @@ export function AddChainConfirmationScreen({
                 onChange={onChainNameChange}
               />
               <Text mt={1} color="fg.secondary" fontSize="xs">
-                This is the name shown in WalletChan.
+                This is the name shown in StealthVault Wallet.
               </Text>
               {nameError && (
                 <Text mt={1} color="chart.negative" fontSize="xs" fontWeight="600">

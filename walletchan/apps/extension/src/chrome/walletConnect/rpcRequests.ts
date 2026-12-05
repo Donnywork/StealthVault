@@ -55,7 +55,7 @@ export async function handleAddEthereumChain(
       kit,
       args,
       4902,
-      "Add this chain in WalletChan settings first",
+      "Add this chain in StealthVault Wallet settings first",
     );
     return;
   }

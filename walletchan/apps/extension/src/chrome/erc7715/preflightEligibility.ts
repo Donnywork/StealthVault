@@ -139,12 +139,12 @@ export async function assertRequestExecutionPermissionsEligible(
     const delegate = await delegateReads.get(chainId);
     if (!delegate) {
       throw new Error(
-        "Account must be delegated to WalletChan's default MetaMask DeleGator before requesting permissions",
+        "Account must be delegated to StealthVault Wallet's default MetaMask DeleGator before requesting permissions",
       );
     }
     if (delegate.toLowerCase() !== EIP_7702_DEFAULT_DELEGATE.toLowerCase()) {
       throw new Error(
-        "Account is not delegated to WalletChan's default MetaMask DeleGator",
+        "Account is not delegated to StealthVault Wallet's default MetaMask DeleGator",
       );
     }
 

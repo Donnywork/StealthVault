@@ -22,7 +22,7 @@ export function LedgerDevicePanel({
       status={status}
       connectedDescription="The Ethereum app is ready."
       readyStatusDescription="Ethereum app ready"
-      disconnectedDescription="WalletChan stores public addresses and paths only. Your keys stay on the device."
+      disconnectedDescription="StealthVault Wallet stores public addresses and paths only. Your keys stay on the device."
       disconnectedStatusDescription="Chrome will ask for USB access."
     />
   );

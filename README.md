@@ -78,8 +78,9 @@ StealthVault/
 - **Workflows live in the root `.github/`.** GitHub ignores
   `walletchan/.github/workflows/`; root jobs use `working-directory:`.
 - **Small upstream diffs.** WalletChan changes go in new files and
-  directories with thin hooks into upstream files. Branding (extension name
-  "StealthVault Wallet", icons) is limited to the manifest and icon assets.
+  directories with thin hooks into upstream files. The extension identifies itself
+  as StealthVault Wallet in its interface, browser prompts and dapp pickers.
+  Upstream credits, third-party products and token names keep their own identities.
 - **`fixtures/envelope/` is the contract.** A protocol change updates
   fixtures, `vault/docs/ENVELOPE.md`, Go and TS in one PR.
 - **The site reads Markdown, images and checksums only**, never code.
@@ -172,12 +173,12 @@ download links stay simple.
 
 | Product | Tag | Output |
 | --- | --- | --- |
-| StealthVault (desktop) | `vault-vX.Y.Z` | per-OS installers + `SHA256SUMS` (DESIGN §17.5) |
+| StealthVault (desktop) | `vault-vX.Y.Z` | desktop packages + Chrome extension ZIP + `SHA256SUMS` (DESIGN §17.5) |
 | StealthVault Wallet | `wallet-vX.Y.Z` | Chrome Web Store upload + zip |
 | Site | deploy on merge to `main` | GitHub Pages |
 
 Release steps that touch the site:
-1. Publish the GitHub release with assets and `SHA256SUMS`.
+1. Collect the desktop candidates and the companion `StealthVault-Wallet-Chrome-Extension-X.Y.Z.zip` from the tag build. The extension version comes from its manifest. To reproduce the ZIP, check out the tag and run `pnpm install --frozen-lockfile` and `pnpm zip` in `walletchan/`. Include the ZIP in the combined `SHA256SUMS` and publish both with the desktop packages.
 2. From `site/`, run `hugo new content release/vault-X.Y.Z.md`. Complete the generated draft at `site/content/release/vault-X.Y.Z.md` with
    `release_url: https://github.com/Donnywork/StealthVault/releases/tag/vault-vX.Y.Z`,
    `{{< release-card >}}` and the `SHA256SUMS` lines in a ` ```checksums ` fence.

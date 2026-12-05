@@ -343,7 +343,7 @@ export async function detachSafeProposalRoute(id: string): Promise<SafeProposalR
   if ((updated.route.kind === "injected" || updated.route.kind === "walletConnect") && updated.route.requestId) {
     await writeResultToStorage(`txResult:${updated.route.requestId}`, {
       success: false,
-      error: "Safe proposal detached from dapp; approvals remain in WalletChan",
+      error: "Safe proposal detached from dapp; approvals remain in StealthVault Wallet",
       code: 4001,
     });
   }

@@ -108,7 +108,7 @@ export default function PublicRecoveryStatusScreen({
             <VStack spacing={3} textAlign="center" maxW="280px">
               <Text fontSize="sm" fontWeight="700" color="fg.primary">
                 {initialization.status === "auth-required"
-                  ? "Unlock WalletChan to continue"
+                  ? "Unlock StealthVault Wallet to continue"
                   : isEmpty
                   ? "No active deposits"
                   : "Deposit status unavailable"}

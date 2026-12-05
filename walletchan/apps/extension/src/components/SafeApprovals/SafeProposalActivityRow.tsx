@@ -23,9 +23,9 @@ function SafeActivityMedia({
 }) {
   const iconChipBg = useIconChipBg();
   const { tokens } = useTheme();
-  const isWalletChan = originDisplay.label === "WalletChan";
+  const isWalletChan = originDisplay.label === "StealthVault Wallet";
   const imageSrc = isWalletChan
-    ? "/walletchan-icon.png"
+    ? "/stealthvault-icon.png"
     : originDisplay.faviconSrc || originDisplay.faviconFallbackSrc;
   const fallback = <SafeIcon boxSize="20px" color="status.success.emphasis" />;
   const mediaBg = !imageSrc && tokens.colorMode === "dark"
