@@ -16,7 +16,7 @@ export const previewBridgeTransaction: CompletedTransaction = {
     data: "0x",
   },
   origin: "WalletChan",
-  favicon: previewAssets.brand.walletChan,
+  favicon: "/stealthvault-icon.png",
   functionName: "bridge",
   clearSignedMeta: undefined,
   swapMeta: {
@@ -105,7 +105,7 @@ export const previewTransferTransaction: CompletedTransaction = {
     value: "10000000000000000",
   },
   origin: "WalletChan",
-  favicon: previewAssets.brand.walletChan,
+  favicon: "/stealthvault-icon.png",
   functionName: undefined,
   transferMeta: {
     recipient: "0xb06a00000000000000000000000000000000dac2",
@@ -141,7 +141,7 @@ export const previewErc20TransferTransaction: CompletedTransaction = {
     value: "0x0",
   },
   origin: "WalletChan",
-  favicon: previewAssets.brand.walletChan,
+  favicon: "/stealthvault-icon.png",
   functionName: "transfer",
   clearSignedMeta: {
     kind: "transfer",

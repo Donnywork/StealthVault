@@ -230,7 +230,7 @@ export default function EnsSetupKubo() {
       >
         <CheckIcon />
         <Text fontWeight={700}>
-          Kubo is accepting WalletChan writes.
+          Kubo is accepting StealthVault Wallet writes.
           {probe.version ? ` (v${probe.version})` : ""}
         </Text>
       </HStack>
@@ -255,7 +255,7 @@ export default function EnsSetupKubo() {
           <WarningTwoIcon />
           <Text fontWeight={700}>
             {probe.status === "cors"
-              ? "Kubo is rejecting the WalletChan origin."
+              ? "Kubo is rejecting the StealthVault Wallet origin."
               : probe.status === "unreachable"
                 ? "Couldn't reach the Kubo API."
                 : `Kubo returned HTTP ${probe.httpStatus}.`}
@@ -294,10 +294,10 @@ export default function EnsSetupKubo() {
               </IconBox>
               <VStack align="start" spacing={0} minW={0} flex={1}>
                 <Text fontSize="xs" color="fg.muted" letterSpacing="0.08em">
-                  WALLETCHAN · BROWSER · PIN ONCHAIN HTML
+                  STEALTHVAULT WALLET · BROWSER · PIN ONCHAIN HTML
                 </Text>
                 <Text fontWeight={700} fontSize="md">
-                  Allow WalletChan to write to your Kubo node
+                  Allow StealthVault Wallet to write to your Kubo node
                 </Text>
                 <HStack
                   as="button"
@@ -326,7 +326,7 @@ export default function EnsSetupKubo() {
                   &lt;cid&gt;.ipfs.localhost
                 </Text>{" "}
                 like normal IPFS sites. Kubo blocks browser-origin writes by
-                default — this one-time setup tells it WalletChan is allowed.
+                default — this one-time setup tells it StealthVault Wallet is allowed.
               </Text>
             </Collapse>
 

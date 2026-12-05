@@ -132,7 +132,7 @@ export function WatchAssetConfirmationScreen({
           outcome={`Add ${symbol} to your wallet`}
           context={
             <Text color="fg.secondary" fontSize="sm" lineHeight="1.45">
-              This makes the token visible in WalletChan. It does not verify
+              This makes the token visible in StealthVault Wallet. It does not verify
               that the token is legitimate.
             </Text>
           }

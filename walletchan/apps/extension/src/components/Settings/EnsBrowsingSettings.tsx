@@ -231,7 +231,7 @@ export default function EnsBrowsingSettings({ onBack }: EnsBrowsingSettingsProps
   );
 
   return (
-    <SettingsScreenFrame title="WalletChan Browser" onBack={onBack}>
+    <SettingsScreenFrame title="StealthVault Wallet Browser" onBack={onBack}>
       <VStack align="stretch" spacing={4}>
         <Text fontSize="sm" color="fg.secondary">
           Open .eth, .wei, and .gwei sites from the address bar, with an optional local IPFS gateway.
@@ -247,7 +247,7 @@ export default function EnsBrowsingSettings({ onBack }: EnsBrowsingSettingsProps
           </HStack>
           <Text fontSize="xs" color="fg.secondary">
             {!settings?.enabled
-              ? "WalletChan does not intercept .eth, .wei, or .gwei navigations."
+              ? "StealthVault Wallet does not intercept .eth, .wei, or .gwei navigations."
               : settings.useLocalGateway && kuboStatus === "online"
                 ? "Resolving via your local IPFS node."
                 : "Routing .eth/.wei/.gwei via eth.limo, wei.limo, gwei.domains, and w3eth.io."}
@@ -657,7 +657,7 @@ export default function EnsBrowsingSettings({ onBack }: EnsBrowsingSettingsProps
       <Box pt={1}>
         <Text fontSize="xs" color="fg.muted">
           Type any .eth, .wei, or .gwei name in the address bar to open it directly.
-          WalletChan resolves the contenthash via your mainnet RPC.
+          StealthVault Wallet resolves the contenthash via your mainnet RPC.
         </Text>
       </Box>
       </VStack>

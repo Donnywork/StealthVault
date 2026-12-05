@@ -51,7 +51,7 @@ const DAPP_HTML = String.raw`<!doctype html>
         code: null, method: null,
       };
       window.addEventListener("eip6963:announceProvider", (event) => {
-        if (event.detail?.info?.rdns === "com.walletchan") {
+        if (event.detail?.info?.rdns === "io.github.donnywork.stealthvault") {
           qa.provider = event.detail.provider;
           if (qa.status === "booting") qa.status = "ready";
         }

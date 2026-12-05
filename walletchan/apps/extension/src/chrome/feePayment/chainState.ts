@@ -76,7 +76,7 @@ export async function getFeePaymentChainContext(
       WALLETCHAN_OFFICIAL_DELEGATE.toLowerCase()
   ) {
     throw new Error(
-      "Token gas payment requires WalletChan's official smart-account delegation",
+      "Token gas payment requires StealthVault Wallet's official smart-account delegation",
     );
   }
   const [userOperationNonce, eoaNonces] = await Promise.all([

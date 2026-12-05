@@ -116,7 +116,7 @@ export function buildWalletGeneratedApprovalCleanupEntry(
       chainId: batch.chainId,
     },
     origin: "WalletChan",
-    favicon: "/walletchan-icon.png",
+    favicon: "/stealthvault-icon.png",
     addedAt: Date.now(),
     source,
     accountType: batch.accountType,

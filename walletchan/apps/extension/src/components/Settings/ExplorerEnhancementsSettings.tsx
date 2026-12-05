@@ -73,7 +73,7 @@ export default function ExplorerEnhancementsSettings({
       <ListSurface aria-label="Block explorer enhancement preference">
         <ListItem>
           <ListItemContent>
-            <ListItemTitle>WalletChan transaction details</ListItemTitle>
+            <ListItemTitle>StealthVault Wallet transaction details</ListItemTitle>
             <ListItemDescription>
               Add decoded transaction details to supported block explorers.
             </ListItemDescription>
@@ -83,7 +83,7 @@ export default function ExplorerEnhancementsSettings({
             <Spinner size="sm" />
           ) : (
             <Switch
-              aria-label="Enhance block explorers with WalletChan transaction details"
+              aria-label="Enhance block explorers with StealthVault Wallet transaction details"
               isChecked={enabled}
               isDisabled={pending}
               onChange={() => void toggle()}

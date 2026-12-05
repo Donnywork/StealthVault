@@ -140,7 +140,7 @@ export default function AddTokenScreen({
                     spellCheck={false}
                   />
                   <FormHelperText>
-                    WalletChan reads the token name, symbol, and decimals from
+                    StealthVault Wallet reads the token name, symbol, and decimals from
                     the contract.
                   </FormHelperText>
                 </FormControl>

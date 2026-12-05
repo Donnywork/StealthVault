@@ -470,5 +470,5 @@ test("existing Bunker recovery history displays owner rotation with wallet ident
   const tx = transaction({ origin: "Bunker recovery", functionName: "Recover Bunker owner",
     safeBunkerMeta: { kind: "recovery", calls: [] } });
   assert.deepEqual(getActivityPresentation(tx), { originHostname: null, intent: "Owner rotation",
-    context: "WalletChan", value: null, compactValue: null });
+    context: "StealthVault Wallet", value: null, compactValue: null });
 });

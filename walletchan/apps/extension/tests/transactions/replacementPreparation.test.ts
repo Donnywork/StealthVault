@@ -138,7 +138,7 @@ test("replacement preparation supports PK, seed, Ledger, and Trezor but rejects 
     );
     assert.equal(cancelled.success, true);
     assert.equal(cancelled.txRequest.origin, "WalletChan");
-    assert.equal(cancelled.txRequest.favicon, "/walletchan-icon.png");
+    assert.equal(cancelled.txRequest.favicon, "/stealthvault-icon.png");
     assert.equal(cancelled.txRequest.replacement.originalFunctionName, undefined);
     assert.deepEqual(
       {

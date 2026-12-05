@@ -218,7 +218,7 @@ export default function EnsInterstitial() {
                 flexShrink={0}
               >
                 <Image
-                  src="walletchan-animated.gif"
+                  src="stealthvault-icon.png"
                   w="32px"
                   h="32px"
                   display="block"
@@ -231,7 +231,7 @@ export default function EnsInterstitial() {
                 letterSpacing="0.08em"
                 fontWeight={700}
               >
-                WALLETCHAN · BROWSER - NAME BROWSING
+                STEALTHVAULT WALLET · BROWSER - NAME BROWSING
               </Text>
             </HStack>
 
@@ -287,7 +287,7 @@ export default function EnsInterstitial() {
               <Text fontSize="xs" color="fg.muted">
                 Manage in{" "}
                 <Text as="span" fontWeight={700} color="fg.secondary">
-                  Settings → WalletChan Browser
+                  Settings → StealthVault Wallet Browser
                 </Text>
               </Text>
             </Box>

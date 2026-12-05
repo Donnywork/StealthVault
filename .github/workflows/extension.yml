@@ -5,6 +5,7 @@ on:
     paths: ["walletchan/**", "fixtures/**", ".github/workflows/extension.yml"]
   push:
     branches: [main]
+    tags: ["vault-v*", "wallet-v*"]
     paths: ["walletchan/**", "fixtures/**", ".github/workflows/extension.yml"]
 
 permissions:
@@ -38,3 +39,12 @@ jobs:
       - run: pnpm typecheck:extension
       - run: pnpm --filter @walletchan/extension test:sa1
       # Lint is added once green (ROADMAP W2).
+      - name: Build the companion Chrome extension for the release
+        if: startsWith(github.ref, 'refs/tags/')
+        run: pnpm zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          name: chrome-extension
+          path: walletchan/apps/extension/zip/StealthVault-Wallet-Chrome-Extension-*.zip
+          if-no-files-found: error

@@ -102,7 +102,7 @@ export function TransferNotices({
               Network fee covered
             </Text>
             <Text fontSize="xs" color="fg.secondary" mt={0.5}>
-              WalletChan will sponsor this USDC transfer.
+              StealthVault Wallet will sponsor this USDC transfer.
             </Text>
           </Box>
         )}

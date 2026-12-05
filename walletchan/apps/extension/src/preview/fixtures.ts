@@ -219,7 +219,7 @@ export function createPreviewSignatureScenario(
   if (scenario === "typed-data-long") {
     const typedData = {
       domain: {
-        name: "WalletChan Treasury Operations",
+        name: "StealthVault Wallet Treasury Operations",
         version: "1",
         chainId: 8453,
         verifyingContract: previewSpender,
@@ -271,7 +271,7 @@ export function createPreviewSignatureScenario(
       "malicious.example wants you to sign in with your Ethereum account:",
       previewSpender,
       "",
-      "Sign in to manage your WalletChan account.",
+      "Sign in to manage your StealthVault Wallet account.",
       "",
       "URI: https://malicious.example/login",
       "Version: 1",
@@ -705,7 +705,7 @@ export function createPreviewWatchAssetRequest(
     },
     chainId: 8453,
     origin: "https://app.walletchan.example",
-    favicon: previewAssets.brand.walletChan,
+    favicon: "/stealthvault-icon.png",
     timestamp: PREVIEW_EPOCH_MS - 15_000,
   };
 }

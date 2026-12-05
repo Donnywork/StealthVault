@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { copyFile, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,6 +16,7 @@ const buildDirectory = resolve(
   process.env.BROWSER === "firefox" ? "build-firefox" : "build",
 );
 await Promise.all([
+  copyFile(resolve(extensionRoot, "../../CHANGES.md"), resolve(buildDirectory, "STEALTHVAULT_CHANGES.md")),
   copyFile(resolve(extensionRoot, "COPYING"), resolve(buildDirectory, "LICENSE.txt")),
   copyFile(
     resolve(extensionRoot, "THIRD_PARTY_NOTICES.md"),
@@ -22,28 +24,21 @@ await Promise.all([
   ),
 ]);
 
-const sourceTag = `v${packageJson.version}`;
-const releaseVersion = /^(\d+)\.(\d+)\.(\d+)$/.exec(packageJson.version);
-const isV4Release =
-  releaseVersion !== null && Number(releaseVersion[1]) >= 4;
-const sourceUrl = isV4Release
-  ? `https://github.com/walletchan/walletchan/tree/${sourceTag}`
-  : "the local source checkout that produced this development build";
-const releaseStatus = isV4Release
-  ? ""
-  : `This is an unreleased pre-v4 development build. Release packaging is
-blocked until the extension version reaches 4.0.0.
-
-`;
-const sourceNotice = `WalletChan Browser Extension ${packageJson.version}
+const revision = spawnSync("git", ["rev-parse", "HEAD"], {
+  cwd: extensionRoot,
+  encoding: "utf8",
+}).stdout?.trim();
+const repoUrl = "https://github.com/Donnywork/StealthVault";
+const source = /^[0-9a-f]{40}$/.test(revision ?? "")
+  ? `${repoUrl}/tree/${revision}/walletchan`
+  : "the source archive used to build this copy";
+const sourceNotice = `StealthVault Wallet Chrome/Firefox Extension ${packageJson.version}
+Based on WalletChan. Fork modifications are listed in STEALTHVAULT_CHANGES.md.
 
 License: GNU General Public License version 3 only (GPL-3.0-only)
 
-${releaseStatus}The complete corresponding WalletChan source is available at:
-${sourceUrl}
-
-Build instructions:
-${isV4Release ? `${sourceUrl}/_docs/DEVELOPMENT.md` : "_docs/DEVELOPMENT.md in that checkout"}
+Corresponding source: ${source}
+Build instructions: see site/content/docs/get-started/build.md in that checkout.
 
 The exact unmodified snarkjs 0.7.5 source bundled by this extension is at:
 https://github.com/iden3/snarkjs/tree/v0.7.5
@@ -53,7 +48,7 @@ THIRD_PARTY_NOTICES.txt.
 
 If a release tag or source archive is unavailable, do not distribute this
 binary. Contact the publisher through:
-https://github.com/walletchan/walletchan
+${repoUrl}
 `;
 await writeFile(resolve(buildDirectory, "SOURCE_CODE.txt"), sourceNotice);
 

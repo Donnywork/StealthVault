@@ -30,7 +30,7 @@ export async function resolveContractAddress(
     return {
       ok: false,
       error:
-        "No Ethereum mainnet RPC configured. Open WalletChan → Settings → Chain RPCs to add one.",
+        "No Ethereum mainnet RPC configured. Open StealthVault Wallet → Settings → Chain RPCs to add one.",
       code: "no-mainnet-rpc",
     };
   }

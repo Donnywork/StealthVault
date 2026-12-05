@@ -49,7 +49,7 @@ test("all failed Safe receipt RPCs produce the explicit retryable error", async 
     }),
     (error: unknown) =>
       error instanceof SafeExecutionReceiptRpcError &&
-      error.message === "RPC unavailable. WalletChan will keep checking automatically.",
+      error.message === "RPC unavailable. StealthVault Wallet will keep checking automatically.",
   );
 });
 

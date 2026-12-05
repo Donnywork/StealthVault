@@ -178,7 +178,7 @@ function TokenHoldings({
         <EmptyStateHeader>
           <EmptyStateTitle>Portfolio unavailable</EmptyStateTitle>
           <EmptyStateDescription>
-            WalletChan could not load your balances. Your wallet is still safe.
+            StealthVault Wallet could not load your balances. Your wallet is still safe.
           </EmptyStateDescription>
         </EmptyStateHeader>
         <EmptyStateActions>

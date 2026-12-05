@@ -140,7 +140,7 @@ function RevealSeedPhrase({ account, seedGroupIdOverride, onBack }: Props) {
           <VStack spacing={5} align="stretch">
             <ScreenSection
               title="Master password required"
-              description="Seed phrases cannot be revealed while WalletChan is unlocked with an agent password."
+              description="Seed phrases cannot be revealed while StealthVault Wallet is unlocked with an agent password."
             >
               <Box
                 w="full"

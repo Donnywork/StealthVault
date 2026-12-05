@@ -147,13 +147,13 @@ test("does not rewrite lookalike hosts or a different configured port", () => {
   );
 });
 
-test("leaves ordinary and internal origins unchanged for display", () => {
+test("preserves website identities and labels the internal origin with the wallet name", () => {
   assert.equal(
     getDappOriginDisplay("https://app.aave.com", cachedSites, gateway).label,
     "app.aave.com",
   );
   assert.equal(
     getDappOriginDisplay("WalletChan", cachedSites, gateway).label,
-    "WalletChan",
+    "StealthVault Wallet",
   );
 });

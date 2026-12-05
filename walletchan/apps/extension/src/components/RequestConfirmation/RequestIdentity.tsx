@@ -72,7 +72,7 @@ export function RequestIdentity({
         {identityIcon ? (
           identityIcon
         ) : isInternalWalletChan ? (
-          <Image src="/walletchan-icon.png" alt="WalletChan" boxSize="28px" />
+          <Image src="/stealthvault-icon.png" alt="StealthVault Wallet" boxSize="28px" />
         ) : displayFavicon || displayFaviconFallback ? (
           <SafeImage
             src={displayFavicon || undefined}

@@ -215,7 +215,7 @@ test("inpage provider preserves request/result correlation and discovery", async
         const request = messages.at(-1);
         const rejected = assert.rejects(promise, (result: any) => {
           assert.equal(result.code, expectedCode);
-          assert.equal(result.message, `WalletChan - ${error}`);
+          assert.equal(result.message, `StealthVault Wallet - ${error}`);
           return true;
         });
         deliver({ type: "signatureRequestResult", msg: { id: request.msg.id, success: false, error } });
@@ -249,7 +249,7 @@ test("inpage provider preserves request/result correlation and discovery", async
       (event) => event.type === "eip6963:announceProvider",
     );
     assert.equal(announcement.detail.provider, provider);
-    assert.equal(announcement.detail.info.rdns, "com.walletchan");
+    assert.equal(announcement.detail.info.rdns, "io.github.donnywork.stealthvault");
 
     deliver({ type: "accountsChanged", msg: { accounts: [] } });
     assert.equal(provider.selectedAddress, null);

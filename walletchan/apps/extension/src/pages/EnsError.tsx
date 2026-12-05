@@ -108,7 +108,7 @@ export default function EnsError() {
               </IconBox>
               <VStack align="start" spacing={0}>
                 <Text fontSize="xs" color="fg.muted" letterSpacing="0.08em">
-                  WALLETCHAN · BROWSER · NAME BROWSING
+                  STEALTHVAULT WALLET · BROWSER · NAME BROWSING
                 </Text>
                 <Text fontWeight={700} fontSize="md">
                   Couldn't resolve {displayedName || "this name"}
@@ -131,7 +131,7 @@ export default function EnsError() {
 
             <VStack align="start" spacing={2} w="100%">
               <Text fontSize="sm" color="fg.muted">
-                You can try the hosted gateway directly, or open WalletChan to
+                You can try the hosted gateway directly, or open StealthVault Wallet to
                 pick a different mainnet RPC.
               </Text>
               {fallback && (

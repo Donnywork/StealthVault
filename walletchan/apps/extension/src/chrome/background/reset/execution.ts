@@ -50,13 +50,13 @@ export async function executeWalletReset(
     if (await dependencies.hasUnresolvedSponsoredTransferIntent()) {
       return {
         success: false,
-        error: "Check pending sponsored transfers before resetting WalletChan",
+        error: "Check pending sponsored transfers before resetting StealthVault Wallet",
       };
     }
     if (await dependencies.hasUnresolvedSafeEffects()) {
       return {
         success: false,
-        error: "Reconcile pending Safe publications or executions before resetting WalletChan",
+        error: "Reconcile pending Safe publications or executions before resetting StealthVault Wallet",
       };
     }
 

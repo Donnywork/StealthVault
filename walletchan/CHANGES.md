@@ -27,6 +27,85 @@ If an existing checkout still lists the previously skipped scripts after updatin
 
 The Sepolia RPC URL field in `apps/extension/src/components/Stealth/Network.tsx` reserves space inside the input for its Show/Hide button.
 
+## M2 wallet identity and downloads
+
+The fork identifies itself as StealthVault Wallet in the toolbar, onboarding, settings,
+approvals, notifications and dapp pickers. The mark comes from the desktop artwork.
+Stored account types and internal record origins remain compatible. Upstream token,
+service and copyright credits retain their names. The Chrome release ZIP identifies
+itself as an extension and includes the matching fork source location.
+
+Files under `apps/extension/` changed for this update:
+
+- Extension root — `browse.html`, `explorer.html`, `index.html`, `manifest.firefox.json`, `onboarding.html`, `package.json`, `preview.html`, `privacy-prover-offscreen.html`
+- `public/` — `manifest.json`, `popup-init.html`, `stealthvault-icon.png`
+- `public/icons/` — `icon128.png`, `icon16.png`, `icon32.png`, `icon48.png`
+- `scripts/` — `extension-negative-batch-qa-support.ts`, `extension-runtime-qa-support.ts`, `extension-signing-qa.ts`, `generate-icons.sh`, `package-license-files.mjs`
+- `src/app/screens/` — `WaitingForOnboardingScreen.tsx`
+- `src/chrome/` — `walletIcon.ts`
+- `src/chrome/background/` — `chainSwitchNotification.ts`, `privacyRouter.ts`, `providerIngress.ts`, `resetRouter.ts`
+- `src/chrome/background/reset/` — `execution.ts`
+- `src/chrome/bankr/chat/` — `client.ts`
+- `src/chrome/crossDappBatch/` — `approvalCleanupEntries.ts`, `feePayment.ts`
+- `src/chrome/dapp/` — `connectionHandlers.ts`, `requestPolicy.ts`
+- `src/chrome/ensBrowsing/` — `erc4804Resolver.ts`, `nameResolvers.ts`, `weiResolver.ts`
+- `src/chrome/ensBrowsing/banner/` — `view.ts`
+- `src/chrome/erc7715/` — `preflightEligibility.ts`, `preflightRpc.ts`
+- `src/chrome/explorerTransaction/` — `injection.ts`
+- `src/chrome/feePayment/` — `batchExecution.ts`, `capabilities.ts`, `chainState.ts`, `execution.ts`, `prepareUserOperation.ts`, `quotes.ts`
+- `src/chrome/provider/` — `chainBoundary.ts`, `errors.ts`
+- `src/chrome/provider/inpage/` — `announcement.ts`, `rpcBridge.ts`, `sameOriginFrame.ts`
+- `src/chrome/requests/` — `pendingRequestLifecycle.ts`
+- `src/chrome/safe/` — `executionStatus.ts`, `proposalLifecycle.ts`
+- `src/chrome/signatureHistory/` — `export.ts`
+- `src/chrome/transactions/` — `replacementPreparation.ts`
+- `src/chrome/trezor/` — `connectAdapter.ts`
+- `src/chrome/walletConnect/` — `client.ts`, `payUnavailable.ts`, `proposal.ts`, `rpcRequests.ts`
+- `src/chrome/windowing/` — `providerRequestSurface.ts`
+- `src/components/` — `AccountSettings.tsx`, `AddTokenScreen.tsx`, `AppHeaderBar.tsx`, `BrandWordmark.tsx`, `CrossDappBatchConfirmation.tsx`, `EditCustomTokenModal.tsx`, `EditDelegateModal.tsx`, `EditDelegateScreen.tsx`, `HomeDappDock.tsx`, `MoreActionsView.tsx`, `NativeCalldataDecodeModal.tsx`, `QRCodeModal.tsx`, `RevealPrivateKey.tsx`, `RevealSeedPhrase.tsx`, `SmartAccountSection.tsx`, `UnlockView.tsx`, `accountRemovalModel.ts`
+- `src/components/Activity/` — `ActivityMedia.tsx`, `activityModel.ts`
+- `src/components/AddressBook/` — `AddressBookScreen.tsx`
+- `src/components/BatchConfirmation/` — `helpers.ts`
+- `src/components/Chat/` — `MessageBubble.tsx`, `MessageList.tsx`
+- `src/components/DappConnection/` — `reputationPresentation.ts`
+- `src/components/Ledger/` — `LedgerDevicePanel.tsx`, `ledgerFlowAdapter.ts`
+- `src/components/Portfolio/` — `performanceDebug.ts`
+- `src/components/Portfolio/Holdings/` — `TokenHoldings.tsx`
+- `src/components/RequestConfirmation/` — `RequestIdentity.tsx`
+- `src/components/SafeAccount/` — `SafeRemoveDialog.tsx`
+- `src/components/SafeApprovals/` — `SafeProposalActivityRow.tsx`, `SafeProposalAdvancedDetails.tsx`, `safeProposalActivityModel.ts`
+- `src/components/SafeBunker/` — `BunkerSettingsScreen.tsx`
+- `src/components/Settings/` — `AboutSettings.tsx`, `AddChain.tsx`, `AddChainConfirmationScreen.tsx`, `AgentPasswordViews.tsx`, `AutoLockSettings.tsx`, `BiometricUnlockSettings.tsx`, `ClearSigningSettings.tsx`, `EnsBrowsingSettings.tsx`, `ExplorerEnhancementsSettings.tsx`, `settingsRegistry.tsx`
+- `src/components/Settings/PrivacyRecovery/` — `RecoveryBackupScreen.tsx`, `RecoveryImportScreen.tsx`, `RecoveryReplacementConfirm.tsx`
+- `src/components/Shield/` — `PublicRecoveryStatusScreen.tsx`, `ShieldDashboard.tsx`
+- `src/components/SignatureConfirmation/` — `signaturePresentation.ts`
+- `src/components/SignatureHistory/` — `SignatureDetails.tsx`, `presentation.ts`
+- `src/components/Swap/` — `SwapQuoteSection.tsx`, `usePreparedSwap.ts`
+- `src/components/TransactionDetails/` — `DelegationReceipt.tsx`
+- `src/components/Transfer/` — `CalldataSection.tsx`, `TransferNotices.tsx`
+- `src/components/Transfer/hooks/` — `useSponsoredTransfer.ts`
+- `src/components/Trezor/` — `trezorFlowAdapter.ts`
+- `src/components/WatchAssetConfirmation/` — `WatchAssetConfirmationScreen.tsx`
+- `src/components/shared/` — `AddressContactList.tsx`, `ThemeSwitcher.tsx`
+- `src/constants/` — `externalUrls.ts`
+- `src/lib/` — `dappOriginDisplay.ts`, `passkeyWebAuthn.ts`, `privacyShieldLifecycle.ts`, `walletOriginLabel.ts`
+- `src/pages/` — `Dapp3Browser.tsx`, `EnsError.tsx`, `EnsInterstitial.tsx`, `EnsSetupKubo.tsx`
+- `src/pages/onboarding/` — `OnboardingIntroSteps.tsx`, `OnboardingShell.tsx`, `useOnboardingController.ts`
+- `src/preview/` — `ComponentLab.tsx`, `MobilePrimitivesPreview.tsx`, `chatFixtures.ts`, `completedTransactionCoreVariants.ts`, `completedTransactionEdgeVariants.ts`, `completedTransactionFixture.ts`, `fixtures.ts`, `previewAssets.ts`, `signatureHistoryFixtures.ts`
+- `src/utils/` — `delegationResolution.ts`
+- `tests/background/` — `chainSwitchNotification.test.ts`, `providerIngress.test.ts`, `resetRouter.test.ts`
+- `tests/crossDappBatch/` — `approvalCleanup.test.ts`
+- `tests/explorerTransaction/` — `injectionArchitecture.test.ts`
+- `tests/feePayment/` — `capabilities.test.ts`
+- `tests/localVault/` — `brand.test.ts`
+- `tests/privacy/` — `deploymentProfile.test.ts`
+- `tests/provider/` — `caps.test.ts`, `inpageRouting.test.ts`, `sameOriginFrame.test.ts`
+- `tests/safe/` — `executionReceipt.test.ts`
+- `tests/transactions/` — `replacementPreparation.test.ts`
+- `tests/trezor/` — `architecture.test.ts`
+- `tests/ui/` — `activityModel.test.ts`, `batchRequestPresentation.test.ts`, `dappOriginDisplay.test.ts`, `safeHomeActions.test.ts`, `shieldProgressModel.test.ts`
+- `tests/walletConnect/` — `csp.test.ts`
+
 ## P8 file changes
 
 Under `apps/extension/`, the manifest `public/manifest.json` declares the optional permission. Existing hooks are `src/components/AddAccount/LocalVaultAccountSection.tsx`, `src/components/TransactionConfirmation/LocalVaultSigning.tsx`, `src/components/Stealth/EnvelopeExchange.tsx` and `src/components/Stealth/Receive.tsx`. The native client, desktop action, account picker and transport tests are new files. Updated `_docs/IMPLEMENTATION.md` and `_docs/SECURITY.md` describe the wallet-page transport.

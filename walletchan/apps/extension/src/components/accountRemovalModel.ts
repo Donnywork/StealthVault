@@ -46,8 +46,8 @@ export function getAccountRemovalCopy(
       : {
           title: "Delete seed phrase permanently?",
           description:
-            "This permanently removes the account and its seed phrase from WalletChan.",
-          caution: "WalletChan cannot recover the seed phrase for you.",
+            "This permanently removes the account and its seed phrase from StealthVault Wallet.",
+          caution: "StealthVault Wallet cannot recover the seed phrase for you.",
           actionLabel: "Delete account and phrase",
           loadingLabel: "Deleting…",
           successTitle: "Account and seed phrase removed",

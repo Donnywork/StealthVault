@@ -177,7 +177,7 @@ export async function executeCrossDappBatchWithFeeToken(input: {
     if (context.needsAuthorization) {
       if (!signer.privateKey || context.eoaNonce === null) {
         throw new Error(
-          "Enable WalletChan's smart account before paying with a token",
+          "Enable StealthVault Wallet's smart account before paying with a token",
         );
       }
       eip7702Auth = await signFeePaymentEip7702Authorization(

@@ -59,7 +59,7 @@ test("store packaging replaces same-version archives and keeps Firefox Trezor-fr
   ]);
   const scripts = JSON.parse(packageText).scripts as Record<string, string>;
 
-  assert.match(scripts.zip, /rm -f zip\/walletchan-v/);
+  assert.match(scripts.zip, /rm -f zip\/StealthVault-Wallet-Chrome-Extension-/);
   assert.match(scripts["zip:cws"], /rm -f cws-zip\/walletchan-v/);
   assert.match(scripts["zip:firefox"], /rm -f zip\/walletchan-firefox-v/);
   assert.match(

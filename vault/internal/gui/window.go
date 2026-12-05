@@ -41,8 +41,13 @@ func Run(store *keystore.Store, scan func(*keystore.Vault, *envelope.ScanRequest
 }
 
 func runWindow(api *API, local http.Handler, instance string) error {
+	icon, err := assets.ReadFile("web/app-icon.png")
+	if err != nil {
+		return err
+	}
 	app := application.New(application.Options{
 		Name:           "StealthVault",
+		Icon:           icon,
 		SingleInstance: &application.SingleInstanceOptions{UniqueID: instance},
 		OnShutdown:     api.Close,
 		Logger:         slog.New(slog.DiscardHandler),

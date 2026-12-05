@@ -98,7 +98,7 @@ export default function ComponentLab() {
             Component states
           </Text>
           <Text mt={1} fontSize="sm" color="fg.secondary">
-            Production Chakra recipes under the active WalletChan theme.
+            Production Chakra recipes under the active StealthVault Wallet theme.
           </Text>
         </Box>
 

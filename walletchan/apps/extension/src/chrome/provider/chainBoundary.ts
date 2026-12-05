@@ -58,7 +58,7 @@ export function validateProviderChainBoundary(
   if (requested !== active) {
     return {
       valid: false,
-      error: "Request chainId does not match WalletChan's active chain",
+      error: "Request chainId does not match StealthVault Wallet's active chain",
     };
   }
 

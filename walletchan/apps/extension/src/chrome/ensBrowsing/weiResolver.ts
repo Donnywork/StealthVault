@@ -48,7 +48,7 @@ export async function resolveWei(name: string): Promise<ResolveResponse> {
       ok: false,
       code: "no-mainnet-rpc",
       error:
-        "No Ethereum mainnet RPC configured. Open WalletChan → Settings → Chain RPCs to add one.",
+        "No Ethereum mainnet RPC configured. Open StealthVault Wallet → Settings → Chain RPCs to add one.",
     };
   const client = getDirectClient(rpcUrl);
   try {

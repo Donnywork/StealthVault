@@ -115,7 +115,7 @@ function sourceLabel(status: DelegationStatus): string | null {
   const onchain = status.onchainDelegate?.toLowerCase();
   if (onchain) {
     if (onchain === EIP_7702_DEFAULT_DELEGATE.toLowerCase()) {
-      return "WalletChan default";
+      return "StealthVault Wallet default";
     }
     const custom = status.customDelegate?.toLowerCase();
     if (custom && custom === onchain) return "Custom";

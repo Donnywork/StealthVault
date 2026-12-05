@@ -113,7 +113,7 @@ export function SafeProposalAdvancedDetails({
           </Button>
         )}
         {canDetach && (
-          <Button variant="secondary" isLoading={busy} onClick={() => onAction({ type: "detachSafeProposalRoute", proposalId: proposal.id }, "Initiating app disconnected. The Safe proposal remains in WalletChan.")}>
+          <Button variant="secondary" isLoading={busy} onClick={() => onAction({ type: "detachSafeProposalRoute", proposalId: proposal.id }, "Initiating app disconnected. The Safe proposal remains in StealthVault Wallet.")}>
             Detach from app
           </Button>
         )}

@@ -1,4 +1,4 @@
-const PASSKEY_RP_NAME = "WalletChan";
+const PASSKEY_RP_NAME = "StealthVault Wallet";
 const PASSKEY_PROMPT_CANCEL_RECOVERY_MS = 800;
 const PASSKEY_PROMPT_HARD_TIMEOUT_MS = 70000;
 
@@ -327,7 +327,7 @@ export async function getPasskeyUnlockPrfOutput(
 
   const prfOutput = getPrfOutput(assertion);
   if (!prfOutput) {
-    throw new Error("This passkey cannot unlock WalletChan");
+    throw new Error("This passkey cannot unlock StealthVault Wallet");
   }
 
   return base64UrlEncode(new Uint8Array(prfOutput));

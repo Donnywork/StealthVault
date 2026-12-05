@@ -82,7 +82,7 @@ export function createBackgroundProviderIngressHelpers(
     } catch {
       await dependencies.writeResultToStorage(`${resultPrefix}:${requestId}`, {
         success: false,
-        error: "Unable to verify this site's WalletChan connection",
+        error: "Unable to verify this site's StealthVault Wallet connection",
         code: 4100,
       });
     }

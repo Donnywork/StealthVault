@@ -1,3 +1,4 @@
+import { walletOriginLabel } from "@/lib/walletOriginLabel";
 import type { ClearSignedMeta, CompletedTransaction } from "@/chrome/txHistoryStorage";
 import { VIEM_CHAINS } from "@/constants/chainRegistry";
 import {
@@ -5,10 +6,7 @@ import {
   formatTokenDecimalAmount,
   parseDecimalToBaseUnits,
 } from "@/lib/tokenAmountFormat";
-import {
-  formatActivityAddress,
-  getLiveActivityAddressLabel,
-} from "./activityIdentityModel";
+import { formatActivityAddress, getLiveActivityAddressLabel } from "./activityIdentityModel";
 import {
   getPrivacyShieldActivityState,
   isPrivacyShieldLifecycleState,
@@ -320,7 +318,7 @@ export function getActivityPresentation(
   originDisplayHostname?: string | null,
 ): ActivityPresentation {
   if (tx.safeDeploymentMeta || tx.safeBunkerMeta?.kind === "recovery") {
-    return { originHostname: null, intent: tx.safeDeploymentMeta ? "Deploy Safe Bunker" : "Owner rotation", context: "WalletChan", value: null, compactValue: null };
+    return { originHostname: null, intent: tx.safeDeploymentMeta ? "Deploy Safe Bunker" : "Owner rotation", context: "StealthVault Wallet", value: null, compactValue: null };
   }
   const privacyIdentity = getPrivacyTransactionIdentity(tx);
   if (tx.privacyShieldMeta && isPrivacyShieldLifecycleState(tx.privacyShieldMeta.state)) {
@@ -369,7 +367,7 @@ export function getActivityPresentation(
           ? `Swap ${tx.swapMeta.sellTokenSymbol} → ${tx.swapMeta.buyTokenSymbol}`
           : originHostname && tx.functionName
             ? formatActivityFunctionName(tx.functionName)
-            : tx.origin;
+            : walletOriginLabel(tx.origin);
 
   const contextParts: string[] = [];
   const clearSignedContext = tx.clearSignedMeta

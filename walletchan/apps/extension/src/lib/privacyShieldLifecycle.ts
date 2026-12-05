@@ -151,7 +151,7 @@ export function getShieldOperationProgress(
       step: 1,
       completedSteps: 0,
       label: "Wallet confirmation",
-      description: "Approve the Shield transaction in WalletChan before anything is sent.",
+      description: "Approve the Shield transaction in StealthVault Wallet before anything is sent.",
       complete: false,
     };
   }
@@ -163,7 +163,7 @@ export function getShieldOperationProgress(
       step: 2,
       completedSteps: 1,
       label: `${networkName} confirmation`,
-      description: `WalletChan is checking submission and waiting for confirmation on ${networkName}.`,
+      description: `StealthVault Wallet is checking submission and waiting for confirmation on ${networkName}.`,
       complete: false,
     };
   }
@@ -172,7 +172,7 @@ export function getShieldOperationProgress(
       step: 3,
       completedSteps: 2,
       label: "Deposit indexing",
-      description: "The transaction is confirmed. WalletChan is locating and verifying its deposit event.",
+      description: "The transaction is confirmed. StealthVault Wallet is locating and verifying its deposit event.",
       complete: false,
     };
   }
@@ -192,7 +192,7 @@ export function getShieldOperationProgress(
       label: state === "private_ready" ? "Ready" : "Compliance check complete",
       description: state === "private_ready"
         ? "Your private balance is ready to Unshield or Send."
-        : "Privacy Pools approved this deposit. Unlock WalletChan to use it.",
+        : "Privacy Pools approved this deposit. Unlock StealthVault Wallet to use it.",
       complete: true,
     };
   }

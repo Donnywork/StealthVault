@@ -106,7 +106,7 @@ export function createDappChainSwitchNotificationHandler(
     await dependencies.showNotification(
       `chain-switch-${sender.tab.id}-${chain.chainId}-${now}`,
       `Switched to ${chain.name}`,
-      `${getDappLabel(sender)} switched WalletChan network`,
+      `${getDappLabel(sender)} switched StealthVault Wallet network`,
       {
         iconUrl: getNotificationIconUrl(chain.icon, dependencies.getRuntimeUrl),
       },

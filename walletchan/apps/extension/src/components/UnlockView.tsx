@@ -316,7 +316,7 @@ export default function UnlockView({
       <Modal isOpen={resetDialog.isOpen} onClose={resetDialog.onClose} isCentered>
         <ModalOverlay />
         <ModalContent mx={4}>
-          <ModalHeader>Reset WalletChan?</ModalHeader>
+          <ModalHeader>Reset StealthVault Wallet?</ModalHeader>
           <ModalBody>
             <VStack align="stretch" spacing={3}>
               <HStack align="start" color="status.error.fg" spacing={2.5}>

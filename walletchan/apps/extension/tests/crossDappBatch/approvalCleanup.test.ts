@@ -92,7 +92,7 @@ test(`an assembled ${accountType} batch appends a wallet-only cleanup linked to 
       reason: "approvalRevoke",
     });
     assert.equal(cleanup.origin, "WalletChan");
-    assert.equal(cleanup.favicon, "/walletchan-icon.png");
+    assert.equal(cleanup.favicon, "/stealthvault-icon.png");
     assert.equal(cleanup.tabId, undefined);
     assert.equal(cleanup.walletConnect, undefined);
     assert.equal(parseApproveCalldata(cleanup.tx.data)?.isRevoke, true);

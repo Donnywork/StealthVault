@@ -87,8 +87,8 @@ export function MessageBubble({ message, statusText, isWalletUnlocked, onUnlock,
             </Text>
           </HStack>
           <Text fontSize="sm" color="fg.secondary" lineHeight="1.55" whiteSpace="pre-wrap" overflowWrap="anywhere">
-            {needsAgentAccess ? (missingReply ? "Bankr returned an empty reply. Check Agent API access for your WalletChan key in Bankr's API settings, then try again." :
-              "Enable Agent API access for your WalletChan key in Bankr's API settings, then try again.") :
+            {needsAgentAccess ? (missingReply ? "Bankr returned an empty reply. Check Agent API access for your wallet’s API key in Bankr's API settings, then try again." :
+              "Enable Agent API access for your wallet’s API key in Bankr's API settings, then try again.") :
               locked && isWalletUnlocked ? "Your wallet is unlocked. You can now resend your message." : contentWithLinks(message.content)}
           </Text>
           <HStack mt={3} spacing={2} flexWrap="wrap" rowGap={2}>

@@ -103,7 +103,7 @@ export default function DelegationReceipt({
             </SummaryRow>
             <SummaryRow label="Policy">
               <Text color="fg.primary" fontSize="sm" fontWeight="700">
-                {isDefault ? "WalletChan default" : "Custom delegate"}
+                {isDefault ? "StealthVault Wallet default" : "Custom delegate"}
               </Text>
             </SummaryRow>
           </>

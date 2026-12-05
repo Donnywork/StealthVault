@@ -76,7 +76,7 @@ export default function AppHeaderBar({
       ? [
           {
             id: "chat",
-            label: "Chat with WalletChan",
+            label: "Chat with StealthVault Wallet",
             icon: <ChatIcon boxSize="18px" aria-hidden="true" />,
           },
         ]
@@ -126,7 +126,7 @@ export default function AppHeaderBar({
       >
         <Box position="relative" flexShrink={0}>
           <Image
-            src="walletchan-icon-white-bg.png"
+            src="stealthvault-icon.png"
             alt=""
             boxSize="32px"
             borderRadius="md"
@@ -156,8 +156,9 @@ export default function AppHeaderBar({
           as="div"
           flex={1}
           minW={0}
-          overflow="hidden"
-          textOverflow="ellipsis"
+          fontSize="md"
+          lineHeight="shorter"
+          whiteSpace="normal"
         />
 
         <HStack spacing={0}>

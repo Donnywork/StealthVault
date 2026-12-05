@@ -9,7 +9,7 @@ export function requestRpcThroughContentScript(
   if (!isSafeRpcForwardingMethod(method)) {
     return Promise.reject(
       makeProviderError(
-        "RPC method is not supported by the WalletChan provider proxy",
+        "RPC method is not supported by the StealthVault Wallet provider proxy",
         -32601,
       ),
     );

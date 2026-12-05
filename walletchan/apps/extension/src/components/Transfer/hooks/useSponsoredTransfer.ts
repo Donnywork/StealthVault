@@ -181,7 +181,7 @@ export function useSponsoredTransfer({
       if (!result.intentId) {
         setFailure({
           message:
-            "WalletChan received an invalid transfer result. Check status before sending again.",
+            "StealthVault Wallet received an invalid transfer result. Check status before sending again.",
           outcomeUncertain: true,
         });
         return { retryReady: false };

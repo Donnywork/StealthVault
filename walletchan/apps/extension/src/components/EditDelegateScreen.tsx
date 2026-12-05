@@ -283,7 +283,7 @@ export function EditDelegateScreen({
                       <HStack align="center" spacing={3} minW={0}>
                         <VStack spacing={1} align="stretch" flex={1} minW={0}>
                           <Text fontSize="sm" fontWeight="600" color="fg.primary">
-                            WalletChan default
+                            StealthVault Wallet default
                           </Text>
                           <HStack color="fg.secondary" minW={0}>
                             <MiddleTruncatedAddress address={defaultDelegate} />
@@ -292,7 +292,7 @@ export function EditDelegateScreen({
                         <AddressActions
                           address={defaultDelegate}
                           explorer={explorer}
-                          label="WalletChan default delegate"
+                          label="StealthVault Wallet default delegate"
                         />
                       </HStack>
                       <Text fontSize="sm" color="fg.secondary" lineHeight="1.45">
@@ -331,7 +331,7 @@ export function EditDelegateScreen({
                         )}
                       </InputGroup>
                       <FormHelperText fontSize="xs" color="fg.secondary">
-                        Requires ERC-7821 batch execution. WalletChan verifies support first.
+                        Requires ERC-7821 batch execution. StealthVault Wallet verifies support first.
                       </FormHelperText>
                       {inlineError && (
                         <FormErrorMessage color="chart.negative" fontSize="xs">
@@ -369,7 +369,7 @@ export function EditDelegateScreen({
                       </HStack>
                       {!hasDefaultDelegate && (
                         <Text fontSize="sm" color="fg.secondary" lineHeight="1.45">
-                          WalletChan does not ship a default delegate for this custom EVM chain.
+                          StealthVault Wallet does not ship a default delegate for this custom EVM chain.
                           Atomic batching activates after you set and authorize a compatible
                           contract here.
                         </Text>

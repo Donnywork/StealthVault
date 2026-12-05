@@ -1,3 +1,4 @@
+import { walletOriginLabel } from "@/lib/walletOriginLabel";
 import type {
   SignatureHistoryEntry,
   SignatureKind,
@@ -20,11 +21,11 @@ export function signatureOrigin(origin: string): string {
     origin === "internal" ||
     origin.startsWith("walletchan:")
   )
-    return "WalletChan";
+    return "StealthVault Wallet";
   try {
     return new URL(origin).host || origin;
   } catch {
-    return origin;
+    return walletOriginLabel(origin);
   }
 }
 export function signaturePayload(entry: SignatureHistoryEntry): string {

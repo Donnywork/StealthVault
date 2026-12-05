@@ -948,7 +948,7 @@ export function createBackgroundPrivacyMessageRouter(
               ? "auth-required"
               : "operation-unavailable";
           const messages = {
-            "invalid-request": "Choose a WalletChan receiving account.",
+            "invalid-request": "Choose a StealthVault Wallet receiving account.",
             "auth-required": "Unlock with your main password or biometrics and try again.",
             "account-unavailable": "The receiving account is no longer available.",
             "bankr-testnet-unsupported":

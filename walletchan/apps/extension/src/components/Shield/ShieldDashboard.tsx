@@ -66,7 +66,7 @@ export default function ShieldDashboard({
               py={3}
             >
               <Text fontSize="sm" fontWeight="700" color="fg.primary">
-                Unlock WalletChan to continue
+                Unlock StealthVault Wallet to continue
               </Text>
               <Text mt={1} fontSize="xs" color="fg.secondary">
                 Your private balance stays protected while the wallet is locked.

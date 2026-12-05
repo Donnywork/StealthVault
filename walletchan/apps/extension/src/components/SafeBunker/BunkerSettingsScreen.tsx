@@ -76,7 +76,7 @@ export function BunkerSettingsScreen({ account, accounts, onBack, onAccountUpdat
       <Box pb={5} borderBottom="1px solid" borderColor="border.subtle">
         <AccountSettingsIdentity account={displayAccount} resolvedName={null} resolvedAvatar={null} explorerUrl={chain ? `${chain.explorer}/address/${account.address}` : undefined} />
       </Box>
-      <ScreenSection title="Account name" description="Shown throughout WalletChan.">
+      <ScreenSection title="Account name" description="Shown throughout StealthVault Wallet.">
         <FormControl><HStack spacing={2}><Input aria-label="Display name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Enter a name" onKeyDown={(e) => { if (e.key === "Enter" && name.trim() !== savedName && !busy) void saveName(); }} />
           {name.trim() !== savedName && <Button variant="brand" minW="76px" leftIcon={<CheckIcon />} isLoading={busy === "name"} isDisabled={!!busy} onClick={() => void saveName()}>Save</Button>}
         </HStack></FormControl>

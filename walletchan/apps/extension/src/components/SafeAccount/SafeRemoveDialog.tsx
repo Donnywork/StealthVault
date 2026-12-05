@@ -43,7 +43,7 @@ export function SafeRemoveDialog({
         <ModalBody>
           <VStack align="stretch" spacing={3}>
             <Text color="fg.secondary" fontSize="sm">
-              This removes the Safe from WalletChan. Published proposals and onchain Safe data will not be deleted.
+              This removes the Safe from StealthVault Wallet. Published proposals and onchain Safe data will not be deleted.
             </Text>
             <Box p={3} bg="surface.sunken" border="1px solid" borderColor="border.default" borderRadius="md">
               <Text mb={1} fontSize="sm" fontWeight="600">Safe address</Text>

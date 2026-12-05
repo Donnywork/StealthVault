@@ -82,7 +82,7 @@ export async function showFullscreenRequestNotification(
       type: "basic",
       iconUrl: chrome.runtime.getURL("icons/icon128.png"),
       title: "Wallet approval required",
-      message: "Click to review this request in the WalletChan side panel.",
+      message: "Click to review this request in the StealthVault Wallet side panel.",
       priority: 2,
     },
   );
