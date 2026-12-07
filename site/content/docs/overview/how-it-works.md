@@ -11,6 +11,8 @@ StealthVault splits preparing a transaction from authorizing it.
 | **StealthVault Wallet** in Chrome | Uses the selected RPC, reads balances, prepares transactions and broadcasts signatures. It sees the accounts you share. You can also grant a viewing key for private-payment scans. |
 | **StealthVault** on your computer | Holds spending keys in the encrypted vault file, decodes the request, displays the review and signs after your approval. |
 
+See the [architecture diagrams](architecture.md) for the components inside each app and the steps they take to complete a private USDC payment.
+
 ## Who trusts whom {#trust}
 
 Everything that reaches the vault is treated as untrusted input: the
