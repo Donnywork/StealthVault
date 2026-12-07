@@ -38,6 +38,7 @@ outputs:
   section: [HTML, RSS, print, markdown]
 
 params:
+  logo: wallet-icon.png
   offline_search: true
   copyright:
     authors: StealthVault contributors · content CC BY 4.0
