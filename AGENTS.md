@@ -59,7 +59,7 @@ Read before changing anything substantial:
   `vault/docs/ENVELOPE.md` for wire changes, `walletchan/CHANGES.md` for
   upstream-file edits, and tick the task in `docs/ROADMAP.md`.
 - Agents open PRs; **only the human maintainer merges.** An unfinished task
-  ends as a draft PR whose "Not done" line says where to resume.
+  ends as a draft PR whose review notes say where to resume.
 - PRs land with GitHub's **Create a merge commit**, never squash or
   rebase-merge. Merging keeps each commit's ID, so stacked PRs retarget to
   `main` cleanly, `git log --first-parent main` shows one entry per PR, and
@@ -70,8 +70,8 @@ Read before changing anything substantial:
   review starts. After that, add commits on top and bring in `main` with
   `git merge main`; never force-push a branch someone is reviewing.
 - When one task needs another's unmerged work, stack the PR: base it on the
-  other task's branch and say so in "Not done". GitHub retargets it to
-  `main` when the first PR merges.
+  other task's branch and name that dependency in the review notes. GitHub
+  retargets it to `main` when the first PR merges.
 
 ### Commit messages
 
@@ -99,10 +99,20 @@ WalletChan to <sha>"`.
 
 ### PR description
 
-```
-Task: <ROADMAP ID> — <title>
-What changed: <behaviour, not a file list>
-Checks run: <commands and results>
-Docs updated: <files>
-Not done / follow-ups: <anything left, or "none">
-```
+Use the [pull request template](.github/pull_request_template.md) for web,
+CLI and agent-created PRs. Give the PR a title that names the change.
+
+- **Summary.** Start the description with `## Summary` and a short paragraph
+  explaining the problem or goal, who it affects, and what this PR does.
+  Link the roadmap item or issue by its descriptive title when applicable.
+  Include its ID alongside the title if one exists.
+- **What changed.** Describe the behavior or decisions a reviewer should
+  examine. Link any documentation updated as part of the change.
+- **Verification.** List the commands run and their results. Identify the
+  test that covers the original problem and any checks still outstanding.
+- **Review notes.** Include remaining work, dependencies or special merge
+  instructions when applicable. For a draft, say where to resume.
+
+Before merging, the maintainer checks that the Summary is visible and
+explains the change. If it is missing, empty or only names a task ID, ask
+the author to revise it.

@@ -106,6 +106,13 @@ edition), Node + pnpm for the extension only.
 
 ## Workflow
 
+### Pull request descriptions
+
+Start every PR with a `## Summary` that explains the problem and the
+proposed change. Maintainers check the summary before merging.
+Use the [PR template](.github/pull_request_template.md) and
+[contributor instructions](AGENTS.md#pr-description) for the remaining sections.
+
 ### Branches
 - `main` is always releasable; every change lands by PR, merged with a merge
   commit (no squash or rebase-merge), so commit IDs never change and each PR
