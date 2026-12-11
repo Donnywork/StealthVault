@@ -1,0 +1,46 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  propose:
+    name: Prepare release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-please-main
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      version: ${{ steps.release.outputs.version }}
+      sha: ${{ steps.release.outputs.sha }}
+    steps:
+      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+        id: release
+
+  # A tag created with GITHUB_TOKEN does not trigger a second push workflow.
+  desktop:
+    needs: propose
+    if: needs.propose.outputs.created == 'true'
+    uses: ./.github/workflows/vault.yml
+    with:
+      release_version: ${{ needs.propose.outputs.version }}
+      release_sha: ${{ needs.propose.outputs.sha }}
+
+  chrome:
+    needs: propose
+    if: needs.propose.outputs.created == 'true'
+    uses: ./.github/workflows/extension.yml
+    with:
+      release_version: ${{ needs.propose.outputs.version }}
+      release_sha: ${{ needs.propose.outputs.sha }}

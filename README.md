@@ -175,8 +175,29 @@ git push -u origin fix/<topic>   # PR against walletchan/walletchan
 
 ### Releases
 
-Tags use a dash, not a slash, so OINK can parse exact-tag release URLs and
-download links stay simple.
+Release Please proposes one version for the desktop packages and the Chrome
+ZIP. As releasable commits land on `main`, the bot opens or updates a release
+PR with the proposed number and changelog. The largest change since the last
+release determines the bump.
+
+| Change | Example commit | Next version from 0.1.1 |
+| --- | --- | --- |
+| Bug fix or performance improvement | `fix(wallet): read every balance page` | `0.1.2` |
+| Compatible feature | `feat(vault): export transaction history` | `0.2.0` |
+| Breaking change | `feat(vault)!: change the export format` | `1.0.0` |
+
+When ready to release, the maintainer merges the bot's PR with **Create a
+merge commit**. The **Release** workflow creates the `vault-vX.Y.Z` tag at the
+release commit, opens a draft GitHub release, and runs the desktop and Chrome
+builds for that revision. Their packages appear under **Artifacts** in that
+workflow run. If a build fails, rerun its failed jobs. To rebuild an existing
+tag independently, run `gh workflow run vault.yml --ref vault-vX.Y.Z` or
+`gh workflow run extension.yml --ref vault-vX.Y.Z`.
+
+Verify the packages, complete the signing steps for a production release,
+and attach the final files and combined checksums to the draft. Publishing
+locks the tag and assets and generates GitHub's release attestation.
+[Packaging and signing guide](vault/docs/PACKAGING.md)
 
 | Product | Tag | Output |
 | --- | --- | --- |

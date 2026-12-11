@@ -1,6 +1,15 @@
 name: Extension
 
 on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      release_version:
+        required: true
+        type: string
+      release_sha:
+        required: true
+        type: string
   pull_request:
     paths: ["walletchan/**", "fixtures/**", "vault/internal/chromereg/**", "vault/tests/chrome_release.py", "vault/tests/tui_pty.py", "vault/Makefile", ".github/workflows/extension.yml"]
   push:
@@ -12,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  group: extension-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -26,6 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.release_sha }}
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -42,8 +52,10 @@ jobs:
       - name: Build the version-matched Chrome ZIP
         id: wallet
         shell: bash
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
         run: |
-          version=$(node -p "require('./apps/extension/public/manifest.json').version")
+          version=${RELEASE_VERSION:-$(node -p "require('./apps/extension/public/manifest.json').version")}
           if [[ "$GITHUB_REF" == refs/tags/vault-v* ]]; then version="${GITHUB_REF#refs/tags/vault-v}"; fi
           SVAULT_VERSION="$version" pnpm zip
           echo "version=$version" >> "$GITHUB_OUTPUT"
