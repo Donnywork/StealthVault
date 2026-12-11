@@ -2,10 +2,14 @@ name: Site
 
 on:
   pull_request:
-    paths: ["site/**", "Makefile", ".github/workflows/site.yml"]
+    paths: &site_inputs
+      - 'site/**'
+      - '!site/*.md'
+      - 'Makefile'
+      - '.github/workflows/site.yml'
   push:
     branches: [main]
-    paths: ["site/**", "Makefile", ".github/workflows/site.yml"]
+    paths: *site_inputs
   workflow_dispatch:
 
 permissions:

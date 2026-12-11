@@ -1,0 +1,49 @@
+name: WalletChan website
+
+on:
+  pull_request:
+    paths: &website_inputs
+      - 'walletchan/apps/website/**'
+      - 'walletchan/packages/**'
+      - 'walletchan/patches/**'
+      - 'walletchan/package.json'
+      - 'walletchan/pnpm-lock.yaml'
+      - 'walletchan/pnpm-workspace.yaml'
+      - 'walletchan/tsconfig.base.json'
+      - 'walletchan/.nvmrc'
+      - '!**/*.md'
+      - '!**/*.mdx'
+      - '.github/workflows/walletchan-website.yml'
+  push:
+    branches: [main]
+    paths: *website_inputs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: walletchan-website-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Website unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: walletchan/apps/website
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: walletchan/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: walletchan/.nvmrc
+          cache: pnpm
+          cache-dependency-path: walletchan/pnpm-lock.yaml
+      - run: pnpm --filter @walletchan/website... install --frozen-lockfile
+      - run: pnpm exec tsx --test tests/*.test.ts

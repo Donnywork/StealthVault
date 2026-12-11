@@ -11,11 +11,17 @@ on:
         required: true
         type: string
   pull_request:
-    paths: ["vault/**", "fixtures/**", ".github/workflows/vault.yml"]
+    paths: &vault_inputs
+      - 'vault/**'
+      - 'fixtures/**'
+      - '!vault/docs/**'
+      - '!**/*.md'
+      - '!**/*.mdx'
+      - '.github/workflows/vault.yml'
   push:
     branches: [main]
     tags: ["vault-v*"]
-    paths: ["vault/**", "fixtures/**", ".github/workflows/vault.yml"]
+    paths: *vault_inputs
 
 permissions:
   contents: read

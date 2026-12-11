@@ -3,6 +3,21 @@ name: Release
 on:
   push:
     branches: [main]
+    paths:
+      - 'vault/**'
+      - 'walletchan/apps/extension/**'
+      - 'walletchan/packages/**'
+      - 'walletchan/patches/**'
+      - 'walletchan/*'
+      - 'fixtures/**'
+      - '!vault/docs/**'
+      - '!**/*.md'
+      - '!**/*.mdx'
+      - '.github/workflows/release.yml'
+      - '.github/workflows/vault.yml'
+      - '.github/workflows/extension.yml'
+      - 'release-please-config.json'
+      - '.release-please-manifest.json'
   workflow_dispatch:
 
 permissions:
