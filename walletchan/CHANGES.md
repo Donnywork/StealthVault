@@ -5,7 +5,7 @@ This directory is **StealthVault Wallet**, a modified version of
 notice of modification required by GPL-3.0 §5(a) and the map of where our
 changes touch upstream code.
 
-- **Upstream base:** `walletchan/walletchan` master `77787744` (2026-11-30).
+- **Upstream base:** `walletchan/walletchan` master [`6bcbaa26`](https://github.com/walletchan/walletchan/commit/6bcbaa26290b89fd83d2c579752632ece5e8c6b5) (2026-12-05), synced on 2026-12-10.
 - **Modified:** 2026-11-26 to 2026-12-03 by Dongping Guo; imported into
   `Donnywork/StealthVault` on 2026-12-03.
 
