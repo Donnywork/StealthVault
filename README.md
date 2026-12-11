@@ -45,10 +45,11 @@ StealthVault/
   Makefile                orchestration only
   .gitignore              includes site/public/, site/resources/, site/.hugo_build.lock
   .github/workflows/
-    vault.yml             paths: vault/**, fixtures/**         Go: make check (macOS, Linux; Windows later)
-    extension.yml         paths: walletchan/**, fixtures/**    pnpm install, typecheck, test:sa1 (+ lint after ROADMAP W2)
-    integration.yml       envelope round-trip both ways (added in ROADMAP P6)
-    site.yml              paths: site/**                       make site; deploys to GitHub Pages from main
+    vault.yml             desktop and shared envelope checks on Linux, macOS and Windows
+    extension.yml         Chrome tests, packaging and desktop pairing
+    walletchan-website.yml unit tests for WalletChan's website and API
+    site.yml              Hugo build and deployment to GitHub Pages
+    release.yml           version proposals and release builds
   vault/                  Go module (path renamed in ROADMAP M2)
   walletchan/             squashed subtree of upstream + our changes; own pnpm workspace, lockfile, patches/
     CHANGES.md            our modifications, dated
@@ -106,6 +107,13 @@ edition), Node + pnpm for the extension only.
 
 ## Workflow
 
+### Pull request descriptions
+
+Start every PR with a `## Summary` that explains the problem and the
+proposed change. Maintainers check the summary before merging.
+Use the [PR template](.github/pull_request_template.md) and
+[contributor instructions](AGENTS.md#pr-description) for the remaining sections.
+
 ### Branches
 - `main` is always releasable; every change lands by PR, merged with a merge
   commit (no squash or rebase-merge), so commit IDs never change and each PR
@@ -115,8 +123,12 @@ edition), Node + pnpm for the extension only.
   `AGENTS.md` for types and scopes.
 - One PR may span components (e.g. an envelope change with its vault and
   extension sides).
-- Path-filtered CI runs only affected components; `integration.yml` runs when
-  either side of the envelope changes.
+- Contributor guides and design notes skip the product builds. Hugo page
+  edits run the Site workflow. WalletChan website and API edits run website
+  unit tests. The desktop and Chrome workflows both check shared envelope
+  fixtures. Chrome also checks the notices it bundles and the README files
+  used by its architecture tests. Release builds run for the tagged commit
+  regardless of which paths changed.
 
 ### Pulling upstream WalletChan
 
@@ -168,8 +180,29 @@ git push -u origin fix/<topic>   # PR against walletchan/walletchan
 
 ### Releases
 
-Tags use a dash, not a slash, so OINK can parse exact-tag release URLs and
-download links stay simple.
+Release Please proposes one version for the desktop packages and the Chrome
+ZIP. As releasable commits land on `main`, the bot opens or updates a release
+PR with the proposed number and changelog. The largest change since the last
+release determines the bump.
+
+| Change | Example commit | Next version from 0.1.1 |
+| --- | --- | --- |
+| Bug fix or performance improvement | `fix(wallet): read every balance page` | `0.1.2` |
+| Compatible feature | `feat(vault): export transaction history` | `0.2.0` |
+| Breaking change | `feat(vault)!: change the export format` | `1.0.0` |
+
+When ready to release, the maintainer merges the bot's PR with **Create a
+merge commit**. The **Release** workflow creates the `vault-vX.Y.Z` tag at the
+release commit, opens a draft GitHub release, and runs the desktop and Chrome
+builds for that revision. Their packages appear under **Artifacts** in that
+workflow run. If a build fails, rerun its failed jobs. To rebuild an existing
+tag independently, run `gh workflow run vault.yml --ref vault-vX.Y.Z` or
+`gh workflow run extension.yml --ref vault-vX.Y.Z`.
+
+Verify the packages, complete the signing steps for a production release,
+and attach the final files and combined checksums to the draft. Publishing
+locks the tag and assets and generates GitHub's release attestation.
+[Packaging and signing guide](vault/docs/PACKAGING.md)
 
 | Product | Tag | Output |
 | --- | --- | --- |

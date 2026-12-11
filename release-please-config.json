@@ -1,0 +1,17 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/v17.12.0/schemas/config.json",
+  "bootstrap-sha": "ac4babd2ebfb7b5c2517b2a942afa04fe358ed2d",
+  "release-type": "simple",
+  "draft": true,
+  "force-tag-creation": true,
+  "prerelease": true,
+  "bump-minor-pre-major": false,
+  "bump-patch-for-minor-pre-major": false,
+  "pull-request-header": "## Summary\n\nPrepare the next StealthVault desktop and Chrome release. Merging this proposal creates the version tag and starts the platform builds for a draft release.\n\n## What changed\n",
+  "pull-request-footer": "## Verification\n\nAfter merging, check the desktop and Chrome jobs in the Release workflow and verify the packaged files before publishing.\n\n## Review notes\n\nUse Create a merge commit. Attach the verified assets and checksums to the draft before publishing.",
+  "packages": {
+    ".": {
+      "component": "vault"
+    }
+  }
+}

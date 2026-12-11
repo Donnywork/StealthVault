@@ -81,6 +81,7 @@ mobile and desktop in light and dark mode.
 
 ## B — Backlog (DESIGN §16)
 
+- [x] Automate desktop and Chrome version proposals, release tags, and candidate builds.
 - [ ] Dependency allowlist test + `govulncheck`
 - [ ] Approval-code modulo bias fix
 - [ ] `password` command (re-wrap)
@@ -88,3 +89,4 @@ mobile and desktop in light and dark mode.
 - [ ] Reproducible `nogui` build + published checksums
 - [ ] Unlock/save benchmarks (1k, 10k records)
 - [ ] Monthly WalletChan sync (recurring)
+  - [x] December 2026 — synced upstream master through `6bcbaa26`.

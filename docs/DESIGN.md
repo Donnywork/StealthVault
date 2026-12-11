@@ -1005,6 +1005,11 @@ embedded UI against a disposable vault using each platform's webview.
 
 ### 17.5 Packaging
 
+Release Please assigns the desktop and Chrome packages one semantic version.
+Merging its release PR tags the release commit, creates a draft GitHub release,
+and builds all candidates from that commit. The maintainer verifies and uploads
+the release assets before publication. [Release workflow](../README.md#releases)
+
 No arguments (or double-click) opens the GUI; `svault tui`, `svault
 sign …` run in the terminal; Chrome runs `svault native-host`.
 
