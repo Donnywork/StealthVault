@@ -1,4 +1,4 @@
-# StealthVault website (Hugo + OINK v1.8.0, pinned in go.mod).
+# StealthVault website (Hugo + OINK, pinned in go.mod).
 # English only. The theme's network features (analytics, comments, remote
 # fonts) stay off: nothing is fetched by the browser from third parties.
 
