@@ -11,6 +11,8 @@ This Sepolia prerelease pairs desktop 0.1.1 with StealthVault Wallet 0.1.1 for C
 
 ## Private payments
 
+[Watch the 0.1.1 demo](/docs/guides/stealth-payments/#demo) to see a private ETH and USDC payment from both the sender’s and recipient’s screens.
+
 - Approve a private ETH or USDC payment once. For USDC, the review shows the ETH the recipient receives to cover their network fees. Chrome sends the transfers and posts the payment notice.
 - The Chrome payment screen gives the desktop approval instructions a full row. You can spend from a funded one-time address while your main account’s registration is pending.
 - Scans on rate-limited Sepolia endpoints pause and resume from saved progress.

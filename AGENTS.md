@@ -10,7 +10,7 @@ this repository. Component rules are in `vault/AGENTS.md` and
 | --- | --- | --- |
 | `vault/` | StealthVault desktop app (Go): offline signer, GUI/TUI/CLI, native-messaging host | `make vault` |
 | `walletchan/` | StealthVault Wallet: Chrome extension based on upstream WalletChan (pnpm workspace) | `make extension` |
-| `site/` | Website (Hugo + OINK v1.8.0) | `make site` |
+| `site/` | Website (Hugo + OINK, pinned in `site/go.mod`) | `make site` |
 | `fixtures/envelope/` | Envelope vectors shared by Go and TS tests | `make check` |
 
 Read before changing anything substantial:

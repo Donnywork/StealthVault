@@ -1,4 +1,11 @@
-sections: [hero, steps, capabilities, cards, faq, cta]
+sections:
+  - hero
+  - { type: markdown, key: demo }
+  - steps
+  - capabilities
+  - cards
+  - faq
+  - cta
 
 hero:
   eyebrow: Open source · Ethereum Sepolia testnet
@@ -15,6 +22,13 @@ hero:
     - { label: Get started, url: docs/get-started/, icon: fa-solid fa-rocket, style: primary }
     - { label: Downloads, url: download/, icon: fa-solid fa-download, style: ghost }
     - { label: GitHub, url: 'https://github.com/Donnywork/StealthVault', external: true, icon: fa-brands fa-github, style: ghost }
+
+demo:
+  title: Watch a private payment on Sepolia
+  desc: Follow both sides of a payment, from connecting the Chrome wallet to spending ETH and USDC at one-time addresses.
+  body: |
+    ![StealthVault Wallet and the desktop vault completing private payments on Sepolia](media/stealthvault_0.1.1_demo.mp4)
+    {poster="media/stealthvault_0.1.1_demo.jpg" width="1920" height="1080" caption="StealthVault 0.1.1 · 2 min 55 sec · on-screen instructions, no audio"}
 
 steps:
   eyebrow: How it works

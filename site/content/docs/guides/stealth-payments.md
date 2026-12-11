@@ -4,16 +4,28 @@ description: Register a meta-address, send to one, find incoming payments and sp
 weight: 30
 ---
 
+A stealth payment arrives at a fresh address that your vault can spend from. Follow the steps below with Sepolia test funds, or watch the desktop vault and Chrome wallet side by side.
+
+## Watch the demo {#demo}
+
+![Send, find and spend private ETH and USDC on Sepolia]({{% ref path="/" outputFormat="html" %}}media/stealthvault_0.1.1_demo.mp4)
+{poster="{{% ref path="/" outputFormat="html" %}}media/stealthvault_0.1.1_demo.jpg" width="1920" height="1080" caption="StealthVault 0.1.1 · 2 min 55 sec · on-screen instructions, no audio"}
+
+| Time | In the recording |
+| --- | --- |
+| 0:00 | Install the desktop app and connect the Chrome wallet |
+| 0:44 | Receive and send private ETH |
+| 1:10 | Send USDC with ETH to cover the recipient’s gas |
+| 1:42 | Find incoming payments |
+| 2:07 | Spend from the one-time addresses |
+
 ## Send with one desktop approval
 
 With matching desktop and Chrome builds that support payment approval, select **Send → Send stealth payment**, enter the recipient and amount, and choose **Review private payment → Review payment in StealthVault**. On the desktop, compare the one-time recipient, payment amount and maximum network fee. For USDC, the screen also shows how much test ETH you are giving the recipient to move the tokens later.
 
 Choose **Approve payment** once. Leave the Chrome wallet tab open while it sends each step, checks the included receipt and displays **Payment confirmed**. A token payment includes the ETH funding, USDC transfer and payment notice. If it stops, reopen the saved payment and inspect the completed steps before resuming. A new fee or transaction number may require another review. The original 0.1.0 desktop release uses a separate approval for every step.
 
-
-Stealth payments let someone pay you at a fresh address that your vault can spend from. You choose whether to find the payment in the vault or grant Chrome viewing access. The ideas are explained in
-[How it works](/docs/overview/how-it-works/#stealth); this guide walks through
-the screens. Everything runs on Sepolia.
+You can find incoming payments in the vault or grant Chrome viewing access. See [how stealth payments work](/docs/overview/how-it-works/#stealth).
 
 > [!NOTE]
 > The extension needs a Sepolia RPC URL for stealth features. Set it under
