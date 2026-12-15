@@ -314,7 +314,9 @@ test("store only tag and digest of oversized announcements until the vault ident
   assert.equal(m.metadata, large);
   assert.equal(m.metadataHash, undefined);
   assert.deepEqual(f.receipts, [m.transactionHash]);
-  assert.deepEqual(await finishScanBatch(f.client, p, reply(p), [account], [m]), [m]);
+  const [refreshed] = await finishScanBatch(f.client, p, reply(p), [account], [m]);
+  assert.ok(m.balanceAt && refreshed.balanceAt && refreshed.balanceAt >= m.balanceAt);
+  assert.deepEqual(refreshed, { ...m, balanceAt: refreshed.balanceAt });
   assert.equal(f.receipts.length, 1);
   logs[0] = event(START, 0, stealth, vector.ephemeralPublicKey, (large + "ff") as Hex);
   await assert.rejects(
