@@ -9,6 +9,7 @@ import { assertNonceAvailable } from "../localVault/nonceReservation";
 import { matchedDappAddress } from "./dappAddress";
 import { offlinePaymentRequest, verifyPaymentReply } from "./offlinePayment";
 import { paymentProof } from "./paymentProof";
+import { archiveSend } from "./archiveSend";
 import { runSend } from "./sendExecution";
 import type { StealthSession } from "./session";
 
@@ -51,6 +52,7 @@ export async function sendAction(session: StealthSession, m: Record<string, unkn
       (s) => s.id === id && s.accountId === account.id && s.account === address,
     );
     if (!draft) throw Error("Payment is no longer available for this account");
+    if (m.action === "archiveSend") return archiveSend(session, draft, m.hash);
     if (m.action === "reviseSend") {
       if (typeof m.atomic !== "boolean") throw Error("Invalid payment mode");
       const revised = await reviseSend(session.client(), draft, m.atomic, m.fees as SendInput["fees"]);

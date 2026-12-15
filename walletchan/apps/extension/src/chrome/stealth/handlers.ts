@@ -110,6 +110,7 @@ export async function handleStealthWallet(message: Record<string, unknown>) {
     case "confirmSend":
     case "resumeSend":
     case "pollSend":
+    case "archiveSend":
     case "cancelSend":
     case "dismissSend":
       return sendAction(session, message);

@@ -37,6 +37,7 @@ import {
 import { offlinePaymentRequest } from "../../src/chrome/stealth/offlinePayment";
 import { readSendFunds } from "../../src/chrome/stealth/sendFunds";
 import { estimateFeeTiers } from "../../src/chrome/gas/feeEstimator";
+import { decodeStealthState } from "../../src/chrome/stealth/repository";
 import { runSend } from "../../src/chrome/stealth/sendExecution";
 import { sendAction } from "../../src/chrome/stealth/sendActions";
 import type { StealthSession } from "../../src/chrome/stealth/session";
@@ -597,4 +598,48 @@ test("plain ETH uses 21000 gas only after an empty-code check and successful bou
   assert.equal(parseTransaction(JSON.parse(request.offlineRequest.envelope).params.tx).gas, 21_000n);
   assert.equal(saved.status, "review");
   assert.deepEqual(f.payloads, []);
+});
+
+test("only a missing step past the finalized nonce can leave the queue, preserving partial history", async () => {
+  const f = fixture();
+  const draft = await f.prepare();
+  const hash = numberToHex(99n, { size: 32 });
+  const state = decodeStealthState(undefined);
+  draft.status = "pending";
+  Object.assign(draft.steps[0], { status: "confirmed", hash: numberToHex(98n, { size: 32 }), nonce: 6 });
+  Object.assign(draft.steps[1], { status: "pending", hash, nonce: 7 });
+  state.pendingSends.push(draft);
+  let count = 7;
+  let found = false;
+  let receipt = false;
+  const session = {
+    account: { id: "acc", type: "localVault" }, address: signer.address,
+    current: async () => state,
+    update: async (change: (s: typeof state) => void) => change(state),
+    client: () => ({
+      ...f.api,
+      getTransactionCount: async ({blockTag}: {blockTag:string}) => {
+        assert.equal(blockTag, "finalized");
+        return count;
+      },
+      getTransaction: () => found ? Promise.resolve({hash}) : f.api.getTransaction({hash}),
+      getTransactionReceipt: () => receipt ? Promise.resolve({transactionHash:hash}) : f.api.getTransactionReceipt({hash}),
+    }),
+  } as unknown as StealthSession;
+  const archive = (expected = hash) => sendAction(session, { action:"archiveSend", id:draft.id, hash:expected });
+  await assert.rejects(archive(draft.steps[0].hash), /changed/);
+  await assert.rejects(archive(), /finalized/);
+  count = 8;
+  found = true;
+  await assert.rejects(archive(), /still available/);
+  found = false;
+  receipt = true;
+  await assert.rejects(archive(), /still available/);
+  receipt = false;
+  assert.equal(state.pendingSends.length, 1);
+  await archive();
+  assert.equal(state.pendingSends.length, 0);
+  assert.deepEqual(decodeStealthState(structuredClone(state)).archivedSends, [draft]);
+  await assert.rejects(archive(), /no longer available/);
+  assert.equal(f.payloads.length, 0);
 });

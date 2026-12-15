@@ -96,6 +96,7 @@ export function walletStateView(session: StealthSession) {
         ? { nextBlock: state.cursor.nextBlock, endBlock: state.cursor.endBlock, recent: state.cursor.recent }
         : null,
     matches,
+    archivedSends: state.archivedSends?.filter(s => s.accountId === account.id && s.account === address).map(publicSend),
     pendingSends: state.pendingSends.filter((s) => s.accountId === account.id).map(publicSend),
     withdrawals: state.submissions.filter(sameOwner),
     pendingVaults,

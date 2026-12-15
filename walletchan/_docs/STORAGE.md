@@ -745,3 +745,5 @@ The optional scanner fields `paused` and `issue` preserve per-account pause and 
 
 
 The optional local key `stealthVaultRestartScreen` can contain only `onboarding` or `wallet`. Chrome uses it once to reopen an extension-owned screen after the user restarts to activate native messaging. An absent key is the normal state. The consumer discards unknown values.
+
+Optional `stealthV1.archivedSends` stores the complete journal of interrupted private payments. Missing means empty. These rows no longer occupy the send queue and never count as payment proofs.

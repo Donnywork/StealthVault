@@ -19,6 +19,7 @@ export interface WalletState {
   hasMoreScanBlocks?: boolean;
   scanProgress?: { nextBlock: number; endBlock: number; recent?: { latestBlock: number; floorBlock: number } } | null;
   matches: Match[];
+  archivedSends?: SendPreview[];
   pendingSends: SendPreview[];
   withdrawals: (Submission & { kind: "register" | "withdraw" | "swap" | "approve"; account: string; from: string; metaAddress?: string; transfer?: {asset: import("./model").Asset; amount: string; recipient: string} })[];
   pendingVaults?: VaultRequest[];

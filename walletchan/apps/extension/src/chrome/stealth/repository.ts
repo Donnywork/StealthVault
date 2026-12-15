@@ -53,6 +53,7 @@ export interface StealthState {
   matches: FundedMatch[];
   vaultDrafts: VaultDraft[];
   pendingSends: PreparedSend[];
+  archivedSends?: PreparedSend[];
   submissions: Submission[];
   paymentProofs?: PaymentProof[];
 }
@@ -127,6 +128,13 @@ export function decodeStealthState(raw: unknown): StealthState {
   }
   state.matches.forEach(assertFundedMatch);
   state.pendingSends.forEach(assertSend);
+  if (state.archivedSends !== undefined) {
+    if (!Array.isArray(state.archivedSends)) invalid();
+    for (const row of state.archivedSends) {
+      assertSend(row);
+      if (row.status !== "pending" || !row.steps.some(step => step.status === "pending")) invalid();
+    }
+  }
   for (const draft of state.vaultDrafts) {
     if (
       !draft ||
