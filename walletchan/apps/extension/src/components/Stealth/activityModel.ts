@@ -130,17 +130,19 @@ export function activityRecords(
     )
     .sort((a, b) => b.event!.blockNumber - a.event!.blockNumber || b.event!.logIndex - a.event!.logIndex);
   const steps: ActivityRecord[] = [];
-  for (const send of state.pendingSends.filter((s) => scoped(s.stealthAddress))) {
+  const archived = state.archivedSends ?? [];
+  for (const send of [...state.pendingSends, ...archived].filter((s) => scoped(s.stealthAddress))) {
     for (const step of send.steps) {
       if (!step.hash || tracked.has(step.hash.toLowerCase())) continue;
       tracked.add(step.hash.toLowerCase());
       const tx = saved(step.hash);
+      const missing = archived.includes(send) && step.status === "pending";
       steps.push({
         id: step.hash,
         kind: "transaction",
-        title: paymentStepLabel(step.label),
+        title: (missing ? "Archived · outcome unknown · " : "") + paymentStepLabel(step.label),
         hash: step.hash,
-        status: step.status,
+        status: missing ? "unknown" : step.status,
         timestamp: time(tx),
         feeWei: tx?.feeWei,
       });

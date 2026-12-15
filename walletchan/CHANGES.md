@@ -183,3 +183,7 @@ The Sepolia portfolio fix adds an account-specific token display override throug
 The extension package’s `zip` command produces a fixed-ID release and a folder-based legacy upgrade from the same build. The checked-in public key also identifies the wallet to the desktop. The release declares native access at installation. Source and legacy builds retain their existing manifest and first-use permission prompt. Updated hooks under `apps/extension/` are `package.json`, `src/chrome/localVault/{nativeClient,heartbeat}.ts` and `src/components/Stealth/{DesktopVaultAction,SavedPayment,WalletScanning}.tsx`. The packaging and Chromium pairing scripts live in `scripts/`. Regression coverage includes `tests/localVault/nativeClient.test.ts`. The permission model is documented in `_docs/SECURITY.md`.
 
 The Chrome release packager writes the desktop release version into the manifest, source notice and single stable-ID ZIP. The development Chrome manifest defaults to 0.1.1. The upstream package version still identifies the WalletChan codebase and its bundled dependency notices.
+
+### 2026-12-14 · Recover a private payment after nonce replacement
+
+A user may archive a pending step only after Sepolia’s finalized transaction count exceeds its nonce and both transaction and receipt lookups report the original hash missing. Activity retains the earlier steps and shows the unresolved outcome. Archiving never retries, signs or treats a missing transaction as paid. Updated upstream files include `_docs/IMPLEMENTATION.md`, `_docs/SECURITY.md`, `_docs/STORAGE.md`.

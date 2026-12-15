@@ -1111,3 +1111,7 @@ The installed desktop application and Chrome extension use the same shield icon 
 A restrictive RPC endpoint can require thousands of ten-block reads for a seven-day search. Browser and desktop-assisted discovery share a paced log schedule for these narrow ranges. When a provider returns a quota error, the wallet saves one cooldown for discovery across all accounts using that network configuration. It honors a longer provider Retry-After interval, backs off on repeated limits and resumes from the last saved cursor. Signing and payment submission use their normal RPC paths.
 
 For a desktop account with the Sepolia network enabled, the wallet reads the public ETH balance and pinned test USDC balance at the same block through the user’s configured endpoint. Home uses those quantities in the public asset rows and adds each discovered private address once to the displayed Sepolia totals. The public rows can still be shown when the portfolio index has no testnet coverage. A failed public read leaves private-only amounts explicitly labeled. Test ETH and test USDC have a displayed fiat value of zero.
+
+### Recover a private payment after nonce replacement
+
+A user may archive a pending step only after Sepolia’s finalized transaction count exceeds its nonce and both transaction and receipt lookups report the original hash missing. Activity retains the earlier steps and shows the unresolved outcome. Archiving never retries, signs or treats a missing transaction as paid.

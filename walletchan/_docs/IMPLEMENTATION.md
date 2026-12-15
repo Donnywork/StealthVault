@@ -8446,3 +8446,5 @@ The fresh onboarding flow uses the existing master-gated public-address enrollme
 ### StealthVault grouped private sends
 
 `desktopPayment.ts` asks the native desktop to approve the complete ETH or USDC plan. The extension verifies every signature against its original bytes before invoking the existing ordered send journal. It rechecks each newly requested step against the original vector, publishes only in sequence and waits for receipts. Remaining signatures live only in the current wallet page. Recovery uses saved transaction hashes and an explicit fresh review when needed.
+
+The private payment screen offers an explicit archive action for a missing transaction after nonce replacement. The worker moves the entire journal from pending to archived under the send lock and retains it for Activity.

@@ -3589,3 +3589,5 @@ The desktop-permission restart marker contains a fixed screen choice. The worker
 
 
 Native `signPrivatePayment` authorizes one immutable sequence for one sender on Sepolia. The wallet checks the complete reply before publication, the worker verifies the individual signature again, and the desktop records every signature in one encrypted save. The extension’s terminal mode retains the single-transaction path. A closed tab or changed nonce can require a new review. Anyone who obtains a valid signed transaction can broadcast it, including after an earlier step has reverted.
+
+The wallet-only `archiveSend` action checks the current master session, account, hash, network and finalized nonce. Both lookups must report the transaction missing. A transport error leaves the journal pending.

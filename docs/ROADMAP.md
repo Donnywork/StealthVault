@@ -90,3 +90,7 @@ mobile and desktop in light and dark mode.
 - [ ] Unlock/save benchmarks (1k, 10k records)
 - [ ] Monthly WalletChan sync (recurring)
   - [x] December 2026 — synced upstream master through `6bcbaa26`.
+
+## Reliability follow-ups
+
+- [x] **R1 Recover a private payment after nonce replacement.**
