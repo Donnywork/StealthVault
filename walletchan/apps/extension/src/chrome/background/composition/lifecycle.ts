@@ -1,5 +1,6 @@
 import { registerIdentityPorts } from "../lifecycle/identityPorts";
 import { startBunkerReconciliation } from "../../safeBunker/reconciliation";
+import { migrateDesktopScans } from "../../stealth/repository";
 import { registerBrowserScans } from "../../stealth/browserScanAlarm";
 import { registerVaultHeartbeat } from "../../localVault/heartbeat";
 import { registerStealthRegistrationTracking } from "../../stealth/registrationTracking";
@@ -153,6 +154,7 @@ export function registerBackgroundLifecycle(
     freshInstallThemeId: FRESH_INSTALL_THEME_ID,
     isThemeId,
     migrateFromLegacyStorage,
+    migrateDesktopScans,
     migrateTabAccountStorage,
     getSyncStorage: (keys) => chrome.storage.sync.get(keys),
     setSyncStorage: (values) => chrome.storage.sync.set(values),

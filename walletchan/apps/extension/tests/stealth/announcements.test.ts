@@ -27,8 +27,9 @@ import {
 import type { StealthClient } from "../../src/chrome/stealth/rpc";
 import { RpcResponseError } from "../../src/chrome/network/rpcClient";
 
+import { storeDesktopProfiles, profileId } from "../../src/chrome/localVault/desktopProfiles";
 import { scanAction } from "../../src/chrome/stealth/scanActions";
-import { decodeStealthState, desktopScan, editDesktopScan } from "../../src/chrome/stealth/repository";
+import { decodeStealthState, desktopScan, editDesktopScan, migrateDesktopScans } from "../../src/chrome/stealth/repository";
 import type { StealthSession } from "../../src/chrome/stealth/session";
 
 const runtime = JSON.parse(
@@ -466,4 +467,83 @@ test("desktop scan progress cannot skip another owner's first week or reuse its 
   assert.equal(desktopScan(saved, account).pendingScan, null);
   await assert.rejects(scanAction(session(account), {action:"finishScan", id:batch.id, response:""}), /changed/);
   assert.throws(() => decodeStealthState({...saved, desktopScans:{bad:desktopScan(saved, account)}}));
+});
+
+test("upgrade rewinds an unscoped per-owner batch and preserves unrelated rows", async t => {
+  const head = START + 100_000;
+  const state = decodeStealthState(undefined);
+  const f = fixture([event(head - 5, 0)], head);
+  const batch = await prepareScanBatch(f.client, null, null, null);
+  if ("done" in batch || !batch.rows.length) throw Error("missing batch");
+  const prior = editDesktopScan(state, account);
+  prior.cursor = batch.startCursor;
+  prior.pendingScan = batch;
+  editDesktopScan(state, unknown).checkpoint = head;
+  let saved = structuredClone(state);
+  let writes = 0;
+  const local = {
+    get: async () => ({ stealthV1: structuredClone(saved) }),
+    set: async (items: {stealthV1: typeof state}) => { saved = items.stealthV1; writes++; },
+  };
+  Object.assign(globalThis, {chrome:{storage:{local}}});
+  t.after(() => Reflect.deleteProperty(globalThis, "chrome"));
+  const recovered = decodeStealthState(structuredClone(saved));
+  assert.equal(desktopScan(recovered,account).pendingScan,null);
+  assert.deepEqual(desktopScan(recovered,account).cursor,batch.startCursor);
+  await migrateDesktopScans();
+  await migrateDesktopScans();
+  assert.equal(writes, 1);
+  assert.deepEqual(saved, recovered);
+  assert.equal(desktopScan(saved,unknown).checkpoint, head);
+  const session = { address:account, account:{type:"localVault"}, state:saved, client:()=>f.client,
+    current:async()=>saved, update:async(change:(next:typeof state)=>void)=>change(saved) } as unknown as StealthSession;
+  await scanAction(session,{action:"scan"});
+  const fresh = desktopScan(saved,account).pendingScan!;
+  assert.notEqual(fresh.id,batch.id);
+  assert.equal(fresh.owner,account);
+  assert.deepEqual(fresh.rows,batch.rows);
+  const bad = structuredClone(saved);
+  editDesktopScan(bad,unknown).pendingScan = fresh;
+  assert.throws(()=>decodeStealthState(bad), /Invalid saved Stealth state/);
+  // First pairing cannot prove who checked the earlier blocks. The fresh
+  // search must still include the interrupted batch after a long delay.
+  Object.assign(chrome.storage, { session: { get: async () => ({}), set: async () => {} } });
+  await storeDesktopProfiles({ [account]: "st:eth:" + vector.metaAddress });
+  const restart = desktopScan(saved, account);
+  assert.equal(restart.pendingScan, null);
+  assert.equal(restart.scanMode, "history");
+  assert.equal(restart.startBlock, batch.startCursor.recent!.floorBlock);
+  prior.pendingScan.envelope += " ";
+  assert.throws(()=>decodeStealthState(state), /envelope/);
+});
+
+test("switching the receiving profile of the same owner invalidates only its scan", async t => {
+  const head = START + 100_000;
+  const f = fixture([event(head - 5, 0)], head);
+  let saved = decodeStealthState(undefined);
+  const batch = await prepareScanBatch(f.client, null, null, null, account);
+  if ("done" in batch || !batch.rows.length) throw Error("missing batch");
+  const profile = "st:eth:" + vector.metaAddress;
+  const other = "st:eth:0x" + vector.metaAddress.slice(68) + vector.metaAddress.slice(2,68);
+  Object.assign(editDesktopScan(saved,account), {profileId:profileId(profile),checkpoint:head - 3,cursor:batch.startCursor,pendingScan:batch});
+  editDesktopScan(saved,unknown).checkpoint = head;
+  let writes = 0;
+  const local = {
+    get:async()=>({stealthV1:structuredClone(saved)}),
+    set:async(items:{stealthV1:typeof saved})=>{saved = items.stealthV1;writes++;},
+  };
+  const session = {get:async()=>({}),set:async()=>{}};
+  Object.assign(globalThis,{chrome:{storage:{session,local}}});
+  t.after(()=>Reflect.deleteProperty(globalThis, "chrome"));
+  await storeDesktopProfiles({[account]:profile});
+  assert.equal(writes,0);
+  await storeDesktopProfiles({[account]:other});
+  await storeDesktopProfiles({[account]:other});
+  assert.equal(writes,1);
+  const scan = desktopScan(decodeStealthState(saved),account);
+  assert.equal(scan.profileId,profileId(other));
+  assert.equal(scan.pendingScan,null);
+  assert.equal(scan.cursor,null);
+  assert.equal(scan.checkpoint,null);
+  assert.equal(desktopScan(saved,unknown).checkpoint,head);
 });

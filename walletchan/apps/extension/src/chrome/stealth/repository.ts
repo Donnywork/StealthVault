@@ -65,7 +65,9 @@ export interface StealthState {
   paymentProofs?: PaymentProof[];
 }
 
-type DesktopScan = Pick<StealthState, "scanMode" | "startBlock" | "checkpoint" | "cursor" | "pendingScan">;
+type DesktopScan = Pick<StealthState, "scanMode" | "startBlock" | "checkpoint" | "cursor" | "pendingScan"> & {
+  profileId?: Hex;
+};
 
 export function desktopScan(state: Pick<StealthState, "desktopScans">, address: string): DesktopScan {
   return state.desktopScans?.[address.toLowerCase()] ??
@@ -138,10 +140,16 @@ export function decodeStealthState(raw: unknown): StealthState {
           (scan.scanMode !== undefined && scan.scanMode !== "history") ||
           (scan.startBlock !== null && !validBlock(scan.startBlock)) ||
           (scan.checkpoint !== null && !validBlock(scan.checkpoint))) invalid();
+      if (scan.profileId !== undefined && (typeof scan.profileId !== "string" || !/^0x[0-9a-f]{64}$/.test(scan.profileId))) invalid();
       if (scan.cursor !== null) assertScanCursor(scan.cursor);
       if (scan.pendingScan !== null) {
         assertPendingScan(scan.pendingScan);
-        if (scan.pendingScan.owner?.toLowerCase() !== owner) invalid();
+        if (scan.pendingScan.owner === undefined) {
+          // The intermediate per-owner build still asked the vault to scan all
+          // owners. Repeat the exact range with a new ID and an owner-bound request.
+          scan.cursor = scan.pendingScan.startCursor;
+          scan.pendingScan = null;
+        } else if (scan.pendingScan.owner.toLowerCase() !== owner) invalid();
       }
     }
   }
@@ -189,6 +197,47 @@ export function decodeStealthState(raw: unknown): StealthState {
   assertStealthSubmissions(state.submissions);
   if (state.paymentProofs !== undefined) assertPaymentProofs(state.paymentProofs);
   return state;
+}
+
+// Keep the public profile fingerprint beside scan progress. Importing the
+// same ordinary key in another vault can produce a new receiving profile.
+export async function bindDesktopProfiles(profiles: Record<string, Hex>) {
+  await withStorageLock("local:stealthV1", async () => {
+    const raw = (await chrome.storage.local.get("stealthV1")).stealthV1;
+    if (!raw?.enabled && !raw?.desktopScans) return;
+    if (Object.entries(profiles).every(([owner, id]) => raw.desktopScans?.[owner]?.profileId === id)) return;
+    const state = decodeStealthState(raw);
+    let changed = false;
+    for (const [owner, id] of Object.entries(profiles)) {
+      const scan = editDesktopScan(state, owner);
+      if (scan.profileId === id) continue;
+      // The first pairing also invalidates unverified coverage. If a recent
+      // batch was interrupted, include its original window even after a long
+      // upgrade delay. History searches already have an explicit start.
+      if (!scan.profileId && scan.cursor?.recent) {
+        scan.scanMode = "history";
+        scan.startBlock = scan.cursor.recent.floorBlock;
+      }
+      scan.profileId = id;
+      scan.cursor = null;
+      scan.pendingScan = null;
+      scan.checkpoint = null;
+      changed = true;
+    }
+    if (changed) await chrome.storage.local.set({ stealthV1: state });
+  });
+}
+
+// Run on update even while locked. The same decoder repairs records read
+// before onInstalled fires. Never publish a partially validated state.
+export async function migrateDesktopScans() {
+  await withStorageLock("local:stealthV1", async () => {
+    const raw = (await chrome.storage.local.get("stealthV1")).stealthV1;
+    if (!raw?.desktopScans) return;
+    const before = JSON.stringify(raw.desktopScans);
+    const state = decodeStealthState(raw);
+    if (JSON.stringify(state.desktopScans) !== before) await chrome.storage.local.set({ stealthV1: state });
+  });
 }
 
 export async function readStealthState() {

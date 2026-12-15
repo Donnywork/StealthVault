@@ -198,6 +198,10 @@ The upstream hook in `apps/extension/src/chrome/background/composition/accountRo
 
 Desktop scans keep a separate cursor, pending request and finalized checkpoint for each Sepolia owner. A legacy global checkpoint cannot confirm coverage for any one owner. The first scan after upgrading checks the last seven days again, preserving matches. Restart an older history search from its desired block. Updated upstream files include `_docs/STORAGE.md`, `_docs/IMPLEMENTATION.md`, `_docs/SECURITY.md`.
 
+### 2026-12-14 · Migrate pending desktop scans and bind progress to the public profile
+
+The update hook rewinds validated unscoped batches from #37. A desktop profile change restarts discovery for that owner. Upstream edits are in `apps/extension/src/chrome/background/composition/lifecycle.ts`, `apps/extension/src/chrome/background/lifecycle/installUpdate.ts`, `apps/extension/tests/background/lifecycle/contracts.test.ts`, `_docs/STORAGE.md`, `_docs/IMPLEMENTATION.md` and `_docs/SECURITY.md`.
+
 ### 2026-12-14 · Limit desktop discovery to the selected account
 
 The wallet sends the selected receiving account with each scan request and accepts matches for that account alone. The desktop displays the owner and scans only its profile. Native GUI consent checks the current sharing grant. Upgrade both components together because older desktops reject the new field. Updated upstream files include `_docs/SECURITY.md`, `_docs/IMPLEMENTATION.md`, `_docs/STORAGE.md`.

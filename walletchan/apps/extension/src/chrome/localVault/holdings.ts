@@ -1,6 +1,7 @@
 import { isAddress } from "viem";
 import type { PortfolioToken } from "../portfolio/api";
 import type { StealthState } from "../stealth/repository";
+import { profileId } from "./desktopProfiles";
 import { PINNED_TOKEN } from "../stealth/deployment";
 
 export interface HoldingToken { asset: string; symbol?: string; decimals?: number; ready?: string }
@@ -28,7 +29,7 @@ function baseUnits(text: string, decimals: number) {
   return BigInt(raw) < 2n ** 256n ? raw : undefined;
 }
 
-export function accountHoldings(owner: string, hasProfile: boolean, state: Pick<StealthState, "matches" | "desktopScans" | "viewingScanners">,
+export function accountHoldings(owner: string, profile: string | undefined, state: Pick<StealthState, "matches" | "desktopScans" | "viewingScanners">,
   portfolio: { tokens: PortfolioToken[]; timestamp: number } | null, balanceTimes = false): AccountHoldings {
   const tokens = new Map<string, HoldingToken>();
   for (const row of portfolio?.tokens ?? []) {
@@ -40,7 +41,7 @@ export function accountHoldings(owner: string, hasProfile: boolean, state: Pick<
   }
   const report: AccountHoldings = { tokens: [...tokens.values()] };
   if (report.tokens.length && portfolio) report.portfolioAt = portfolio.timestamp;
-  if (hasProfile) {
+  if (profile) {
     const addresses = new Map<string, PrivateHolding>();
     for (const match of state.matches) {
       if (match.account.toLowerCase() !== owner.toLowerCase()) continue;
@@ -50,7 +51,11 @@ export function accountHoldings(owner: string, hasProfile: boolean, state: Pick<
         balances: match.balances.map(b => ({ asset: b.asset.toLowerCase(), units: b.amount })) });
     }
     const browser = state.viewingScanners?.find(r => r.address.toLowerCase() === owner.toLowerCase());
-    const checkpoint = Math.max(browser?.checkpoint ?? 0, state.desktopScans?.[owner.toLowerCase()]?.checkpoint ?? 0);
+    const desktop = state.desktopScans?.[owner.toLowerCase()];
+    const checkpoint = Math.max(
+      browser?.meta === profile ? browser.checkpoint ?? 0 : 0,
+      desktop?.profileId === profileId(profile) ? desktop.checkpoint ?? 0 : 0,
+    );
     if (checkpoint || addresses.size) report.privateAddresses = [...addresses.values()];
     if (checkpoint) report.scanBlock = checkpoint;
   }

@@ -101,7 +101,10 @@ function VaultScan({ wallet, state }: Props) {
           {state.hasMoreScanBlocks ? "Continue scan" : "Scan now"}
         </Button>
       )}
-      {(batch || state.scanProgress || state.startBlock !== null) && !scanning && (
+      {state.checkpoint !== null && !batch && !scanning && (
+        <Text fontSize="sm" color="fg.secondary">Switched receiving profiles in terminal mode? Start a new scan to include earlier payments.</Text>
+      )}
+      {(batch || state.scanProgress || state.startBlock !== null || state.checkpoint !== null) && !scanning && (
         <Button variant="secondary" isDisabled={wallet.busy} onClick={() => runScan(undefined, "recent")}>
           Start a new 7-day scan
         </Button>
