@@ -75,6 +75,18 @@ Any funded account in the extension can pay a registered recipient.
 1. For a desktop account with a matching wallet version, choose **Review payment in StealthVault**. Check the full recipient, amount, funding and maximum fee, then approve once. Chrome submits each transaction after checking the previous receipt. When the desktop supports only the original signing method, use **Continue with separate approvals**.
 {.steps}
 
+### If a payment stays pending
+
+Open the payment in **Activity** and check which steps have confirmed.
+If another transaction used the same nonce, choose **Was this transaction
+replaced? → Verify nonce and archive**. This option is available in source
+builds after 0.1.1. The wallet checks that a finalized transaction
+used the nonce and that the original transaction and receipt are both missing.
+
+An archived payment stays in Activity with **outcome unknown**. Archiving
+does not undo confirmed steps or send anything. Check those steps and the
+recipient’s balance before deciding whether to make another payment.
+
 ## 4. Find incoming payments {#scan}
 
 Registration and sending a private payment each need one block confirmation. A payment with several steps waits for one successful receipt per step. The receiving address can be used as soon as **Registered** appears. Browser scanning becomes available once the registration block finalizes.
@@ -88,14 +100,28 @@ The unlocked browser wallet checks Sepolia in the background about once a minute
 1. On the recipient account, open **Receive → Scan → Scan now**. The
    extension reads the latest Sepolia block, then scans newest first through up to 7 days. The cutoff uses block timestamps. Only finalized announcements go to StealthVault. Scan again after a recent payment finalizes.
 1. When a batch is ready, check it with the desktop vault. For the terminal, enable **Settings → Security → StealthVault terminal mode** in the extension, then expand **Use the terminal (CLI/TUI)**, copy the scan request, and paste it into `stealth` → `scan`.
-1. The vault checks every announcement against every profile in the file and
-   prints the matches. Nothing is written to the vault. The JSON response is
-   copied to the clipboard.
+1. In source builds after 0.1.1, check the receiving account shown for review.
+   The vault checks only that profile. When connecting directly to the desktop
+   app, share that account with the wallet first. In terminal mode the vault
+   prints the matches and copies the JSON response. The scan leaves the vault
+   file unchanged.
 1. Paste it into **Scan → Response from StealthVault** and choose **Apply
    matches**. Found addresses appear under **Assets → Stealth addresses**.
 {.steps}
 
 Use **Pause scan** to stop after the current batch. **Continue scan** resumes where you left off. A new scan after completion checks newer blocks. To find an older payment, open **Search older payments** and choose **Search from block** or **Search full history**.
+
+**Upgrading from 0.1.1** — Update both components together. Older desktops
+reject the new receiving-account field. The first scan checks the last seven
+days again for each account and preserves payments already found. Restart any
+older search from its original block. Later scans remember each account’s
+progress separately.
+
+**Checking a balance** — In current source builds, **Balance checked** under
+a stealth address shows the last successful balance read. A recent scan can
+still show an older balance. Rechecking an announcement refreshes that
+address. With browser scanning enabled, an idle scan checks one address at a
+time, starting with the oldest balance at least five minutes old.
 
 If nothing matches, compare the one-time address on the sender's payment with
 the `stealthAddress` values in the request, and make sure you opened the vault

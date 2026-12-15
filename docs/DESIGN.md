@@ -1,6 +1,11 @@
-# LocalVault — Architecture and Design
+# StealthVault — Architecture and Design
 
-> Sections 1–16 describe the LocalVault code imported into `vault/` from
+For the current desktop and wallet behaviour, start with [§17](#17-target-architecture-desktop-gui-cli-and-native-messaging).
+The [envelope](../vault/docs/ENVELOPE.md) and [file format](../vault/docs/VAULT_FORMAT.md)
+specify the interfaces. Historical paths, protocol names and snapshots below
+explain compatibility with the original signer.
+
+> Sections 1–16 are based on the LocalVault code imported into `vault/` from
 > `Donnywork/localvault` at **`7859bb2`** (2026-12-02), version `0.0.5-sa1`;
 > paths in them are relative to `vault/`. Commits since `a780866`:
 >
@@ -26,14 +31,14 @@
 
 ## 1. Purpose and scope
 
-LocalVault is an **offline** Ethereum signing vault in Go. Spending keys and signing stay in the vault. A registered account can separately grant the extension viewing access for payment discovery (§17.2).
+StealthVault is an **offline** Ethereum signing vault in Go. Spending keys and signing stay in the vault. A registered account can separately grant the extension viewing access for payment discovery (§17.2).
 
-- **WalletChan** (browser extension) builds an *unsigned* transaction and
-  wraps it in a JSON **envelope** for the user to copy.
-- **LocalVault** decodes the transaction bytes itself, shows a review derived
+- **StealthVault Wallet** (based on WalletChan) builds an *unsigned* transaction and
+  sends it as a JSON **envelope** over native messaging or by copy and paste.
+- **StealthVault** decodes the transaction bytes itself, shows a review derived
   only from those bytes, enforces a fixed policy plus the user's fee limits,
-  and signs only after the user types a fresh random code on `/dev/tty`.
-- WalletChan verifies the signed response and broadcasts it.
+  and signs only after local approval. Terminal signing requires a fresh code.
+- The browser wallet verifies the signed response and broadcasts it.
 
 > The browser reads the chain. The vault approves and signs payments.
 
@@ -54,10 +59,10 @@ LocalVault is an **offline** Ethereum signing vault in Go. Spending keys and sig
 ```mermaid
 flowchart LR
   subgraph U["Untrusted"]
-    WC["WalletChan · browser · RPC · dapp"]
+    WC["StealthVault Wallet · browser · RPC · dapp"]
     IN["clipboard · pipes · files · argv"]
   end
-  subgraph T["Trusted: LocalVault"]
+  subgraph T["Trusted: StealthVault"]
     P["envelope parser"] --> S["signer: decode + policy"] --> R["review"]
     TTY["terminal (/dev/tty): password + approval"]
     V[("encrypted vault file<br/>keys · profiles · history")]
@@ -101,14 +106,14 @@ authority of an EOA key.
 
 ---
 
-## 3. Data flow (copy-paste, today)
+## 3. Terminal signing by copy and paste
 
 ```mermaid
 sequenceDiagram
   autonumber
-  participant W as WalletChan
+  participant W as StealthVault Wallet
   participant U as User
-  participant L as LocalVault (CLI or TUI sign)
+  participant L as StealthVault (CLI or TUI sign)
   participant V as Vault file
   W->>W: build unsigned 0x02 tx, wrap in v1 envelope
   W-->>U: copy envelope
@@ -372,8 +377,9 @@ self-recovered before release; cached for the session, not stored in history.
   vectors from the public SDK (`internal/stealth/testdata/sdk_vectors.json`).
 - Registration, private payments and transfers from private addresses confirm on the first canonical Sepolia block containing the transaction. The wallet checks the signed transaction hash, receipt outcome and block hash. Ordered private payments verify their expected transfer and announcement events before advancing. Receive reads the current registry entry. The separate viewing-key grant requires the finalized registry entry. Registration and private-address spending reserve their actual Sepolia sender independently. While a signed request is pending, its address and nonce keep their recovery record. An already-funded one-time address with a different sender can still make a separately verified transfer. Receive tracks the owner’s registration, and each private address shows its own pending request.
 - The extension’s default Sepolia scan reads the live chain tip and walks toward older blocks, down to the first timestamp within the preceding 7 days or the last completed finalized checkpoint plus one, whichever is newer. Only finalized announcements are matched, either locally in the opted-in extension or through vault review. The next scan rechecks the unfinalized tail. A paused scan retains its range and log position. Full history and an explicit starting block are available under **Search older payments**.
-- Scanning checks every announcement against every profile; an address
-  matching two owners is an error. Nothing is written to the vault.
+- Current scan requests select one profile by receiving account. Legacy requests
+  without an owner can match across profiles. A native GUI response includes
+  only accounts shared at approval. Scanning leaves the vault unchanged.
 - A non-empty batch in a vault with no stealth profiles is refused with a
   hint to open the vault holding the recipient's profile. A batch with no
   matches explains how to compare the pasted `stealthAddress` with the
@@ -694,13 +700,11 @@ Ordered by value for effort; none adds a layer.
 | Platforms | Windows, macOS, Linux |
 | Names | Desktop app **StealthVault**, binary `svault`; extension **StealthVault Wallet** (based on WalletChan); repo folder `vault/`. Internal identifiers stay unchanged (see below) |
 
-**Renaming rule.** User-facing names change: app and binary (`svault`, short
-to type; `sv` was rejected because runit installs `/usr/bin/sv`), window
-titles, docs, `SVAULT_FILE` (replacing `LOCALVAULT_FILE`), config
-directory `<UserConfigDir>/StealthVault/`, native-messaging host
-`com.donnywork.stealthvault`. Identifiers stored on disk or in extension
-storage do **not** change, because renaming them would break existing vaults
-and accounts: file magic `LVVAULT\0`/`LVKEYEX\0`, HKDF info and AAD labels
+**Names and compatibility.** The CLI uses `svault`, the vault file override
+is `SVAULT_FILE` and the native host is `com.donnywork.stealthvault`.
+The default file remains `<UserConfigDir>/LocalVault/personal.lvault`.
+Moving it to `StealthVault/` requires a separate migration (M2).
+Existing files and accounts depend on stable identifiers including the file magic `LVVAULT\0`/`LVKEYEX\0`, HKDF info and AAD labels
 (`localvault/...`), the `.lvault` extension, the `/tmp/.localvault-name-v1-`
 reservation prefix, and the extension's `type: "localVault"` account records.
 Go package and TS module names also stay until a refactor has another reason
@@ -718,7 +722,7 @@ The offline app is **StealthVault** and the browser extension is **StealthVault 
 
 Native messaging is not a port: Chrome starts the host from a per-user
 manifest, only for extension IDs in `allowed_origins`
-(`chrome-extension://<WalletChan ID>/`), and talks over stdin/stdout with
+(`chrome-extension://<wallet extension ID>/`), and talks over stdin/stdout with
 4-byte length-prefixed JSON (host → extension ≤ 1 MB).
 
 ### 17.2 Runtime
@@ -727,7 +731,7 @@ manifest, only for extension IDs in `allowed_origins`
 flowchart LR
   RPC["Ethereum RPC<br/>(internet)"]
   subgraph CH["Chrome"]
-    WC["WalletChan extension"]
+    WC["StealthVault Wallet"]
   end
   NH["svault native-host<br/>relay: no keys, never opens the vault"]
   subgraph APP["svault process that owns the unlocked vault"]
@@ -754,7 +758,7 @@ flowchart LR
 ```mermaid
 sequenceDiagram
   autonumber
-  participant W as WalletChan
+  participant W as StealthVault Wallet
   participant H as native-host relay
   participant A as StealthVault app
   actor U as User
@@ -1130,4 +1134,4 @@ A repeated announcement refreshes the address’s balances without duplicating t
 
 ### Verify release provenance and historical Chrome upgrades
 
-The release wallet takes its version from the desktop release manifest or an explicit build version. CI checks the source revision, rebuilds the ZIP and compares hashes on the same runner. Chromium loads the checksum-pinned 0.1.0 and 0.1.1 assets in disposable profiles. Only 0.1.1 has the stable Chrome ID for an in-place update.
+The release wallet takes its version from the desktop release manifest or an explicit build version. CI checks the source revision, rebuilds the ZIP and compares hashes on the same runner. Chromium loads the checksum-pinned 0.1.0 and 0.1.1 assets in disposable profiles. Of these two releases, only 0.1.1 has the stable Chrome ID for an in-place update.

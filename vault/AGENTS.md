@@ -1,6 +1,6 @@
-# LocalVault
+# StealthVault
 
-LocalVault is the offline Go signer for Sepolia ETH transfers and SA1 stealth profiles. Stealth gas ceilings (`internal/signer/gas_policy.go`) are measured on Sepolia: from `walletchan/`, run `node --env-file=.env.local apps/extension/scripts/sa1-spike.mjs simulate > gas.json`, then `node apps/extension/scripts/sa1-gas-policy.mjs gas.json --write`. Build both
+StealthVault is the offline Go signer for Sepolia ETH transfers and SA1 stealth profiles. Stealth gas ceilings (`internal/signer/gas_policy.go`) are measured on Sepolia: from `walletchan/`, run `node --env-file=.env.local apps/extension/scripts/sa1-spike.mjs simulate > gas.json`, then `node apps/extension/scripts/sa1-gas-policy.mjs gas.json --write`. Build both
 tools with `make build` or `make build OUT_DIR=path`. Run `make fmt` to format and `make check`
 to run the same checks as CI from this directory.
 `go run ./cmd/lvtool` provides the request and verification helper's usage.

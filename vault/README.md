@@ -1,11 +1,10 @@
-# LocalVault
+# StealthVault
 
-A standalone, offline Ethereum signing vault written in Go. It keeps
-private keys and signing outside the browser: WalletChan builds an unsigned
-transaction, LocalVault decodes it independently, shows the real
-recipient, amount, network and fees, and requires a fresh approval code for each
-signature. You can unlock once for a terminal session. WalletChan verifies and
-broadcasts the result.
+StealthVault is an offline Ethereum signer written in Go. StealthVault Wallet
+prepares unsigned transactions in Chrome. The desktop app decodes the bytes
+and displays the recipient, amount, network and fees for your approval.
+Only the vault holds spending keys for desktop accounts. The wallet checks
+the signed response before broadcasting.
 
 > Signs Sepolia transactions only; use fresh testnet keys. Step-by-step
 > guides are on the website: [first Sepolia transfer](https://donnywork.github.io/StealthVault/docs/get-started/first-transfer/)
@@ -77,7 +76,7 @@ set `GOFLAGS=-tags=gtk3`.
 
 ### Development checks
 
-From the LocalVault repository, use Make, Go, a C compiler for the race
+From the `vault/` directory, use Make, Go, a C compiler for the race
 detector, and Python 3.9+ with `pip`. Go uses `gofmt`. Ruff formats Python
 and checks imports, common bugs and function complexity. The first format
 or lint check installs the pinned Ruff release under `.tools/`.
@@ -95,7 +94,7 @@ release binaries, and opens and quits the TUI through the launcher. Use `make fm
 for just the tests. The terminal tests create their own temporary vaults
 and require access to a controlling terminal.
 
-LocalVault can send a Sepolia stealth payment to a meta-address and scan for payments to its own profiles. For outgoing payments, use **Send** in WalletChan, then **sign** in LocalVault for each transfer and its announcement. A matched address can also approve ETH/USDC swaps and sign personal messages offline. Follow a payment from public registration and sender lookup through spending in the [stealth payments guide](https://donnywork.github.io/StealthVault/docs/guides/stealth-payments/).
+StealthVault can sign Sepolia private payments and scan for payments to the selected receiving account. Choose **Review payment in StealthVault** to review all steps together. Terminal signing uses separate approvals. A matched address can also approve ETH/USDC swaps and sign personal messages offline. Follow a payment from public registration and sender lookup through spending in the [stealth payments guide](https://donnywork.github.io/StealthVault/docs/guides/stealth-payments/).
 
 ## Commands
 
@@ -124,7 +123,7 @@ Support` on macOS, `$XDG_CONFIG_HOME` or `~/.config` on Linux).
 CLI signing requests can come from a file, from piped stdin, or from an interactive
 paste. Approval and passwords are **always** read from the terminal
 (`/dev/tty`). For the macOS clipboard command below, prepare the command in the
-shell first, copy the request from WalletChan, then press Enter in the shell.
+shell first, copy the request from StealthVault Wallet, then press Enter in the shell.
 
 ```sh
 pbpaste | svault sign -o response.json && pbcopy < response.json
@@ -150,12 +149,12 @@ exit. `unlock` prompts for the vault password. `accounts` lists the addresses
 once the vault is unlocked.
 If the selected file is missing, the TUI shows `Creating new vault`. Choose `unlock` and confirm a new password to save the empty vault. You can quit with `q` and return later to add the first account with `new` or `import`.
 
-1. Copy the request from WalletChan. Choose `sign`, paste the one-line JSON,
+1. Copy the request from StealthVault Wallet. Choose `sign`, paste the one-line JSON,
    and press Enter. To go back, press Enter with the paste field empty. Check the full addresses, amount, fees and maximum cost.
 2. Type the displayed code to approve, or press Enter to reject. Each request
-   has its own review. WalletChan still needs the signed response to send it.
-3. After signing, paste into WalletChan’s signed-response box before copying
-   anything else. LocalVault prints the JSON and, in a local macOS session,
+   has its own review. StealthVault Wallet still needs the signed response to send it.
+3. After signing, paste into StealthVault Wallet’s signed-response box before copying
+   anything else. StealthVault prints the JSON and, in a local macOS session,
    reports `Copied to clipboard` after reading back the same text from the macOS pasteboard. On Linux, over
    SSH, in tmux or screen, or when the native clipboard is unavailable, it
    asks the terminal to copy using OSC 52. If you see `Clipboard copy requested`,
@@ -193,12 +192,12 @@ time, sender, recipient, amount, nonce and transaction hash. Enter its number
 to review the approved fees and use `show`, `copy` or `save` to recover the
 original response. Press Enter in the detail view to return to the same
 history page, then Enter again to leave history. Use `next` for older entries.
-`dismiss` only clears the current menu response. WalletChan checks that a recovered response matches the
-pending request. Check WalletChan **Activity** for submission and confirmation.
-WalletChan keeps unresolved LocalVault submissions when you clear transaction
+`dismiss` only clears the current menu response. StealthVault Wallet checks that a recovered response matches the
+pending request. Check StealthVault Wallet **Activity** for submission and confirmation.
+The wallet keeps unresolved desktop submissions when you clear transaction
 history so it can continue tracking the receipt and reserve the nonce.
 
-Both signing interfaces unlock the selected file before review. Each approved transaction saves its request, exact response bytes, signing time and effective policy in that file before delivery. A failed output write leaves the response recoverable. If LocalVault reports uncertain durability, reopen **Transaction history** and look for the reported request ID and hash before signing again. Personal messages support Show, Copy and Save while their session response is cached. Stealth scans are read-only.
+Both signing interfaces unlock the selected file before review. Each approved transaction saves its request, exact response bytes, signing time and effective policy in that file before delivery. A failed output write leaves the response recoverable. If StealthVault reports uncertain durability, reopen **Transaction history** and look for the reported request ID and hash before signing again. Personal messages support Show, Copy and Save while their session response is cached. Stealth scans are read-only.
 
 Use `clear` on any history page, or use the CLI. The preview shows the full path, cutoff with local time and offset, and counts across all accounts. Empty Enter cancels. A record at the cutoff survives. A clear preserves the IDs of surviving records and the next signature receives a new ID.
 
@@ -238,7 +237,7 @@ At file prompts, enter an absolute or relative path or paste the quoted path fro
 
 ## Gas and fee limits
 
-WalletChan chooses the gas limit and fees. You pick Slow / Normal / Fast /
+StealthVault Wallet chooses the gas limit and fees. You pick Slow / Normal / Fast /
 Custom there as usual. The vault shows the resulting values and refuses
 any request above your limits.
 
@@ -249,7 +248,7 @@ than gas limit × max fee per gas. The review shows that worst case as
 `Max network fee`, and `Max total cost` adds the amount.
 
 A transfer to another already-funded address without code typically estimates
-at 21 000 gas. WalletChan adds 20 %, giving a limit of 25 200. The first ETH
+at 21 000 gas. StealthVault Wallet adds 20 %, giving a limit of 25 200. The first ETH
 transfer to a new Sepolia address also pays to create the recipient account.
 For example, a first-funding estimate of 207 391 produces a limit of 248 869.
 Recipient code or a custom limit can also raise the gas limit. The offline
@@ -276,9 +275,9 @@ These violations stop signing before approval. Standalone `inspect` uses built-i
 
 The vault file contains account keys, stealth profiles, settings and Transaction history. Its inclusive size limit is 134,217,728 bytes. If a save would exceed the limit, clear older transactions and retry. The previous file stays usable. The vault password wraps a random 256-bit master key using scrypt and AES-GCM. Each save encrypts the complete snapshot with a fresh nonce. The format and a small test vector are documented in the [file format reference](docs/VAULT_FORMAT.md).
 
-Vault files and staged snapshots have mode `0600`. First-time setup reserves the selected filename while you enter a password. Other vaults, response files and key exports can use the same folder. Setup uses an empty lock file in `/tmp` for each name. Names differing only by case or equivalent Unicode spelling share a reservation. A competing session for the same file sees `Vault is in use`. Use `lock` or quit to release it. Cancelling setup leaves any newly created folders available for reuse. Each saved vault is locked across atomic replacement, and each independent copy has its own lock. If you restore a different snapshot over an unlocked file, LocalVault refuses the next save and asks you to reopen it.
+Vault files and staged snapshots have mode `0600`. First-time setup reserves the selected filename while you enter a password. Other vaults, response files and key exports can use the same folder. Setup uses an empty lock file in `/tmp` for each name. Names differing only by case or equivalent Unicode spelling share a reservation. A competing session for the same file sees `Vault is in use`. Use `lock` or quit to release it. Cancelling setup leaves any newly created folders available for reuse. Each saved vault is locked across atomic replacement, and each independent copy has its own lock. If you restore a different snapshot over an unlocked file, StealthVault refuses the next save and asks you to reopen it.
 
-**Export one account.** `svault export ADDRESS FILE` writes a versioned LocalVault single-key export under a separate password. Use `-format v3` for standard Web3 Secret Storage exchange with geth or Foundry. Import either format with `svault import FILE`. Use trusted Web3 exports because the source file specifies the cost of deriving its decryption key. A single-key export contains the ordinary account key. To move a stealth profile and its history, copy the full vault.
+**Export one account.** `svault export ADDRESS FILE` writes a versioned StealthVault single-key export under a separate password. Use `-format v3` for standard Web3 Secret Storage exchange with geth or Foundry. Import either format with `svault import FILE`. Use trusted Web3 exports because the source file specifies the cost of deriving its decryption key. A single-key export contains the ordinary account key. To move a stealth profile and its history, copy the full vault.
 
 Earlier native single-key exports and one-account directory vaults share an ambiguous encoding. To transfer an ordinary key from those releases, open the original vault with its original binary and export with `-format v3`. Keep that release and its files to access earlier history and profiles.
 
@@ -357,7 +356,7 @@ docs/VAULT_FORMAT.md    vault file format (normative)
 - Unsupported transactions (calldata, contract creation, access lists,
   non-Sepolia chains, non-1559 types) are refused, not signed blindly.
 - The vault cannot see chain state. It cannot verify the nonce, balances or
-  whether the recipient is a contract. WalletChan must re-check chain and
+  whether the recipient is a contract. StealthVault Wallet must re-check chain and
   nonce before broadcasting.
 - An ordinary EOA key has unrestricted authority, and moving it out of the
   browser does not change that. A compromised OS can still capture
@@ -367,6 +366,6 @@ In the paired workspace, see §7 of `../localvault_project_plan.md` for the full
 
 ## License
 
-LocalVault is licensed under [GPL-3.0-only](LICENSE). Linked dependencies are
+StealthVault is licensed under [GPL-3.0-only](LICENSE). Linked dependencies are
 LGPL-3.0 (go-ethereum library packages), BSD-3-Clause, MIT and Apache-2.0,
 all compatible with GPL-3.0.

@@ -61,6 +61,31 @@ For the ready-to-use extension ZIP, follow the [Chrome installation steps](/down
 > `make vault` runs the vault's formatting, lint, race tests and terminal
 > tests; `make extension` type-checks the extension and runs its tests.
 
+## Build a release ZIP {#release-zip}
+
+For releases that use the current packaging workflow, start from a clean
+checkout of the exact release commit. Follow the Node and pnpm setup above,
+then run these commands from `walletchan/`.
+
+```bash
+pnpm zip
+ls apps/extension/zip/StealthVault-Wallet-Chrome-Extension-*.zip
+```
+
+The default version comes from the repository’s `.release-please-manifest.json`.
+The ZIP uses the release ID. The unpacked development build uses a folder ID
+and has separate storage. Before comparing two builds, use the same source
+commit, toolchain and platform. Check the version in `manifest.json` and the
+commit in `SOURCE_CODE.txt` inside the ZIP. CI builds twice on the same runner
+and compares SHA-256 digests.
+
+**Historical exception for 0.1.1** — The published Chrome ZIP identifies
+[`ac4babd2`](https://github.com/Donnywork/StealthVault/tree/ac4babd2ebfb7b5c2517b2a942afa04fe358ed2d/walletchan)
+as its source. Running the original packaging script at that tag keeps
+the upstream version `4.4.0`. The published ZIP reports `0.1.1`. Use the
+[published checksum](/release/vault-0.1.1/) to verify that historical download.
+The current build procedure applies to subsequent releases.
+
 ## macOS build settings
 
 The standard `make -C vault build` command applies the macOS settings automatically. It builds both `svault` and `lvtool`. The native release target, `make -C vault release-gui`, uses the same settings, as do the race suite in `make vault` and the native UI check in `make -C vault test-window`. Direct `go build` and `go test` invocations bypass these Makefile settings.

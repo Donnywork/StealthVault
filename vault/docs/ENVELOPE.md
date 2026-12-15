@@ -1,13 +1,12 @@
-# LocalVault envelope, version 1
+# StealthVault envelope, version 1
 
-The envelope is the only contract between WalletChan (the `localVault`
-account) and the LocalVault vault. The same JSON is moved by copy-paste
-(M0–M2) and later carried unchanged as the Native Messaging message body
-(M3). Reference implementation: [`internal/envelope`](../internal/envelope)
+The envelope connects StealthVault Wallet (account type `localVault`)
+to the desktop vault. The wallet sends JSON through the clipboard or native messaging.
+Reference implementation: [`internal/envelope`](../internal/envelope)
 (syntax) and [`internal/signer`](../internal/signer) (transaction semantics
 and response verification).
 
-The Go CLI and WalletChan use v1 for copy-paste `signTransaction`. The unlocked TUI also accepts `stealthScan` in its Stealth menu. `ping`, `getAccounts` and
+The Go CLI and StealthVault Wallet use v1 for copy-paste `signTransaction`. The unlocked TUI also accepts `stealthScan` in its Stealth menu. `ping`, `getAccounts` and
 error responses over native messaging are specified in
 [Native messaging (M3)](#native-messaging-m3). The Go native host forwards these methods to the listening desktop or TUI.
 Test vectors are in
@@ -36,7 +35,7 @@ Test vectors are in
 | Member | Type | Rule |
 | --- | --- | --- |
 | `v` | number | Must be `1`. |
-| `id` | string | 1–64 characters of `[A-Za-z0-9_-]`. WalletChan uses a 32-character hex request ID. Injected dapp message IDs also bind the wallet session and pending site request. The response echoes the ID. |
+| `id` | string | 1–64 characters of `[A-Za-z0-9_-]`. StealthVault Wallet uses a 32-character hex request ID. Injected dapp message IDs also bind the wallet session and pending site request. The response echoes the ID. |
 
 ## `signTransaction` request
 
@@ -77,8 +76,8 @@ signs only if all of these hold, and otherwise fails closed:
 - `maxPriorityFeePerGas ≤ maxFeePerGas`;
 - `nonce < 2^64 − 1` (EIP-2681), all integers ≤ 256 bits.
 
-WalletChan supplies the reviewed gas limit and fees. For example, a 21 000
-estimate with a 20 % buffer gives 25 200 gas. With the defaults, WalletChan's
+StealthVault Wallet supplies the reviewed gas limit and fees. For example, a 21 000
+estimate with a 20 % buffer gives 25 200 gas. With the defaults, StealthVault Wallet's
 200 000-gas fallback (used when estimation fails) is refused.
 
 A zero value, the zero address or a self-transfer are allowed but shown as
@@ -86,7 +85,7 @@ warnings for ordinary ETH transfers.
 
 ### Sepolia stealth operations
 
-For an outbound payment, the vault decodes every step, checks each transaction against the user's limits, and verifies increasing nonces. The announcement must call the pinned Sepolia announcer with scheme 1, zero ETH value, a compressed public key, and canonical metadata matching the funded address, asset and amount. The terminal displays the one-time destination, the current step, and maximum fees across the plan. WalletChan derives the destination from the recipient's meta-address. The vault verifies agreement between the transfer and the announcement. Each step requires its own approval.
+For an outbound payment, the vault decodes every step, checks each transaction against the user's limits, and verifies increasing nonces. The announcement must call the pinned Sepolia announcer with scheme 1, zero ETH value, a compressed public key, and canonical metadata matching the funded address, asset and amount. The terminal displays the one-time destination, the current step, and maximum fees across the plan. StealthVault Wallet derives the destination from the recipient's meta-address. The vault verifies agreement between the transfer and the announcement. Each `signTransaction` step requires its own approval. See [native desktop private payment](#native-desktop-private-payment) for a combined review.
 
 The unlocked vault independently derives the signing address from the owner and ephemeral key. Registration and transfers use the measured operation limits in `internal/signer/gas_policy.go`. Every transaction also has to pass the configured gas and fee limits.
 
@@ -109,9 +108,9 @@ The unlocked vault independently derives the signing address from the owner and 
 
 ### `personal_sign` request and response
 
-The unlocked terminal's `sign` action and the `svault sign` command accept a v1 envelope with method `personal_sign`. Its params contain `chainId` 11155111, the signing address in `from`, the same `stealth` object as a transaction and `message` containing 1–4,096 UTF-8 bytes encoded as 0x-prefixed hex. LocalVault verifies ownership, shows the message with terminal controls escaped, and requires interactive confirmation. The signature uses the EIP-191 personal-message prefix and byte length. Its cryptographic scope is independent of chain ID.
+The unlocked terminal's `sign` action and the `svault sign` command accept a v1 envelope with method `personal_sign`. Its params contain `chainId` 11155111, the signing address in `from`, the same `stealth` object as a transaction and `message` containing 1–4,096 UTF-8 bytes encoded as 0x-prefixed hex. StealthVault verifies ownership, shows the message with terminal controls escaped, and requires interactive confirmation. The signature uses the EIP-191 personal-message prefix and byte length. Its cryptographic scope is independent of chain ID.
 
-The reply carries the original `v` and `id` and `result.signature` with 65 bytes and recovery ID 27 or 28. WalletChan recovers the expected signing address from the exact message bytes before returning the signature. Transaction history remains reserved for transactions. The unlocked terminal offers `copy`, `show` and `save` for the last message response.
+The reply carries the original `v` and `id` and `result.signature` with 65 bytes and recovery ID 27 or 28. StealthVault Wallet recovers the expected signing address from the exact message bytes before returning the signature. Transaction history remains reserved for transactions. The unlocked terminal offers `copy`, `show` and `save` for the last message response.
 
 ### `stealthScan` request and response
 
@@ -119,16 +118,17 @@ In the unlocked TUI choose **stealth**, then **scan**. Paste one envelope.
 Current wallets set `params.account` to the selected 20-byte receiving account.
 The vault checks only that profile using the view tag and derived address.
 A missing profile fails the request. Native GUI approval also requires the
-account to be shared at release. The extension accepts only that owner in the
+account to be shared when the user approves the scan. The extension accepts only that owner in the
 reply. Update the desktop and extension together. Older desktops reject the
 new field. Legacy requests without an account check all profiles, with native
-GUI responses restricted to shared accounts. It returns only public account and stealth address pairs.
+GUI responses restricted to shared accounts. The vault returns only public
+account and stealth address pairs.
 A vault with no stealth profiles refuses a non-empty batch and produces no
 response; an empty batch still returns `{"matches":[]}`.
 A scan leaves Transaction history and vault storage untouched.
 
 ```json
-{"v":1,"id":"scan1","method":"stealthScan","params":{"chainId":11155111,"announcements":[{"stealthAddress":"0x1111111111111111111111111111111111111111","ephemeralPubKey":"0x0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798","viewTag":0}]}}
+{"v":1,"id":"owner","method":"stealthScan","params":{"chainId":11155111,"account":"0x1111111111111111111111111111111111111111","announcements":[{"stealthAddress":"0x2222222222222222222222222222222222222222","ephemeralPubKey":"0x0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798","viewTag":2}]}}
 ```
 
 `announcements` contains 0–150 entries and the envelope as a whole fits the
@@ -137,12 +137,12 @@ point, the address a 20-byte hex address, and the view tag a JSON integer
 from 0 to 255. Empty results use an empty array.
 
 ```json
-{"v":1,"id":"scan1","result":{"matches":[]}}
+{"v":1,"id":"owner","result":{"matches":[]}}
 ```
 
 Each match has exactly two string fields, `account` and `stealthAddress`.
-Use a matching request ID and bind every result to an address in the requested
-batch before advancing the scan checkpoint.
+Require a matching request ID, the selected account and a stealth address in
+the requested batch before advancing that account’s scan checkpoint.
 
 ## Signing success response
 
@@ -163,7 +163,7 @@ batch before advancing the scan checkpoint.
 
 Exactly one of `result` and `error` is present. `code` and `message` are
 strings. The CLI emits no response when the user rejects a request.
-WalletChan treats an error response as a failed request. Over native
+StealthVault Wallet treats an error response as a failed request. Over native
 messaging the vault returns errors with the codes in
 [Error codes](#error-codes).
 
@@ -258,9 +258,9 @@ request. `message` is plain English text of at most 500 characters for the
 user. It may echo request values, so the extension renders it as text, never
 as HTML.
 
-## Verifying a response (WalletChan side)
+## Verifying a response (StealthVault Wallet side)
 
-WalletChan must accept a response only if **all** of the following hold
+StealthVault Wallet must accept a response only if **all** of the following hold
 (reference: `signer.VerifyResponse`, CLI: `lvtool verify`):
 
 1. The pasted response has the v1 success shape and its `id` equals the stored request's `id`.
@@ -271,14 +271,14 @@ WalletChan must accept a response only if **all** of the following hold
 4. The sender recovered from the signature (low-S enforced) equals `from`.
 5. `hash` equals `keccak256(signedTx)`.
 
-Before broadcasting, WalletChan re-checks the RPC chain ID, the account's
+Before broadcasting, StealthVault Wallet re-checks the RPC chain ID, the account's
 pending nonce, local nonce reservations and authorization for the pending
 request. The response must belong to a request prepared in the same master
 session. `walletchan/apps/extension/tests/localVault/transactionExecution.test.ts`
 covers clearing history during a broadcast.
 
 The two JSON readers differ. Go caps raw input and rejects duplicate keys
-and non-integer number spellings. WalletChan receives text from the paste
+and non-integer number spellings. StealthVault Wallet receives text from the paste
 field, trims it, caps its UTF-8 size at 32 KiB and uses `JSON.parse`. It
 checks the resulting fields and values. It cannot detect duplicate keys or
 distinguish `1.0` from `1` after parsing. Every successful response still

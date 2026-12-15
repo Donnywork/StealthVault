@@ -22,7 +22,7 @@ Follow the [build guide](site/content/docs/get-started/build.md) for prerequisit
 
 ```sh
 make vault       # Desktop checks
-make extension   # Chrome wallet typecheck and integration tests
+make extension   # Chrome wallet lint, typecheck and integration tests
 make site        # Production documentation build
 make check       # All three
 ```
@@ -47,6 +47,8 @@ For a generic WalletChan fix, start a branch from upstream `master` in a checkou
 
 Release Please proposes one version for the desktop packages and Chrome ZIP. A fix or performance improvement bumps the patch, a compatible feature bumps the minor version, and a breaking change bumps the major version, including before 1.0.
 
-When the maintainer merges the release PR, the **Release** workflow creates the `vault-vX.Y.Z` tag, opens a draft release and builds both packages from that revision. Download the artifacts from the workflow run. If a build fails, rerun its failed jobs. To rebuild a tag independently, run `gh workflow run vault.yml --ref vault-vX.Y.Z` or `gh workflow run extension.yml --ref vault-vX.Y.Z`.
+When the maintainer merges the release PR, the **Release** workflow creates the `vault-vX.Y.Z` tag, opens a draft release and builds both packages from that revision. Download the artifacts from the workflow run. If a build fails, rerun its failed jobs. For a tag using this workflow, rebuild either package with `gh workflow run vault.yml --ref vault-vX.Y.Z` or `gh workflow run extension.yml --ref vault-vX.Y.Z`.
+
+See [Chrome release builds and the historical 0.1.1 exception](site/content/docs/get-started/build.md) before comparing ZIPs.
 
 Verify the packages and combined checksums, complete signing for a production release, then attach the files and publish the draft. Publishing locks the tag and assets and generates the release attestation. See the [packaging and signing guide](vault/docs/PACKAGING.md) and [site release instructions](site/README.md#publish-desktop-release-notes).
