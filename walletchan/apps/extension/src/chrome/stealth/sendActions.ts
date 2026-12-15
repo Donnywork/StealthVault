@@ -10,6 +10,7 @@ import { matchedDappAddress } from "./dappAddress";
 import { offlinePaymentRequest, verifyPaymentReply } from "./offlinePayment";
 import { paymentProof } from "./paymentProof";
 import { archiveSend } from "./archiveSend";
+import { recoverSend } from "./sendRecovery";
 import { runSend } from "./sendExecution";
 import type { StealthSession } from "./session";
 
@@ -26,6 +27,7 @@ export async function sendAction(session: StealthSession, m: Record<string, unkn
   if (offline && m.atomic === true) throw Error("StealthVault signs each payment step separately");
   const id = m.id;
   return withStorageLock("stealth-send:" + address.toLowerCase(), async () => {
+    if (m.action === "recoverSend") return recoverSend(session, id, m.hash);
     const current = await session.current();
     if (m.action === "prepareSend") {
       if (
@@ -52,7 +54,7 @@ export async function sendAction(session: StealthSession, m: Record<string, unkn
       (s) => s.id === id && s.accountId === account.id && s.account === address,
     );
     if (!draft) throw Error("Payment is no longer available for this account");
-    if (m.action === "archiveSend") return archiveSend(session, draft, m.hash);
+    if (m.action === "archiveSend") return archiveSend(session, draft, m.hash, m.reason);
     if (m.action === "reviseSend") {
       if (typeof m.atomic !== "boolean") throw Error("Invalid payment mode");
       const revised = await reviseSend(session.client(), draft, m.atomic, m.fees as SendInput["fees"]);
@@ -126,10 +128,10 @@ export async function sendAction(session: StealthSession, m: Record<string, unkn
           if (i < 0) throw Error("Payment was cleared during approval");
           s.pendingSends[i] = structuredClone(next);
         });
-        if (offline && claim) {
+        if (claim) {
           await withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, async () => {
             await session.current();
-            await assertNonceAvailable(11155111, address, claim.nonce, claim.recoveringHash);
+            if (offline) await assertNonceAvailable(11155111, address, claim.nonce, claim.recoveringHash);
             await persist();
           });
         } else await persist();

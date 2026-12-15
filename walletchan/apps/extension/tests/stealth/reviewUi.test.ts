@@ -393,3 +393,41 @@ test("attached ETH data recognizes local signatures and text, preserving unknown
   assert.equal(decodeAttachedData("0xcafe"), null);
   assert.equal(decodeAttachedData(`${transfer}ff`), null);
 });
+
+test("re-added payers reconnect explicitly and all private senders can inspect archived steps", async () => {
+  const { activityRecords } = await import("../../src/components/Stealth/activityModel");
+  const item: SendPreview = {
+    id: "interrupted", accountId: "old", asset: "eth", amount: "1", topUpWei: "0", atomic: false,
+    stealthAddress: account, maximumFees: "100000", maxFeePerGas: "1", maxPriorityFeePerGas: "0",
+    status: "pending", steps: [
+      { label: "Send ETH", status: "confirmed", gas: "21000", hash: previous },
+      { label: "Publish ERC-5564 announcement", status: "pending", gas: "79000", hash: latest },
+    ],
+  };
+  const wallet = { busy: false, state: { enabled: true, matches: [], withdrawals: [], pendingSends: [], recoverableSend: item } } as Wallet;
+  for (const type of ["privateKey", "seedPhrase", "localVault"] as const) {
+    const html = render(createElement(PrivateSendScreen, {
+      account: { type, id: "sender", address: account }, initialToken: null, initialAmount: "",
+      initialRecipient: "", wallet, onBack() {}, onExit() {},
+    }));
+    assert.match(html, /Reconnect payment/);
+    assert(html.includes(latest));
+    assert.doesNotMatch(html, /Resume payment|Confirm payment/);
+  }
+  const state = wallet.state!;
+  delete state.recoverableSend;
+  state.pendingSends = [item];
+  const review = render(createElement(SavedPayment, {
+    wallet, item, editable: false, sender: null, onExit() {}, onRevised() {}, onNetwork() {},
+  }));
+  assert.match(review, /Missing transfer or announcement event/);
+  assert.match(review, /Was this transaction replaced/);
+  state.pendingSends = [];
+  state.archivedSends = [{ ...item, unverified: { event: "announcement", blockNumber: "154", blockHash: "0xaa" } }];
+  const rows = activityRecords(state, []);
+  assert.deepEqual(rows.map(row => [row.hash, row.status]), [[previous, "confirmed"], [latest, "unknown"]]);
+  assert.match(rows[1].title, /announcement unverified in block 154/);
+  assert.equal(rows[1].payment, undefined);
+  delete state.archivedSends[0].unverified;
+  assert.match(activityRecords(state, [])[1].title, /outcome unknown/);
+});

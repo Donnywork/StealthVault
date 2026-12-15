@@ -643,3 +643,64 @@ test("only a missing step past the finalized nonce can leave the queue, preservi
   await assert.rejects(archive(), /no longer available/);
   assert.equal(f.payloads.length, 0);
 });
+
+test("only a finalized mismatched event can be archived without reporting a payment or retrying it", async () => {
+  for (const [atomic, index, event] of [
+    [false, 1, "transfer"], [false, 2, "announcement"], [true, 0, "transfer"], [true, 0, "announcement"],
+  ] as const) {
+    const f = fixture();
+    f.options.atomic = atomic;
+    f.options.interruptOnce = index;
+    await assert.rejects(runSend(f.client, await f.prepare(atomic), f.effects), /response lost/);
+    const draft = f.saved();
+    const hash = draft.steps[index].hash!;
+    const receipt = await f.client.getTransactionReceipt({ hash });
+    const incomplete = { ...receipt, logs: receipt.logs.filter(log =>
+      log.address.toLowerCase() !== (event === "transfer" ? token : ANNOUNCER).toLowerCase(),
+    ) };
+    const read = f.api.getTransactionReceipt;
+    f.api.getTransactionReceipt = async request => request.hash === hash ? incomplete : read(request);
+    await assert.rejects(runSend(f.client, draft, f.effects), /Mined/);
+
+    const state = decodeStealthState(undefined);
+    state.pendingSends = [draft];
+    let observed = receipt;
+    let finalized = receipt.blockNumber;
+    const session = {
+      account: { id: draft.accountId, type: "privateKey" }, address: draft.account,
+      current: async () => state,
+      update: async (change: (s: typeof state) => void) => change(state),
+      client: () => ({
+        ...f.api,
+        getBlock: async ({ blockTag, blockNumber }: { blockTag?: string; blockNumber?: bigint }) => {
+          const number = blockTag === "finalized" ? finalized : blockNumber!;
+          return { number, hash: numberToHex(number, { size: 32 }) };
+        },
+        getTransactionReceipt: async () => observed,
+      }),
+    } as unknown as StealthSession;
+    const archive = (reason = "unverified") => sendAction(session, { action: "archiveSend", id: draft.id, hash, reason });
+    await assert.rejects(archive("replaced"), /still available/);
+    await assert.rejects(archive(), /matches the payment/);
+    observed = { ...incomplete, from: delegate };
+    await assert.rejects(archive(), /does not match/);
+    observed = { ...incomplete, status: "reverted" };
+    await assert.rejects(archive(), /successful/);
+    observed = { ...incomplete, blockHash: numberToHex(4, { size: 32 }) };
+    await assert.rejects(archive(), /finalized/);
+    observed = incomplete;
+    finalized--;
+    await assert.rejects(archive(), /finalized/);
+    assert.equal(state.pendingSends.length, 1);
+    finalized += 2n;
+    await archive();
+    assert.deepEqual(state.pendingSends, []);
+    assert.deepEqual(decodeStealthState(structuredClone(state)).archivedSends, [{
+      ...draft, unverified: { event, blockNumber: receipt.blockNumber.toString(), blockHash: receipt.blockHash },
+    }]);
+    assert.equal(state.paymentProofs, undefined);
+    assert.equal(f.payloads.length, index + 1);
+    state.archivedSends![0].unverified!.blockHash = "0x01";
+    assert.throws(() => decodeStealthState(state));
+  }
+});

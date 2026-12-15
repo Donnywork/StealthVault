@@ -1,36 +1,44 @@
-import { TransactionNotFoundError, TransactionReceiptNotFoundError } from "viem";
 import { assertStealthDeployments } from "./deployment";
+import { assertMissingTransaction } from "./missingTransaction";
+import { checkMinedReceipt } from "./receipt";
+import type { ArchivedSend } from "./repository";
 import type { PreparedSend } from "./send";
+import { assertPaymentReceipt, missingPaymentEvent } from "./sendExecution";
 import type { StealthSession } from "./session";
 
-// A missing hash alone is ambiguous. Only a finalized nonce can establish
-// that the old signature is no longer usable. Never infer payment success.
-export async function archiveSend(session: StealthSession, draft: PreparedSend, hash: unknown) {
-  const step = draft.steps.find(s => s.status !== "confirmed");
+// Both paths need explicit user confirmation. Neither path treats a mined
+// transaction as proof of a payment without its expected events.
+export async function archiveSend(
+  session: StealthSession, draft: PreparedSend, hash: unknown, reason: unknown = "replaced",
+) {
+  const index = draft.steps.findIndex(s => s.status !== "confirmed");
+  const step = draft.steps[index];
   if (draft.status !== "pending" || step?.status !== "pending" || !step.hash ||
       step.hash !== hash || step.nonce === undefined)
     throw Error("The pending payment changed. Open it again.");
   const rpc = session.client();
   await assertStealthDeployments(rpc);
-  const count = await rpc.getTransactionCount({ address: draft.account, blockTag: "finalized" });
-  if (!Number.isSafeInteger(count) || count <= step.nonce)
-    throw Error("Wait until a finalized transaction has used this nonce.");
-  const transaction = await rpc.getTransaction({ hash: step.hash }).catch(error => {
-    if (!(error instanceof TransactionNotFoundError)) throw error;
-    return null;
-  });
-  const receipt = await rpc.getTransactionReceipt({ hash: step.hash }).catch(error => {
-    if (!(error instanceof TransactionReceiptNotFoundError)) throw error;
-    return null;
-  });
-  if (transaction !== null || receipt !== null)
-    throw Error("The original transaction is still available. Resume payment to check its receipt.");
+  let unverified: ArchivedSend["unverified"];
+  if (reason === "unverified") {
+    const receipt = await rpc.getTransactionReceipt({ hash: step.hash });
+    assertPaymentReceipt(draft, index, receipt);
+    if ((await checkMinedReceipt(rpc, receipt, "finalized")).status !== "confirmed")
+      throw Error("Only a successful transaction in a finalized block can be checked for missing events.");
+    const event = missingPaymentEvent(draft, index, receipt);
+    if (!event) throw Error("The receipt matches the payment. Resume to continue.");
+    unverified = { event, blockNumber: receipt.blockNumber.toString(), blockHash: receipt.blockHash };
+  } else if (reason === "replaced") {
+    await assertMissingTransaction(rpc, draft.account, step.hash, step.nonce);
+  } else {
+    throw Error("Choose a reason to archive this payment.");
+  }
   await session.current();
   await session.update(state => {
-    const index = state.pendingSends.findIndex(row => row.id === draft.id);
-    if (index < 0 || JSON.stringify(state.pendingSends[index]) !== JSON.stringify(draft))
+    const row = state.pendingSends.findIndex(send => send.id === draft.id);
+    if (row < 0 || JSON.stringify(state.pendingSends[row]) !== JSON.stringify(draft))
       throw Error("The pending payment changed. Open it again.");
-    (state.archivedSends ??= []).push(state.pendingSends.splice(index, 1)[0]);
+    const [saved] = state.pendingSends.splice(row, 1);
+    (state.archivedSends ??= []).push(unverified ? { ...saved, unverified } : saved);
   });
   return { id: draft.id };
 }

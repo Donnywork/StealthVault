@@ -161,7 +161,11 @@ export function composeAccountRoutes(pending: PendingResolutionComposition) {
       removeAccountWithDappPrivacyBoundary,
       getAccountById,
       hasUnresolvedSponsoredTransferIntent,
-      assertPrivacyAccountRemovalSafe,
+      assertPrivacyAccountRemovalSafe: async input => {
+        await assertPrivacyAccountRemovalSafe(input);
+        const { assertStealthRemovalSafe } = await import("../../stealth/sendRecovery");
+        await assertStealthRemovalSafe(input.accountId);
+      },
       getAccounts,
       handleRevokeDappPermission,
       handleRemoveAccount,

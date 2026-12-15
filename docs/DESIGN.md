@@ -1118,7 +1118,11 @@ For a desktop account with the Sepolia network enabled, the wallet reads the pub
 
 ### Recover a private payment after nonce replacement
 
-A user may archive a pending step only after Sepolia’s finalized transaction count exceeds its nonce and both transaction and receipt lookups report the original hash missing. Activity retains the earlier steps and shows the unresolved outcome. Archiving never retries, signs or treats a missing transaction as paid.
+For a replaced transaction, the wallet requires a finalized Sepolia transaction count above the saved nonce and both the transaction and receipt lookups must report the original hash missing.
+
+If a mined payment lacks its expected transfer or announcement event, the wallet stops before the next step. A separate archive action verifies the original hash, sender and destination against a successful receipt in a canonical finalized block. It records the missing event and the block number and hash. Activity retains the earlier steps and shows the unresolved outcome for StealthVault, private-key and seed senders. Neither archive action signs, retries or records a successful payment.
+
+The wallet blocks account removal while a private payment or signed vault request is pending. Linked stealth addresses must be removed before their parent. If an earlier version removed a payer, re-add the same address and choose **Reconnect payment** in private Send. This reconnects the journal after checking the original account ID is gone and the active sender, payment and latest recorded hash still match. Resuming remains a separate user action.
 
 ### Isolate desktop scan progress by owner
 

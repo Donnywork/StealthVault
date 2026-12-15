@@ -83,7 +83,8 @@ export function PrivateSendScreen({
   const state = wallet.state;
   const configure = network || !state?.enabled;
   const saved = state?.pendingSends ?? [];
-  const form = !!state && !configure && !saved.length;
+  const disconnected = state?.recoverableSend;
+  const form = !!state && !configure && !saved.length && !disconnected;
   const input = recipient.trim();
   const validRecipient =
     isRegistryRecipient(input) || /^st:[^:\s]+:0x(?:0[23][\da-fA-F]{64}){2}$/.test(input);
@@ -134,6 +135,24 @@ export function PrivateSendScreen({
       setEditableId(draft.id);
       setSelectedId(draft.id);
     });
+  if (!configure && disconnected) {
+    const hash = disconnected.steps.filter(step => step.hash).at(-1)?.hash;
+    return (
+      <SendForm title="Recover private payment" onBack={onBack}
+        sender={<FromAccountDisplay address={account.address} chainId={11155111} />}>
+        <Text>A pending payment belongs to this sender from before the account was removed.</Text>
+        <Text>One-time recipient</Text>
+        <CopyValue label="one-time recipient" value={disconnected.stealthAddress} />
+        {hash && <><Text>Last recorded transaction</Text><CopyValue label="transaction hash" value={hash} /></>}
+        <Text>Reconnect the payment to review its steps. This will not sign or send a transaction.</Text>
+        {wallet.error && <Text role="alert">{wallet.error}</Text>}
+        <Button variant="brand" isDisabled={wallet.busy || !hash} onClick={() => void wallet.run(async () => {
+          await wallet.call("recoverSend", { id: disconnected.id, hash });
+          setSelectedId(disconnected.id);
+        })}>Reconnect payment</Button>
+      </SendForm>
+    );
+  }
   if (!configure && saved.length) {
     const index = Math.max(
       0,

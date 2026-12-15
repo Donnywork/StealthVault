@@ -8447,7 +8447,9 @@ The fresh onboarding flow uses the existing master-gated public-address enrollme
 
 `desktopPayment.ts` asks the native desktop to approve the complete ETH or USDC plan. The extension verifies every signature against its original bytes before invoking the existing ordered send journal. It rechecks each newly requested step against the original vector, publishes only in sequence and waits for receipts. Remaining signatures live only in the current wallet page. Recovery uses saved transaction hashes and an explicit fresh review when needed.
 
-The private payment screen offers an explicit archive action for a missing transaction after nonce replacement. The worker moves the entire journal from pending to archived under the send lock and retains it for Activity.
+Private Send offers separate archive actions for a missing transaction after nonce replacement and a finalized receipt missing a reviewed event. `missingTransaction.ts` checks nonce and lookup evidence. `transferEvent.ts` matches the exact reviewed token transfer. The worker moves the entire journal from pending to archived under the send lock. Activity includes unresolved steps for all three sender types.
+
+`sendRecovery.ts` protects unresolved payments, signed requests and linked stealth addresses during account removal. The removal route checks before disconnecting sites and again under the wallet operation lock. Every sender records signed payment claims under that lock. A re-added sender can explicitly reconnect a pending journal left by an earlier build. Reconnection verifies the sender, last recorded hash and removal of the previous account ID, then updates only the account ID.
 
 The desktop scan UI, configuration handler and balance report use only the selected ordinary address’s progress. Provider cooldown remains shared.
 
