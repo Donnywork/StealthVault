@@ -331,6 +331,7 @@ test("Receive and a one-time address each show just their own pending transactio
   assert(receive.includes(previous) && !receive.includes(latest));
   const withdrawal = render(createElement(Receive, { ...props, showSetup: false, requestId: "withdrawal" }));
   assert(withdrawal.includes(latest) && !withdrawal.includes(previous));
+  assert.match(withdrawal, /Was this transaction replaced/);
   const other = render(createElement(Receive, { ...props, showSetup: false, requestId: "settled" }));
   assert(other.includes("No pending approval") && !other.includes(latest) && !other.includes(previous));
 });

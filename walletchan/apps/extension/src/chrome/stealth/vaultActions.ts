@@ -1,5 +1,7 @@
 import { getAddress, isAddress, type Hex } from "viem";
 import { quoteSwap } from "./swap";
+import { assertStealthDeployments } from "./deployment";
+import { assertMissingTransaction } from "./missingTransaction";
 import { scanAction } from "./scanActions";
 import { parseMetaAddress } from "./sdk";
 import { getAccounts } from "../accountStorage";
@@ -68,10 +70,29 @@ export async function vaultAction(s: StealthSession, msg: Record<string, unknown
     return;
   }
   const client = s.client();
+  if (msg.action === "archiveVault") {
+    return withStorageLock("operation:stealth-vault:" + s.address, async () => {
+      const current = await s.current();
+      const row = current.submissions.find(r => r.account === s.address && r.hash === msg.hash);
+      if (!row || row.status !== "pending") throw Error("The pending transaction changed. Open it again.");
+      await assertStealthDeployments(client);
+      await assertMissingTransaction(client, row.from, row.hash, row.nonce);
+      await s.current();
+      return s.update(state => {
+        const saved = state.submissions.find(r => r.account === s.address && r.hash === row.hash);
+        if (!saved || saved.status !== "pending" || saved.from !== row.from || saved.nonce !== row.nonce)
+          throw Error("The pending transaction changed. Check its receipt.");
+        // Keep the consumed nonce and original hash in Activity. Never infer delivery.
+        saved.status = "unknown";
+        state.vaultDrafts = state.vaultDrafts.filter(d => d.uncertainHash !== row.hash);
+        return { hash: row.hash, status: saved.status };
+      });
+    });
+  }
   if (msg.action === "checkReceipt") {
     const row = s.state.submissions.find((r) => r.account === s.address && r.hash === msg.hash);
     if (!row) throw new Error("Unknown stealth transaction hash");
-    const status = await stealthVaultReceipt(client, row.hash, row.kind);
+    const status = await stealthVaultReceipt(client, row.hash, row.kind, row);
     return saveReceipt(s, row.hash, status);
   }
   if (msg.action === "submitVault") {
@@ -129,7 +150,9 @@ export async function vaultAction(s: StealthSession, msg: Record<string, unknown
           });
         },
       );
-      const status = await stealthVaultReceipt(client, hash, draft.request.intent.kind);
+      const { intent, from } = draft.request;
+      const status = await stealthVaultReceipt(client, hash, intent.kind,
+        intent.kind === "withdraw" ? { from, transfer: intent } : undefined);
       return saveReceipt(s, hash, status);
     });
   }

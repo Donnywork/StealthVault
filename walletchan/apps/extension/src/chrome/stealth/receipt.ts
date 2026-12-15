@@ -2,7 +2,7 @@ import { BlockNotFoundError, type TransactionReceipt } from "viem";
 import type { StealthClient } from "./rpc";
 
 export type VaultReceipt =
-  | { status: "confirmed" | "reverted" }
+  | { status: "confirmed" | "reverted" | "unverified" }
   | { status: "pending"; receipt: "missing" | "noncanonical" }
   | {
       status: "pending";

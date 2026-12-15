@@ -8,7 +8,7 @@ export interface Submission {
   nonce: number;
   metaAddress?: string;
   transfer?: { asset: "eth" | Address; amount: string; recipient: Address };
-  status: "pending" | "confirmed" | "reverted";
+  status: "pending" | "confirmed" | "reverted" | "unknown" | "unverified";
 }
 
 export function assertStealthSubmissions(rows: unknown): asserts rows is Submission[] {
@@ -38,7 +38,8 @@ export function assertStealthSubmissions(rows: unknown): asserts rows is Submiss
               (typeof row.transfer.asset !== "string" || !isAddress(row.transfer.asset))))) ||
         !Number.isSafeInteger(row.nonce) ||
         row.nonce < 0 ||
-        !["pending", "confirmed", "reverted"].includes(row.status),
+        (row.status === "unverified" && (row.kind !== "withdraw" || !row.transfer || row.transfer.asset === "eth")) ||
+        !["pending", "confirmed", "reverted", "unknown", "unverified"].includes(row.status),
     )
   )
     throw new Error("Invalid saved Stealth submissions");

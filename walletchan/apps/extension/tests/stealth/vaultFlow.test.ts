@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   decodeFunctionData,
+  encodeEventTopics,
   erc20Abi,
   keccak256,
   numberToHex,
@@ -277,4 +278,24 @@ test("reject response substitutions, stale nonce, changed intent, failed durable
     /journal failed/,
   );
   assert.deepEqual(calls, []);
+});
+
+test("a token withdrawal requires a matching ERC-20 transfer in the canonical receipt", async () => {
+  const { client, mock } = fixture();
+  const hash = numberToHex(10n,{size:32});
+  const topics = encodeEventTopics({abi:erc20Abi,eventName:"Transfer",args:{from:stealth.address,to:recipient}});
+  const log = {address:withdraw.asset,topics,data:numberToHex(BigInt(withdraw.amount), {size:32})};
+  const withdrawal = {from:stealth.address,transfer:withdraw};
+  const receipt = await mock.getTransactionReceipt({ hash });
+  for (const logs of [
+    [], [{...log,address:REGISTRY}], [{...log,data:numberToHex(1n,{size:32})}],
+    [{...log,topics:[topics[0],topics[2],topics[1]]}], [{...log,removed:true}],
+  ]) {
+    mock.getTransactionReceipt = async () => ({...receipt,logs});
+    assert.deepEqual(await stealthVaultReceipt(client,hash,"withdraw",withdrawal),{status:"unverified"});
+  }
+  mock.getTransactionReceipt = async () => ({...receipt,logs:[log]});
+  assert.deepEqual(await stealthVaultReceipt(client,hash,"withdraw",withdrawal),{status:"confirmed"});
+  mock.getTransactionReceipt = async () => ({...receipt,status:"reverted",logs:[]});
+  assert.deepEqual(await stealthVaultReceipt(client,hash,"withdraw",withdrawal),{status:"reverted"});
 });

@@ -1,6 +1,6 @@
 import type { VaultReceipt } from "@/chrome/stealth/vaultFlow";
 
-export type CheckedReceipt = VaultReceipt & { hash: string; balanceRefreshFailed?: boolean };
+export type CheckedReceipt = (VaultReceipt | { status: "unknown" }) & { hash: string; balanceRefreshFailed?: boolean };
 
 export function receiptMessage(result?: CheckedReceipt) {
   if (!result) return "Check the saved transaction hash for its current Sepolia receipt.";
@@ -13,8 +13,10 @@ export function receiptMessage(result?: CheckedReceipt) {
       return "The receipt’s block hash differs from the canonical Sepolia block. Check again.";
     return "Your RPC has no receipt for this hash yet. Check again after the next block.";
   }
-  const outcome =
-    result.status === "confirmed" ? "Transaction confirmed on Sepolia." : "Transaction reverted on Sepolia.";
+  if (result.status === "unknown") return "Archived · outcome unknown. Check the saved hash before trying again.";
+  const outcome = result.status === "unverified"
+    ? "Transaction mined. Token transfer unverified. Check the recipient’s balance before trying again."
+    : result.status === "confirmed" ? "Transaction confirmed on Sepolia." : "Transaction reverted on Sepolia.";
   return result.balanceRefreshFailed
     ? outcome + " Open the sending address and refresh its balance."
     : outcome;

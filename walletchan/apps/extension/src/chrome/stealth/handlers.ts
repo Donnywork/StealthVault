@@ -90,6 +90,7 @@ export async function handleStealthWallet(message: Record<string, unknown>) {
     case "withdraw":
     case "submitVault":
     case "checkReceipt":
+    case "archiveVault":
     case "cancelVault":
       return vaultAction(session, message).catch(describeReadFailure);
     case "scanInWallet":

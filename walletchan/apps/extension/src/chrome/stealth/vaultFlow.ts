@@ -23,6 +23,8 @@ import { assertTokenTransferSimulation } from "./tokenPreflight";
 import { REGISTER_GAS_CEILING, STEALTH_WITHDRAW_GAS_CEILING } from "./gasPolicy";
 
 import { checkMinedReceipt, type VaultReceipt } from "./receipt";
+import { hasExactTransfer } from "./transferEvent";
+import type { Submission } from "./submissions";
 export type { VaultReceipt } from "./receipt";
 
 import { swapCall, type SwapIntent } from "./swap";
@@ -249,7 +251,10 @@ export async function verifyAndBroadcastStealthVaultRequest(
   throw new Error(`Submission outcome unknown. Check the saved transaction hash ${response.hash}.`);
 }
 
-export async function stealthVaultReceipt(client: StealthClient, hash: Hex, kind: StealthVaultIntent["kind"]): Promise<VaultReceipt> {
+export async function stealthVaultReceipt(
+  client: StealthClient, hash: Hex, kind: StealthVaultIntent["kind"],
+  withdrawal?: Pick<Submission, "from" | "transfer">,
+): Promise<VaultReceipt> {
   if ((await client.getChainId()) !== sepolia.id)
     throw new Error("The stealth RPC must serve Ethereum Sepolia");
   const receipt = await client.getTransactionReceipt({ hash }).catch((error) => {
@@ -259,5 +264,11 @@ export async function stealthVaultReceipt(client: StealthClient, hash: Hex, kind
   if (!receipt) return { status: "pending", receipt: "missing" };
   if (receipt.transactionHash.toLowerCase() !== hash.toLowerCase())
     throw new Error("The RPC returned a receipt for another transaction");
-  return checkMinedReceipt(client, receipt, kind === "swap" || kind === "approve" ? "finalized" : "included");
+  const outcome = await checkMinedReceipt(client, receipt, kind === "swap" || kind === "approve" ? "finalized" : "included");
+  const transfer = withdrawal?.transfer;
+  if (outcome.status === "confirmed" && kind === "withdraw" && withdrawal && transfer && transfer.asset !== "eth" &&
+      (!Array.isArray(receipt.logs) || !hasExactTransfer(receipt, transfer.asset, withdrawal.from, transfer.recipient, transfer.amount))) {
+    return { status: "unverified" };
+  }
+  return outcome;
 }
