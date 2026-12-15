@@ -51,6 +51,9 @@ export default defineConfig({
   build: {
     ...sharedBuildConfig,
     outDir: buildDir,
+    // Automatic CommonJS wrapping can vary with module load order, changing
+    // the bootstrap chunk and every importing chunk hash between builds.
+    commonjsOptions: { strictRequires: true },
     rollupOptions: {
       input: {
         main: path.resolve(__dirname, "index.html"),

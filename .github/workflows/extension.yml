@@ -13,6 +13,7 @@ on:
   pull_request:
     paths: &extension_inputs
       - 'Makefile'
+      - '.release-please-manifest.json'
       - 'walletchan/*'
       - 'walletchan/apps/extension/**'
       - 'walletchan/packages/**'
@@ -73,10 +74,18 @@ jobs:
         shell: bash
         env:
           RELEASE_VERSION: ${{ inputs.release_version }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
         run: |
-          version=${RELEASE_VERSION:-$(node -p "require('./apps/extension/public/manifest.json').version")}
-          if [[ "$GITHUB_REF" == refs/tags/vault-v* ]]; then version="${GITHUB_REF#refs/tags/vault-v}"; fi
+          version=$(node -p "require('../.release-please-manifest.json')['.']")
+          test "${RELEASE_VERSION:-$version}" = "$version"
+          revision=$(git rev-parse HEAD)
+          test "${RELEASE_SHA:-$revision}" = "$revision"
+          archive="apps/extension/zip/StealthVault-Wallet-Chrome-Extension-$version.zip"
           SVAULT_VERSION="$version" pnpm zip
+          unzip -p "$archive" SOURCE_CODE.txt | grep -Fx "Corresponding source: https://github.com/Donnywork/StealthVault/tree/$revision/walletchan"
+          sha256sum "$archive" > "$RUNNER_TEMP/wallet.sha256"
+          SVAULT_VERSION="$version" pnpm zip
+          sha256sum -c "$RUNNER_TEMP/wallet.sha256"
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Test onboarding, artwork and Sepolia routing in Chromium
         run: |
@@ -91,7 +100,13 @@ jobs:
         run: |
           make -C vault release-nogui VERSION=pairing-test OUT_DIR="$RUNNER_TEMP/pairing"
           cd walletchan/apps/extension
-          node scripts/stealthvault-pairing-smoke.mjs "$RUNNER_TEMP/pairing/linux-$(go env GOARCH)/svault-nogui" "${{ steps.wallet.outputs.version }}"
+          releases=https://github.com/Donnywork/StealthVault/releases/download
+          mkdir "$RUNNER_TEMP/prior"
+          for pair in 0.1.0:4.4.0 0.1.1:0.1.1; do
+            file="StealthVault-Wallet-Chrome-Extension-${pair#*:}.zip"
+            curl -fsSL --retry 3 "$releases/vault-v${pair%:*}/$file" -o "$RUNNER_TEMP/prior/$file"
+          done
+          node scripts/stealthvault-pairing-smoke.mjs "$RUNNER_TEMP/pairing/linux-$(go env GOARCH)/svault-nogui" "${{ steps.wallet.outputs.version }}" "$RUNNER_TEMP/prior"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: chrome-extension

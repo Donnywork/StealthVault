@@ -1127,3 +1127,7 @@ The wallet sends the selected receiving account with each scan request and accep
 ### Report private balance freshness independently
 
 A repeated announcement refreshes the address’s balances without duplicating the event. An opted-in browser scanner checks at most one address per idle scan, choosing the oldest balance at least five minutes old. A successful read records a separate timestamp. Chrome and compatible desktops display it independently of the announcement block and wallet check-in.
+
+### Verify release provenance and historical Chrome upgrades
+
+The release wallet takes its version from the desktop release manifest or an explicit build version. CI checks the source revision, rebuilds the ZIP and compares hashes on the same runner. Chromium loads the checksum-pinned 0.1.0 and 0.1.1 assets in disposable profiles. Only 0.1.1 has the stable Chrome ID for an in-place update.

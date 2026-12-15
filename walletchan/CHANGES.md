@@ -203,3 +203,7 @@ A repeated announcement refreshes the address’s balances without duplicating t
 ### 2026-12-14 · Extension lint
 
 Under `apps/extension/`, `.eslintrc.cjs` enables Node globals for scripts and narrowly scopes compatibility exceptions for upstream parameters, the non-React provider installer and the control-byte decoder. Removed unused code in `scripts/bunker-removal-qa.ts`, `src/components/PortfolioTabs.tsx` and `src/components/ScreenTransition.tsx`. Updated `src/components/Settings/{TerminalModeSetting.tsx,settingsRegistry.tsx}` and Stealth activity and scan hooks to isolate exports and keep effect cleanup current. Test-only updates in `tests/build/compactBackground.test.ts`, `tests/gas/ethereumBroadcast.test.ts` and `tests/trezor/portAuthorization.test.ts` describe callback types and startup retry behavior.
+
+### 2026-12-14 · Verify release provenance and historical Chrome upgrades
+
+The release wallet takes its version from the desktop release manifest or an explicit build version. CI checks the source revision, rebuilds the ZIP and compares hashes on the same runner. Chromium loads the checksum-pinned 0.1.0 and 0.1.1 assets in disposable profiles. Only 0.1.1 has the stable Chrome ID for an in-place update. Updated upstream files include `apps/extension/scripts/stealthvault-release.py`, `apps/extension/scripts/stealthvault-pairing-smoke.mjs`, `apps/extension/vite.config.ts`, `_docs/DEVELOPMENT.md`. The main UI build wraps CommonJS modules consistently to keep chunk hashes stable.

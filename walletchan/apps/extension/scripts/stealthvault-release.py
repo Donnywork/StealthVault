@@ -49,6 +49,13 @@ def package(build, dest, version):
 
 if __name__ == "__main__":
     build = EXTENSION / "build"
-    tag = os.environ.get("GITHUB_REF_NAME", "")
-    version = tag.removeprefix("vault-v") if tag.startswith("vault-v") else os.environ.get("SVAULT_VERSION")
-    package(build, EXTENSION / "zip", version or json.loads((build / "manifest.json").read_bytes())["version"])
+    tag = os.environ.get("GITHUB_REF", "")
+    prefix = "refs/tags/vault-v"
+    version = os.environ.get("SVAULT_VERSION")
+    if tag.startswith(prefix):
+        if version and version != tag[len(prefix):]:
+            raise SystemExit("Desktop tag and requested wallet version disagree")
+        version = tag[len(prefix):]
+    if version is None:
+        version = json.loads((EXTENSION.parents[2] / ".release-please-manifest.json").read_bytes())["."]
+    package(build, EXTENSION / "zip", version)
