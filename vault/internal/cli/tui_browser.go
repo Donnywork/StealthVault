@@ -190,7 +190,11 @@ func (s *vaultSession) browserResponse(t browserTerminal, r *browserRequest) ([]
 		return q.accountsResult(r.ID), "", nil
 	case envelope.MethodStealthScan:
 		req := r.scan
-		ok, err := t.ConfirmCode(fmt.Sprintf("scan %d announcements and share matching public addresses", len(req.Announcements)))
+		prompt := fmt.Sprintf("scan %d announcements and share matching public addresses", len(req.Announcements))
+		if req.Account != "" {
+			prompt += " for " + req.Account
+		}
+		ok, err := t.ConfirmCode(prompt)
 		if err != nil {
 			return nil, "", err
 		}

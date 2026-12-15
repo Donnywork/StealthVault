@@ -114,6 +114,7 @@ export async function prepareScanBatch(
   startBlock: number | null,
   cursor?: ScanCursor | null,
   checkpoint: number | null = null,
+  owner?: Address,
 ): Promise<PendingScan | { done: true; throughBlock: number; fromBlock?: number }> {
   if (startBlock !== null && (!validInt(startBlock) || startBlock < ANNOUNCER_START_BLOCK))
     throw new Error("Start block precedes the Sepolia announcer deployment");
@@ -148,7 +149,8 @@ export async function prepareScanBatch(
     const id = createLocalVaultRequestId();
     return {
       id,
-      envelope: buildScanEnvelope(id, rows),
+      ...(owner && { owner }),
+      envelope: buildScanEnvelope(id, rows, owner),
       rows,
       startCursor: start,
       nextCursor,

@@ -28,6 +28,7 @@ export interface ScanRow extends ScanAnnouncement {
 }
 
 export interface PendingScan {
+  owner?: Address;
   id: string;
   envelope: string;
   throughBlock: number;
@@ -205,7 +206,9 @@ export function assertPendingScan(value: unknown): asserts value is PendingScan 
     }
     prev = { ...prev, nextBlock: row.blockNumber, afterLogIndex: row.logIndex };
   }
-  if (buildScanEnvelope(value.id, value.rows) !== value.envelope)
+  const owner = value.owner;
+  if (owner !== undefined && (typeof owner !== "string" || !isAddress(owner))) throw new Error("Invalid scan owner");
+  if (buildScanEnvelope(value.id, value.rows, owner) !== value.envelope)
     throw new Error("Saved scan envelope differs from its announcements");
 }
 

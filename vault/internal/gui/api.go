@@ -489,9 +489,18 @@ func (a *API) complete(p *pending, in Approve, digest [32]byte) (Signed, error) 
 		return Signed{Response: string(a.accountsResult(in.ID))}, nil
 	}
 	if p.scan != nil {
+		if p.request.Browser && p.scan.Account != "" && !slices.Contains(a.sharedAccounts(), p.scan.Account) {
+			return Signed{}, fmt.Errorf("%w: turn on Browser sharing for the selected receiving account", core.ErrRejected)
+		}
 		matches, err := a.scan(a.session.Vault, p.scan)
 		if err != nil {
 			return Signed{}, fmt.Errorf("%w: %w", core.ErrRejected, err)
+		}
+		if p.request.Browser && p.scan.Account == "" {
+			shared := a.sharedAccounts()
+			matches = slices.DeleteFunc(matches, func(m envelope.Match) bool {
+				return !slices.Contains(shared, m.Account)
+			})
 		}
 		out, err := envelope.EncodeScanResult(in.ID, matches)
 		return Signed{Response: string(out)}, err

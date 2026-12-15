@@ -3593,3 +3593,5 @@ Native `signPrivatePayment` authorizes one immutable sequence for one sender on 
 The wallet-only `archiveSend` action checks the current master session, account, hash, network and finalized nonce. Both lookups must report the transaction missing. A transport error leaves the journal pending.
 
 Desktop discovery binds a pending response ID to the active owner’s saved batch. Progress from an unscoped legacy record cannot advance that checkpoint.
+
+The wallet rejects unexpected owner addresses before reading balances or advancing a desktop batch. Desktop GUI checks current sharing when releasing native results.

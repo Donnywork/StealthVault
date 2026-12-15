@@ -116,8 +116,13 @@ The reply carries the original `v` and `id` and `result.signature` with 65 bytes
 ### `stealthScan` request and response
 
 In the unlocked TUI choose **stealth**, then **scan**. Paste one envelope.
-The vault checks each announcement against every profile using the view tag
-and derived address. It returns only public account and stealth address pairs.
+Current wallets set `params.account` to the selected 20-byte receiving account.
+The vault checks only that profile using the view tag and derived address.
+A missing profile fails the request. Native GUI approval also requires the
+account to be shared at release. The extension accepts only that owner in the
+reply. Update the desktop and extension together. Older desktops reject the
+new field. Legacy requests without an account check all profiles, with native
+GUI responses restricted to shared accounts. It returns only public account and stealth address pairs.
 A vault with no stealth profiles refuses a non-empty batch and produces no
 response; an empty batch still returns `{"matches":[]}`.
 A scan leaves Transaction history and vault storage untouched.

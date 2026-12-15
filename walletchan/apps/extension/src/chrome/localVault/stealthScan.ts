@@ -20,7 +20,7 @@ function exactObject(value: unknown, keys: readonly string[]): value is Record<s
   );
 }
 
-export function buildScanEnvelope(id: string, rows: readonly ScanAnnouncement[]): string {
+export function buildScanEnvelope(id: string, rows: readonly ScanAnnouncement[], account?: Address): string {
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || rows.length > MAX_SCAN_ANNOUNCEMENTS) {
     throw new Error("Invalid stealthScan ID or batch size");
   }
@@ -43,7 +43,7 @@ export function buildScanEnvelope(id: string, rows: readonly ScanAnnouncement[])
     v: LOCAL_VAULT_ENVELOPE_VERSION,
     id,
     method: "stealthScan",
-    params: { chainId: 11155111, announcements },
+    params: { chainId: 11155111, account: account === undefined ? undefined : getAddress(account), announcements },
   });
   if (new TextEncoder().encode(text).length > LOCAL_VAULT_MAX_ENVELOPE_BYTES)
     throw new Error("Scan envelope exceeds 32 KiB");

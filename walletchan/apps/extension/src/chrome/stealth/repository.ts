@@ -135,7 +135,10 @@ export function decodeStealthState(raw: unknown): StealthState {
           (scan.startBlock !== null && !validBlock(scan.startBlock)) ||
           (scan.checkpoint !== null && !validBlock(scan.checkpoint))) invalid();
       if (scan.cursor !== null) assertScanCursor(scan.cursor);
-      if (scan.pendingScan !== null) assertPendingScan(scan.pendingScan);
+      if (scan.pendingScan !== null) {
+        assertPendingScan(scan.pendingScan);
+        if (scan.pendingScan.owner?.toLowerCase() !== owner) invalid();
+      }
     }
   }
   if (state.viewingScanners !== undefined) {

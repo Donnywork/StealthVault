@@ -96,3 +96,5 @@ mobile and desktop in light and dark mode.
 - [x] **R1 Recover a private payment after nonce replacement.**
 
 - [x] **R2 Isolate desktop scan progress by owner.**
+
+- [x] **R3 Limit desktop discovery to the selected account.**

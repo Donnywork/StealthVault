@@ -402,3 +402,21 @@ func TestUnlockRegistersReleaseWalletWithoutSetup(t *testing.T) {
 		t.Fatalf("wrong first-unlock registration: %s, %v", raw, err)
 	}
 }
+
+func TestBrowserScanRechecksOwnerSharing(t *testing.T) {
+	c := newClient(t)
+	owner := c.unlocked().Hex()
+	c.api.scan = func(_ *keystore.Vault, _ *envelope.ScanRequest) ([]envelope.Match, error) {
+		t.Fatal("unshared profile was scanned")
+		return nil, nil
+	}
+	raw := []byte(`{"v":1,"id":"scan","method":"stealthScan","params":{"chainId":11155111,"account":"` + owner + `","announcements":[]}}`)
+	p, err := c.api.prepareScan(raw)
+	if err != nil || !strings.Contains(p.request.Review, owner) {
+		t.Fatal(err)
+	}
+	p.request.Browser = true
+	if _, err = c.api.complete(p, Approve{ID: "scan"}, [32]byte{}); err == nil || !strings.Contains(err.Error(), "sharing") {
+		t.Fatal(err)
+	}
+}

@@ -246,3 +246,9 @@ test("a desktop restart reopens only a fixed wallet screen and consumes the mark
     assert.deepEqual(state, {});
   } finally { Object.assign(globalThis, { chrome: previous }); }
 });
+
+test("the selected receiving profile travels in the desktop scan request", async () => {
+  const { buildScanEnvelope } = await import("../../src/chrome/localVault/stealthScan");
+  const request = fixture("stealthScan-owner.request");
+  assert.deepEqual(JSON.parse(buildScanEnvelope(request.id, request.params.announcements, request.params.account)), request);
+});

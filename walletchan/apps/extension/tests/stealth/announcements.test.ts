@@ -450,6 +450,10 @@ test("desktop scan progress cannot skip another owner's first week or reuse its 
   await scanAction(session(unknown), {action:"scan"});
   const saved = decodeStealthState(structuredClone(state));
   const batch = desktopScan(saved, unknown).pendingScan!;
+  assert.equal(batch.owner, unknown);
+  assert.equal(JSON.parse(batch.envelope).params.account, unknown);
+  await assert.rejects(scanAction(session(unknown), {action:"finishScan", id:batch.id, response:reply(batch)}), /unknown StealthVault account/);
+  assert.equal(desktopScan(state, unknown).pendingScan?.id, batch.id);
   assert.equal(batch.startCursor.recent?.floorBlock, head - 50_400);
   assert.equal(desktopScan(saved, account).checkpoint, head);
   assert.equal(desktopScan(saved, account).pendingScan, null);

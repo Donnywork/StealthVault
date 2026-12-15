@@ -362,6 +362,9 @@ func (a *API) prepareScan(body []byte) (*pending, error) {
 		noun = "announcement"
 	}
 	fmt.Fprintf(&review, "Check %d %s and share matching public addresses with StealthVault Wallet?\nRequest id: %s", len(scan.Announcements), noun, scan.ID)
+	if scan.Account != "" {
+		fmt.Fprintf(&review, "\nReceiving account: %s", scan.Account)
+	}
 	for _, ann := range scan.Announcements {
 		fmt.Fprintf(&review, "\n%s  %x  tag %02x", ann.StealthAddress, []byte(ann.EphemeralPubKey), ann.ViewTag)
 	}
