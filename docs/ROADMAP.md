@@ -8,26 +8,19 @@ Design references are to `docs/DESIGN.md`.
 
 ## M — Migration (maintainer, with agent help)
 
-- [ ] **M1 Create repository.** Subtree imports, agent files, CI port
-  (`docs/MIGRATION.md`). *Done when:* `make check` passes on
-  `main` and CI is green on macOS and Linux.
-- [ ] **M2 Rename user-facing names.** Done 2026-12-03: binary `svault`,
-  `SVAULT_FILE`, extension name "StealthVault Wallet" and its LocalVault
-  wording. The wallet UI, dapp discovery and browser download use the fork name.
-  The desktop packages, wallet lock screen and completed setup share the green shield-and-lock icon. Terminal prompts identify the extension as StealthVault Wallet.
-  Still to do: config dir `StealthVault/`, Go module `github.com/Donnywork/StealthVault/vault`.
-  Stored identifiers unchanged (DESIGN §17). *Done when:* checks pass and
-  `grep -ri localvault` hits only stored identifiers, history and credits.
+- [x] **M1 Create repository.** The desktop and wallet imports, agent guides
+  and component workflows are in place. See [migration history](MIGRATION.md).
+- [ ] **M2 Finish the legacy path and module migration.** The public names
+  are StealthVault and StealthVault Wallet. The CLI uses `svault` and
+  `SVAULT_FILE`. The existing default vault still lives under
+  `<UserConfigDir>/LocalVault/personal.lvault`. Moving that default needs a
+  tested migration for existing users. The Go module remains
+  `github.com/Donnywork/localvault`. Preserve the on-disk identifiers in §17.
 
 ## W — Extension baseline
 
-Found during migration (2026-12-03); both also fail on the original
-`Donnywork/walletchan` `add-localvault` branch.
-
-- [x] **W1 Green `test:sa1`.** 153/154 pass; `moduleSizeBudget` fails because
-  `components/Transfer/TokenTransfer.tsx` has 416 lines (budget 400). Split
-  the component; do not raise the budget. *Done when:* `pnpm --filter
-  @walletchan/extension test:sa1` passes and runs in `extension.yml`.
+- [x] **W1 Green `test:sa1`.** The extension suite passes with the module
+  size budget enforced. Both `make extension` and `extension.yml` run it.
 - [x] **W2 Lint baseline.** The extension passes `pnpm lint` with zero warnings. Both `make extension` and `extension.yml` enforce it.
 - [x] **W3 Quiet extension installs.** Skip the eight known dependency install
   scripts and keep pnpm warnings enabled for newly encountered packages.
@@ -55,8 +48,8 @@ P10 clean-install follow-up covers direct desktop onboarding, native permission 
 | --- | --- | --- |
 | P10-RECOVERY ✓ | Track pending registration and spending separately by source address, with independent recovery for funded one-time addresses. | `walletchan/`, design and user guides |
 | P12-PAIR ✓ | Automatic pairing for the GitHub ZIP in either install order, one version-matched Chrome ZIP, stable-ID wallet updates, and real Chrome release checks. | Desktop and extension packaging, CI, product guides |
-| P10-HOME | Use the selected Sepolia RPC for desktop account balances and combine public and private holdings on the wallet home screen. | `walletchan/`, design and user guides |
-| P10-SCAN | Pace narrow event queries, share the provider cooldown, and resume without discarding scan progress. | `walletchan/`, release acceptance and user guides |
+| P10-HOME ✓ | Use the selected Sepolia RPC for desktop account balances and combine public and private holdings on the wallet home screen. | `walletchan/`, design and user guides |
+| P10-SCAN ✓ | Pace narrow event queries, share the provider cooldown, and resume without discarding scan progress. | `walletchan/`, release acceptance and user guides |
 | P10-PAY ✓ | One local approval for an exact Sepolia private ETH or USDC payment, including recipient fee funding and maximum total network fees. The wallet submits and verifies the steps in order. | `vault/`, `walletchan/`, protocol fixtures and user guides |
 
 Acceptance for every P task: component checks pass; behaviour matches the
@@ -82,19 +75,19 @@ mobile and desktop in light and dark mode.
 - [ ] Approval-code modulo bias fix
 - [ ] `password` command (re-wrap)
 - [ ] Drop `core/types` and geth `accounts/keystore` (geth as test oracle)
-- [ ] Reproducible `nogui` build + published checksums
+- [x] Linux CI compares two `nogui` builds. Prereleases include `SHA256SUMS`.
 - [ ] Unlock/save benchmarks (1k, 10k records)
 - [ ] Monthly WalletChan sync (recurring)
   - [x] December 2026 — synced upstream master through `6bcbaa26`.
 
 ## Reliability follow-ups
 
+Each item has a separate branch and review. A check mark records implementation. The [release notes](../site/content/release/) identify published builds.
+
 - [x] **R1 Recover a private payment after nonce replacement.**
-
 - [x] **R2 Isolate desktop scan progress by owner.**
-
 - [x] **R3 Limit desktop discovery to the selected account.**
-
 - [x] **R4 Report private balance freshness independently.**
-
+- [x] **W2 Enforce extension lint.** See [extension baseline](#w--extension-baseline).
 - [x] **R6 Verify release provenance and historical Chrome upgrades.**
+- [x] **R7 Align the product guides, names and roadmap with current behaviour.**
