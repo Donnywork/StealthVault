@@ -6,7 +6,9 @@ import { compactBackground } from "../../scripts/build/compactBackground";
 async function render(code: string, format = "es", fileName = "background.js", sourcemap = false) {
   const hook = compactBackground().renderChunk;
   assert.equal(typeof hook, "function");
-  return (hook as Function)(code, { fileName }, { format, sourcemap });
+  type Render = (input: string, chunk: {fileName: string}, options: {format: string; sourcemap: boolean}) =>
+    Promise<{code: string; map: string | null} | null>;
+  return (hook as Render)(code, { fileName }, { format, sourcemap });
 }
 
 test("background formatting preserves names, execution order, strings, and licenses", async () => {
@@ -42,6 +44,7 @@ test("formatting targets only the Chromium background and can emit source maps",
   assert.equal(await render("const keep = 1;", "iife"), null);
   assert.equal(await render("const keep = 1;", "es", "offscreen.js"), null);
   const result = await render("export const keep = 1;", "es", "background.js", true);
+  assert.ok(result);
   assert.match(result.code, /export const keep=1/);
   assert.ok(result.map);
 });

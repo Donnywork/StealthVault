@@ -9,6 +9,7 @@ module.exports = {
     HeadersInit: "readonly",
     JSX: "readonly",
     React: "readonly",
+    RequestCache: "readonly",
     RequestInfo: "readonly",
     RequestInit: "readonly",
     ScrollLogicalPosition: "readonly",
@@ -18,8 +19,36 @@ module.exports = {
   },
   overrides: [
     {
-      files: ["tests/**/*.ts", "tests/**/*.tsx"],
+      files: ["tests/**/*.ts", "tests/**/*.tsx", "scripts/**/*.ts"],
       env: { node: true },
+    },
+    {
+      // Upstream keeps these arguments for caller compatibility and strips
+      // the stored version before exporting signature history.
+      files: [
+        "src/components/FromAccountDisplay.tsx",
+        "src/hooks/useAccountIdentityLabels.ts",
+        "src/hooks/useAddressContactIdentities.ts",
+        "src/lib/browserFavicon.ts",
+        "src/chrome/signatureHistory/export.ts",
+        "tests/dapp/connectionFavicon.test.ts",
+      ],
+      rules: {
+        "@typescript-eslint/no-unused-vars": ["error", {
+          argsIgnorePattern: "^_(chainId|size|id)$",
+          varsIgnorePattern: "^_(chainId|version)$",
+        }],
+      },
+    },
+    {
+      // This provider installer is plain inpage JavaScript, despite its use prefix.
+      files: ["src/chrome/provider/inpage/bootstrap.ts", "tests/provider/sameOriginFrame.test.ts"],
+      rules: { "react-hooks/rules-of-hooks": "off" },
+    },
+    {
+      // The text decoder intentionally rejects non-printable control bytes.
+      files: ["src/lib/decoder/attachedData.ts"],
+      rules: { "no-control-regex": "off" },
     },
   ],
   extends: [

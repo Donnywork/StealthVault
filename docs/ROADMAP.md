@@ -28,11 +28,7 @@ Found during migration (2026-12-03); both also fail on the original
   `components/Transfer/TokenTransfer.tsx` has 416 lines (budget 400). Split
   the component; do not raise the budget. *Done when:* `pnpm --filter
   @walletchan/extension test:sa1` passes and runs in `extension.yml`.
-- [ ] **W2 Lint baseline.** `pnpm lint`: 44 errors, 3 warnings in 27 files;
-  22 files are untouched upstream code, 5 are ours
-  (`components/Stealth/`). Fix ours; for upstream files, prefer an ESLint
-  override or ignore list over editing upstream code. *Done when:* `pnpm
-  lint` passes and runs in `extension.yml` and `make extension`.
+- [x] **W2 Lint baseline.** The extension passes `pnpm lint` with zero warnings. Both `make extension` and `extension.yml` enforce it.
 - [x] **W3 Quiet extension installs.** Skip the eight known dependency install
   scripts and keep pnpm warnings enabled for newly encountered packages.
 

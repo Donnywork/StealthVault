@@ -199,3 +199,7 @@ The wallet sends the selected receiving account with each scan request and accep
 ### 2026-12-14 · Report private balance freshness independently
 
 A repeated announcement refreshes the address’s balances without duplicating the event. An opted-in browser scanner checks at most one address per idle scan, choosing the oldest balance at least five minutes old. A successful read records a separate timestamp. Chrome and compatible desktops display it independently of the announcement block and wallet check-in. Updated upstream files include `_docs/STORAGE.md`, `_docs/SECURITY.md`, `_docs/IMPLEMENTATION.md`.
+
+### 2026-12-14 · Extension lint
+
+Under `apps/extension/`, `.eslintrc.cjs` enables Node globals for scripts and narrowly scopes compatibility exceptions for upstream parameters, the non-React provider installer and the control-byte decoder. Removed unused code in `scripts/bunker-removal-qa.ts`, `src/components/PortfolioTabs.tsx` and `src/components/ScreenTransition.tsx`. Updated `src/components/Settings/{TerminalModeSetting.tsx,settingsRegistry.tsx}` and Stealth activity and scan hooks to isolate exports and keep effect cleanup current. Test-only updates in `tests/build/compactBackground.test.ts`, `tests/gas/ethereumBroadcast.test.ts` and `tests/trezor/portAuthorization.test.ts` describe callback types and startup retry behavior.

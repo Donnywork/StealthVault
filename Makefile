@@ -11,8 +11,8 @@ check: vault extension site ## Run every component's checks
 vault: ## Desktop app: format, lint, race tests, PTY tests
 	$(MAKE) -C vault check
 
-extension: ## Extension: install, typecheck, test:sa1 (lint after ROADMAP W2)
-	cd walletchan && pnpm install --frozen-lockfile && pnpm typecheck:extension \
+extension: ## Extension: install, typecheck, lint, test:sa1
+	cd walletchan && pnpm install --frozen-lockfile && pnpm lint && pnpm typecheck:extension \
 		&& pnpm --filter @walletchan/extension test:sa1
 
 site: ## Website: production build

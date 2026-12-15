@@ -6,7 +6,7 @@ import { SummaryRow } from "@/components/TransactionDetails/SummaryRow";
 import { CopyButton } from "@/components/CopyButton";
 import ChainIcon from "@/components/ChainIcon";
 import MiddleTruncatedAddress from "@/components/MiddleTruncatedAddress";
-import { activityIcons } from "./AddressActivityEntry";
+import { activityIcons } from "./activityIcons";
 import { activityAmount, type ActivityRecord } from "./activityModel";
 import { assetLabel, displayAmount } from "./model";
 import { Explorer, RegistryLink } from "./Explorer";

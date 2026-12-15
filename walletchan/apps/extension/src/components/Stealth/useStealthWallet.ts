@@ -110,7 +110,7 @@ export function useStealthWallet(accountId: string) {
     update();
     return () => {
       chrome.storage.onChanged.removeListener(onChanged);
-      ++active.current;
+      active.current = token + 1;
       inFlight.current = false;
     };
   }, [refresh]);

@@ -12,6 +12,7 @@ on:
         type: string
   pull_request:
     paths: &extension_inputs
+      - 'Makefile'
       - 'walletchan/*'
       - 'walletchan/apps/extension/**'
       - 'walletchan/packages/**'
@@ -64,9 +65,9 @@ jobs:
           cache: pnpm
           cache-dependency-path: walletchan/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
       - run: pnpm typecheck:extension
       - run: pnpm --filter @walletchan/extension test:sa1
-      # Lint is added once green (ROADMAP W2).
       - name: Build the version-matched Chrome ZIP
         id: wallet
         shell: bash

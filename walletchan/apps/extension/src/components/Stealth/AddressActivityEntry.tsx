@@ -1,13 +1,6 @@
 import { chakra, Button, HStack, Text } from "@chakra-ui/react";
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  BellIcon,
-  CheckIcon,
-  ChevronRightIcon,
-  LinkIcon,
-  RepeatIcon,
-} from "@chakra-ui/icons";
+import { ChevronRightIcon } from "@chakra-ui/icons";
+import { activityIcons } from "./activityIcons";
 import {
   ListItem,
   ListItemContent,
@@ -17,14 +10,6 @@ import {
 } from "@/components/ui";
 import { activityAmount, type ActivityRecord } from "./activityModel";
 
-export const activityIcons = {
-  received: ArrowDownIcon,
-  sent: ArrowUpIcon,
-  announcement: BellIcon,
-  swap: RepeatIcon,
-  approval: CheckIcon,
-  transaction: LinkIcon,
-};
 export function AddressActivityEntry({
   row,
   hidden,
