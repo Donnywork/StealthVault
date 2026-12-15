@@ -751,3 +751,5 @@ Optional `stealthV1.archivedSends` stores the complete journal of interrupted pr
 Optional `stealthV1.desktopScans` maps lowercase ordinary addresses to a scan mode, start, cursor, pending batch and checkpoint. Legacy global progress remains readable but cannot be attributed to an owner. Each address starts a new seven-day scan without deleting saved matches. Reopen explicit history searches from the desired block. Browser viewing-key progress is unchanged.
 
 New owner-scoped pending scan batches bind their owner to the envelope and address map key. Legacy global batches remain separate and cannot be applied to another account.
+
+Optional `stealthV1.matches[].balanceAt` is the Unix millisecond time of the last successful balance query. Older matches have unknown age and are eligible on the next idle browser check.

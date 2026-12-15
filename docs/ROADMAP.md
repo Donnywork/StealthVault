@@ -98,3 +98,5 @@ mobile and desktop in light and dark mode.
 - [x] **R2 Isolate desktop scan progress by owner.**
 
 - [x] **R3 Limit desktop discovery to the selected account.**
+
+- [x] **R4 Report private balance freshness independently.**

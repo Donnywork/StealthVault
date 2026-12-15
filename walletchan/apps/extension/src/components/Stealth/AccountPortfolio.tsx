@@ -90,6 +90,9 @@ function LocalHome({ owner, openAddress, ...props }: HomeProps & { owner: LocalV
                     <Text color="fg.secondary" fontWeight="normal" fontSize="xs">
                       Ethereum Sepolia
                     </Text>
+                    <Text fontSize="xs" color="fg.secondary" whiteSpace="normal">
+                      {m.balanceAt ? "Balance checked " + new Date(m.balanceAt).toLocaleString() : "Balance check time unavailable"}
+                    </Text>
                   </Box>
                 </HStack>
                 <HStack>

@@ -76,7 +76,7 @@ func TestWalletHoldings(t *testing.T) {
 	if err != nil || h.Balance.Holdings == nil || h.Balance.Holdings.Tokens[0].Ready != "12345" || len(*h.Balance.Holdings.PrivateAddresses) != 1 {
 		t.Fatal(h, err)
 	}
-	for _, change := range [][2]string{{`"12345"`, `"-1"`}, {`"decimals":2`, `"decimals":256`}, {`"symbol":"TEST"`, `"symbol":"<TEST>"`}, {`"units":"15"`, `"units":"01"`}, {`"units":"15"`, `"extra":"15"`}, {`"tokens":`, `"tokens":[],"tokens":`}} {
+	for _, change := range [][2]string{{`"balanceAt":1700000000001`, `"balanceAt":8640000000000001`}, {`"12345"`, `"-1"`}, {`"decimals":2`, `"decimals":256`}, {`"symbol":"TEST"`, `"symbol":"<TEST>"`}, {`"units":"15"`, `"units":"01"`}, {`"units":"15"`, `"extra":"15"`}, {`"tokens":`, `"tokens":[],"tokens":`}} {
 		if _, err := Inspect(bytes.Replace(b, []byte(change[0]), []byte(change[1]), 1)); err == nil {
 			t.Fatal(change)
 		}

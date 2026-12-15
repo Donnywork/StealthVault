@@ -284,6 +284,7 @@ test("a registered account pairs once, discovers a private payment with the desk
   local.accounts = [account];
   local.stealthV1 = { ...decodeStealthState(undefined), enabled: true, rpcUrl: endpoint, networkId: "scan" };
   let registered = false;
+  let privateBalance = "0x4";
   let pairingCode = "", ports = 0, requests = 0, disconnected = 0;
   let rpcFailure = false;
   let onPairRequest: (() => void) | undefined;
@@ -309,7 +310,7 @@ test("a registered account pairs once, discovers a private payment with the desk
         break;
       }
       case "eth_blockNumber": result = numberToHex(head); break;
-      case "eth_getBalance": result = "0x4"; break;
+      case "eth_getBalance": result = privateBalance; break;
       case "eth_getLogs":
         result = [{ address: ANNOUNCER, blockHash: hash, blockNumber: numberToHex(head),
           transactionHash: hash, logIndex: "0x0", removed: false,
@@ -391,6 +392,17 @@ test("a registered account pairs once, discovers a private payment with the desk
   assert.equal(scanned.walletScan.checkpoint, head);
   assert.equal(ports, 2);
   assert.equal((await route("scanInWallet")).data.done, true);
+  assert.ok(scanned.matches[0].balanceAt);
+  privateBalance = "0x0";
+  await onAlarm(alarm);
+  assert.equal((await route("state")).data.matches[0].balances[0].amount, "4");
+  const stale = decodeStealthState(local.stealthV1);
+  delete stale.matches[0].balanceAt;
+  local.stealthV1 = stale;
+  await onAlarm(alarm);
+  const refreshed = (await route("state")).data.matches[0];
+  assert.deepEqual(refreshed.balances, []);
+  assert.ok(refreshed.balanceAt);
   const checkedAt = (await route("state")).data.walletScan.checkedAt;
   rpcFailure = true;
   await onAlarm(alarm);

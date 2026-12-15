@@ -195,3 +195,7 @@ Desktop scans keep a separate cursor, pending request and finalized checkpoint f
 ### 2026-12-14 · Limit desktop discovery to the selected account
 
 The wallet sends the selected receiving account with each scan request and accepts matches for that account alone. The desktop displays the owner and scans only its profile. Native GUI consent checks the current sharing grant. Upgrade both components together because older desktops reject the new field. Updated upstream files include `_docs/SECURITY.md`, `_docs/IMPLEMENTATION.md`, `_docs/STORAGE.md`.
+
+### 2026-12-14 · Report private balance freshness independently
+
+A repeated announcement refreshes the address’s balances without duplicating the event. An opted-in browser scanner checks at most one address per idle scan, choosing the oldest balance at least five minutes old. A successful read records a separate timestamp. Chrome and compatible desktops display it independently of the announcement block and wallet check-in. Updated upstream files include `_docs/STORAGE.md`, `_docs/SECURITY.md`, `_docs/IMPLEMENTATION.md`.

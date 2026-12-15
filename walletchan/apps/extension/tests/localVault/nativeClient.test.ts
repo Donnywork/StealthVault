@@ -194,7 +194,7 @@ test("account holdings use the saved Sepolia portfolio and only this owner's dis
   const { tokens, privateAddresses, scanBlock, portfolioAt } = params.holdings;
   const [row] = tokens;
   const [received] = privateAddresses;
-  const match = { account: params.account, stealthAddress: received.address, blockNumber: received.block,
+  const match = { account: params.account, stealthAddress: received.address, blockNumber: received.block, balanceAt: received.balanceAt,
     balances: received.balances.map((b: { asset: string; units: string }) => ({ asset: b.asset, amount: b.units })) };
   const state = { matches: [match, match, { ...match, account: received.address }], desktopScans: {
     [params.account.toLowerCase()]: { checkpoint: scanBlock, pendingScan: null, cursor: null, startBlock: null },
@@ -203,7 +203,8 @@ test("account holdings use the saved Sepolia portfolio and only this owner's dis
   const token = { contractAddress: row.asset, symbol: row.symbol, decimals: row.decimals, balance: "1.2345e2", chainId: 11155111,
     name: "Test", balanceFormatted: "", priceUsd: 0, valueUsd: 0 };
   const portfolio = { tokens: [token, { ...token, chainId: 1 }], timestamp: portfolioAt };
-  const report = accountHoldings(params.account, true, state, portfolio);
+  assert.equal(accountHoldings(params.account, true, state, portfolio).privateAddresses?.[0].balanceAt, undefined);
+  const report = accountHoldings(params.account, true, state, portfolio, true);
   assert.deepEqual(report, params.holdings);
   assert.equal(accountHoldings(params.account, false, state, portfolio).privateAddresses, undefined);
   const { client, sent, reply } = mockPort();

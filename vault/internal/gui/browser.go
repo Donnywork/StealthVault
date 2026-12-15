@@ -284,10 +284,11 @@ func (a *API) queueBrowser(ctx context.Context, h nmhost.Header, body []byte) (*
 			}
 		}
 		return nil, nmhost.Result(h.ID, struct {
-			Holdings bool              `json:"holdings,omitempty"`
-			Shared   []string          `json:"shared,omitempty"`
-			Profiles map[string]string `json:"profiles,omitempty"`
-		}{len(confirmed) > 0, confirmed, profiles})
+			Holdings     bool              `json:"holdings,omitempty"`
+			BalanceTimes bool              `json:"balanceTimes,omitempty"`
+			Shared       []string          `json:"shared,omitempty"`
+			Profiles     map[string]string `json:"profiles,omitempty"`
+		}{len(confirmed) > 0, len(confirmed) > 0, confirmed, profiles})
 	}
 	if h.Method == "getAccounts" && a.prefs.Decided {
 		return nil, a.accountsResult(h.ID)

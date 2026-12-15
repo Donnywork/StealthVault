@@ -1,6 +1,6 @@
 import { getCachedVaultKey } from "../sessionCache";
 import { withStorageLock } from "../storage/lock";
-import { finishScanBatch, prepareScanBatch } from "./announcements";
+import { finishScanBatch, prepareScanBatch, refreshMatchBalances } from "./announcements";
 import { checkScanCooldown, withScanCooldown } from "./scanPacing";
 import { lookupRegistration } from "./registry";
 import type { ViewingScanner } from "./repository";
@@ -38,6 +38,15 @@ export async function scanWithViewingKey(s: StealthSession, restart = false) {
         } finally { secret.fill(0); }
         const response = JSON.stringify({ v: 1, id: batch.id, result: { matches: addresses.map(stealthAddress => ({ account: s.address, stealthAddress })) } });
         matches = await finishScanBatch(client, batch, response, [s.address], state.matches);
+      }
+      // Refresh at most one stale address on an idle check. Discovery and its
+      // cursor always take priority, including during an initial history scan.
+      if ("done" in batch) {
+        const cutoff = Date.now() - 5 * 60_000;
+        const oldest = state.matches
+          .filter(m => m.account === s.address && (m.balanceAt ?? 0) <= cutoff)
+          .sort((a, b) => (a.balanceAt ?? 0) - (b.balanceAt ?? 0))[0];
+        if (oldest) matches = [await refreshMatchBalances(client, oldest)];
       }
       await s.current();
       await s.update(next => {
