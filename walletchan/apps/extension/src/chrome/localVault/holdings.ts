@@ -28,7 +28,7 @@ function baseUnits(text: string, decimals: number) {
   return BigInt(raw) < 2n ** 256n ? raw : undefined;
 }
 
-export function accountHoldings(owner: string, hasProfile: boolean, state: Pick<StealthState, "matches" | "checkpoint" | "viewingScanners">,
+export function accountHoldings(owner: string, hasProfile: boolean, state: Pick<StealthState, "matches" | "desktopScans" | "viewingScanners">,
   portfolio: { tokens: PortfolioToken[]; timestamp: number } | null): AccountHoldings {
   const tokens = new Map<string, HoldingToken>();
   for (const row of portfolio?.tokens ?? []) {
@@ -49,7 +49,7 @@ export function accountHoldings(owner: string, hasProfile: boolean, state: Pick<
         balances: match.balances.map(b => ({ asset: b.asset.toLowerCase(), units: b.amount })) });
     }
     const browser = state.viewingScanners?.find(r => r.address.toLowerCase() === owner.toLowerCase());
-    const checkpoint = Math.max(browser?.checkpoint ?? 0, state.checkpoint ?? 0);
+    const checkpoint = Math.max(browser?.checkpoint ?? 0, state.desktopScans?.[owner.toLowerCase()]?.checkpoint ?? 0);
     if (checkpoint || addresses.size) report.privateAddresses = [...addresses.values()];
     if (checkpoint) report.scanBlock = checkpoint;
   }

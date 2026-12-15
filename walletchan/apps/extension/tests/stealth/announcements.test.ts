@@ -28,7 +28,7 @@ import type { StealthClient } from "../../src/chrome/stealth/rpc";
 import { RpcResponseError } from "../../src/chrome/network/rpcClient";
 
 import { scanAction } from "../../src/chrome/stealth/scanActions";
-import { decodeStealthState } from "../../src/chrome/stealth/repository";
+import { decodeStealthState, desktopScan, editDesktopScan } from "../../src/chrome/stealth/repository";
 import type { StealthSession } from "../../src/chrome/stealth/session";
 
 const runtime = JSON.parse(
@@ -386,14 +386,14 @@ test("an old automatic deployment cursor starts a recent scan without advancing 
   const f = fixture([], head), state = decodeStealthState(undefined);
   state.cursor = { nextBlock: START + 480, endBlock: head - 500, endHash: blockHash, afterLogIndex: -1 };
   state.startBlock = START;
-  const session = { account: { type: "localVault" }, state, client: () => f.client,
+  const session = { address: account, account: { type: "localVault" }, state, client: () => f.client,
     current: async () => state, update: async (change: (s: typeof state) => void) => change(state) } as unknown as StealthSession;
   const result = await scanAction(session, { action: "scan" });
   assert.ok("more" in result);
   assert.equal(f.ranges[0][1], head);
-  assert.equal(state.cursor?.recent?.floorBlock, head - 50_400);
-  assert.equal(state.checkpoint, null);
-  assert.equal(state.startBlock, null);
+  assert.equal(desktopScan(state, account).cursor?.recent?.floorBlock, head - 50_400);
+  assert.equal(desktopScan(state, account).checkpoint, null);
+  assert.equal(desktopScan(state, account).startBlock, null);
 });
 
 test("a full history search needs no block input and empty ranges advance without a StealthVault exchange", async () => {
@@ -403,7 +403,7 @@ test("a full history search needs no block input and empty ranges advance withou
   state.startBlock = START + 10;
   state.checkpoint = START + 15;
   const session = {
-    account: { type: "localVault" },
+    address: account, account: { type: "localVault" },
     state,
     client: () => f.client,
     current: async () => state,
@@ -411,8 +411,8 @@ test("a full history search needs no block input and empty ranges advance withou
   } as unknown as StealthSession;
   assert.deepEqual(await scanAction(session, { action: "rescan" }), { done: true, throughBlock: head });
   assert.deepEqual(f.ranges, [[START, START + 9], [START + 10, START + 19], [head, head]]);
-  assert.equal(state.checkpoint, head);
-  assert.equal(state.pendingScan, null);
+  assert.equal(desktopScan(state, account).checkpoint, head);
+  assert.equal(desktopScan(state, account).pendingScan, null);
   await scanAction(session, { action: "scan" });
   assert.equal(f.ranges.length, 3);
 });
@@ -421,19 +421,38 @@ test("large empty ranges persist a continuation and resume without rereading the
   const head = START + 160;
   const f = fixture([], head);
   const state = decodeStealthState(undefined);
-  state.startBlock = START;
-  state.scanMode = "history";
-  const session = {account: {type: "localVault"}, state, client: () => f.client, current: async () => state,
+  Object.assign(editDesktopScan(state, account), {startBlock: START, scanMode: "history"});
+  const session = {address: account, account: {type: "localVault"}, state, client: () => f.client, current: async () => state,
     update: async (change: (s: typeof state) => void) => change(state)} as unknown as StealthSession;
   const part = await scanAction(session, {action: "scan"});
   assert.ok(part && "more" in part);
-  assert.equal(state.pendingScan, null);
-  const next = state.cursor!.nextBlock;
+  assert.equal(desktopScan(state, account).pendingScan, null);
+  const next = desktopScan(state, account).cursor!.nextBlock;
   assert.equal(next, part.throughBlock + 1);
   const i = f.ranges.length;
   assert.equal(i, 12);
   assert.equal(next, START + 120);
   assert.deepEqual(await scanAction(session, {action: "scan"}), {done: true, throughBlock: head});
   assert.equal(f.ranges[i][0], next);
-  assert.equal(state.checkpoint, head);
+  assert.equal(desktopScan(state, account).checkpoint, head);
+});
+
+test("desktop scan progress cannot skip another owner's first week or reuse its response", async () => {
+  const head = START + 100_000;
+  const state = decodeStealthState(undefined);
+  state.checkpoint = head; // Unscoped data from the old wallet.
+  const f = fixture([event(head - 5, 0)], head);
+  const session = (address: Address) => ({
+    account: { type: "localVault" }, address, state, client: () => f.client,
+    current: async () => state, update: async (change: (s: typeof state) => void) => change(state),
+  } as unknown as StealthSession);
+  editDesktopScan(state, account).checkpoint = head;
+  await scanAction(session(unknown), {action:"scan"});
+  const saved = decodeStealthState(structuredClone(state));
+  const batch = desktopScan(saved, unknown).pendingScan!;
+  assert.equal(batch.startCursor.recent?.floorBlock, head - 50_400);
+  assert.equal(desktopScan(saved, account).checkpoint, head);
+  assert.equal(desktopScan(saved, account).pendingScan, null);
+  await assert.rejects(scanAction(session(account), {action:"finishScan", id:batch.id, response:""}), /changed/);
+  assert.throws(() => decodeStealthState({...saved, desktopScans:{bad:desktopScan(saved, account)}}));
 });

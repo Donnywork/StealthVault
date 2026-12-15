@@ -39,7 +39,10 @@ export interface ViewingScanner {
   issue?: "registration" | "check";
 }
 
+// The original unscoped fields remain readable for older installations.
+// They cannot establish which accounts were present in the desktop vault.
 export interface StealthState {
+  desktopScans?: Record<string, DesktopScan>;
   scanCooldown?: { retries: number; until: number };
   viewingScanners?: ViewingScanner[];
   enabled: boolean;
@@ -56,6 +59,19 @@ export interface StealthState {
   archivedSends?: PreparedSend[];
   submissions: Submission[];
   paymentProofs?: PaymentProof[];
+}
+
+type DesktopScan = Pick<StealthState, "scanMode" | "startBlock" | "checkpoint" | "cursor" | "pendingScan">;
+
+export function desktopScan(state: Pick<StealthState, "desktopScans">, address: string): DesktopScan {
+  return state.desktopScans?.[address.toLowerCase()] ??
+    { startBlock: null, checkpoint: null, cursor: null, pendingScan: null };
+}
+
+export function editDesktopScan(state: StealthState, address: string): DesktopScan {
+  const progress = desktopScan(state, address);
+  (state.desktopScans ??= {})[address.toLowerCase()] = progress;
+  return progress;
 }
 
 function newState(): StealthState {
@@ -110,6 +126,17 @@ export function decodeStealthState(raw: unknown): StealthState {
   if (recent && recent.days === undefined) {
     state.pendingScan = null;
     state.cursor = null;
+  }
+  if (state.desktopScans !== undefined) {
+    if (!state.desktopScans || typeof state.desktopScans !== "object" || Array.isArray(state.desktopScans)) invalid();
+    for (const [owner, scan] of Object.entries(state.desktopScans)) {
+      if (!/^0x[0-9a-f]{40}$/.test(owner) || !scan ||
+          (scan.scanMode !== undefined && scan.scanMode !== "history") ||
+          (scan.startBlock !== null && !validBlock(scan.startBlock)) ||
+          (scan.checkpoint !== null && !validBlock(scan.checkpoint))) invalid();
+      if (scan.cursor !== null) assertScanCursor(scan.cursor);
+      if (scan.pendingScan !== null) assertPendingScan(scan.pendingScan);
+    }
   }
   if (state.viewingScanners !== undefined) {
     if (!Array.isArray(state.viewingScanners)) throw new Error("Invalid browser scanners");

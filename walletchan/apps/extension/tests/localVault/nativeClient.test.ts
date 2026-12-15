@@ -196,7 +196,10 @@ test("account holdings use the saved Sepolia portfolio and only this owner's dis
   const [received] = privateAddresses;
   const match = { account: params.account, stealthAddress: received.address, blockNumber: received.block,
     balances: received.balances.map((b: { asset: string; units: string }) => ({ asset: b.asset, amount: b.units })) };
-  const state = { matches: [match, match, { ...match, account: received.address }], checkpoint: scanBlock };
+  const state = { matches: [match, match, { ...match, account: received.address }], desktopScans: {
+    [params.account.toLowerCase()]: { checkpoint: scanBlock, pendingScan: null, cursor: null, startBlock: null },
+  } };
+  assert.equal(accountHoldings(received.address, true, state, null).scanBlock, undefined);
   const token = { contractAddress: row.asset, symbol: row.symbol, decimals: row.decimals, balance: "1.2345e2", chainId: 11155111,
     name: "Test", balanceFormatted: "", priceUsd: 0, valueUsd: 0 };
   const portfolio = { tokens: [token, { ...token, chainId: 1 }], timestamp: portfolioAt };
