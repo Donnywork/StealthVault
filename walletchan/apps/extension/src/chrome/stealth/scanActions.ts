@@ -1,5 +1,3 @@
-import { getAddress } from "viem";
-import { getAccounts } from "../accountStorage";
 import { finishScanBatch, prepareScanBatch, refreshMatchBalances } from "./announcements";
 import { ANNOUNCER_START_BLOCK } from "./deployment";
 import { desktopScan, editDesktopScan, validBlock } from "./repository";
@@ -53,10 +51,8 @@ export async function scanAction(s: StealthSession, msg: Record<string, unknown>
   if (msg.action === "finishScan") {
     if (!pending || pending.id !== msg.id || typeof msg.response !== "string")
       throw new Error("Scan request changed");
-    const owners = (await getAccounts())
-      .filter((a) => a.type === "localVault" && !a.stealthParentId)
-      .map((a) => getAddress(a.address));
-    const matches = await finishScanBatch(client, pending, msg.response, owners, s.state.matches);
+    if (pending.owner !== s.address) throw new Error("Scan owner changed. Start a new scan.");
+    const matches = await finishScanBatch(client, pending, msg.response, [s.address], s.state.matches);
     await s.update((current) => {
       const next = editDesktopScan(current, s.address);
       if (next.pendingScan?.id !== pending.id) throw new Error("Scan request changed");
@@ -85,8 +81,8 @@ export async function scanAction(s: StealthSession, msg: Record<string, unknown>
   const next = desktopScan(await s.current(), s.address);
   const history = next.scanMode === "history";
   const batch = history
-    ? await prepareScanBatch(client, next.startBlock ?? ANNOUNCER_START_BLOCK, next.cursor)
-    : await prepareScanBatch(client, null, next.cursor?.recent ? next.cursor : null, next.checkpoint);
+    ? await prepareScanBatch(client, next.startBlock ?? ANNOUNCER_START_BLOCK, next.cursor, null, s.address)
+    : await prepareScanBatch(client, null, next.cursor?.recent ? next.cursor : null, next.checkpoint, s.address);
   if ("done" in batch) return batch;
   await s.update((current) => {
     const latest = editDesktopScan(current, s.address);

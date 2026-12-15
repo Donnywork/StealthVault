@@ -1,0 +1,1 @@
+{"v":1,"id":"owner","method":"stealthScan","params":{"chainId":11155111,"account":"0x1111111111111111111111111111111111111111","announcements":[{"stealthAddress":"0x2222222222222222222222222222222222222222","ephemeralPubKey":"0x0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798","viewTag":2}]}}

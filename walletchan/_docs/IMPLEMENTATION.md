@@ -8450,3 +8450,5 @@ The fresh onboarding flow uses the existing master-gated public-address enrollme
 The private payment screen offers an explicit archive action for a missing transaction after nonce replacement. The worker moves the entire journal from pending to archived under the send lock and retains it for Activity.
 
 The desktop scan UI, configuration handler and balance report use only the selected ordinary address’s progress. Provider cooldown remains shared.
+
+The desktop scanner passes the active account in `stealthScan.params.account` and checks every match against that same account.

@@ -14,3 +14,5 @@ Each file holds one compact, single-line envelope. Names are
 `walletBalances-holdings.request.json` adds a portfolio token and one private scan match. The wallet sender, native receiver and desktop holdings tests share this vector.
 
 Never put real keys or mainnet data here.
+
+`stealthScan-owner.request.json` binds discovery to a single receiving account.

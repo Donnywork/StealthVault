@@ -109,3 +109,20 @@ func TestScanResultMenu(t *testing.T) {
 		t.Fatal("a vault without profiles should report the missing profile before returning a result", err)
 	}
 }
+
+func TestScanOnlyRequestedProfile(t *testing.T) {
+	a, b := common.HexToAddress("0x01"), common.HexToAddress("0x02")
+	v := &scanFixture{owners: []common.Address{a, b}, eligible: b}
+	req := &envelope.ScanRequest{Account: a.Hex(), Announcements: []envelope.Announcement{{StealthAddress: common.HexToAddress("0x03").Hex(), ViewTag: 2}}}
+	if rows, err := matchScanRequest(v, req); err != nil || len(rows) != 0 || v.calls != 1 {
+		t.Fatal(rows, err, v.calls)
+	}
+	req.Account = b.Hex()
+	if rows, err := matchScanRequest(v, req); err != nil || len(rows) != 1 || rows[0].Account != b.Hex() || v.calls != 2 {
+		t.Fatal(rows, err, v.calls)
+	}
+	req.Account = common.HexToAddress("0x04").Hex()
+	if _, err := matchScanRequest(v, req); err == nil {
+		t.Fatal("absent profile accepted")
+	}
+}

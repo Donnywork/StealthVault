@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Donnywork/localvault/internal/envelope"
@@ -18,6 +19,13 @@ func matchScanRequest(v scanProfiles, req *envelope.ScanRequest) ([]envelope.Mat
 	owners := v.StealthAccounts()
 	if len(req.Announcements) > 0 && len(owners) == 0 {
 		return nil, errors.New("this vault has no stealth profiles. Open the vault containing the recipient's stealth profile and scan this request again")
+	}
+	if req.Account != "" {
+		owner := common.HexToAddress(req.Account)
+		if !slices.Contains(owners, owner) {
+			return nil, errors.New("open the vault containing the selected receiving profile and scan again")
+		}
+		owners = []common.Address{owner}
 	}
 	var matches []envelope.Match
 	seen := make(map[common.Address]common.Address)
@@ -78,8 +86,17 @@ func scanToClipboard(terminal scanTerminal, profiles scanProfiles) error {
 	if err := terminal.Printf("Request                %s\n", req.ID); err != nil {
 		return err
 	}
+	if req.Account != "" {
+		if err := terminal.Printf("Receiving account      %s\n", req.Account); err != nil {
+			return err
+		}
+	}
 	if len(req.Announcements) > 0 && len(matches) == 0 {
-		if err := terminal.Printf("\nNo stealth profile in this vault matched this batch. Compare the pasted stealthAddress with the one-time address on your payment.\n"); err != nil {
+		notice := "No stealth profile in this vault matched this batch."
+		if req.Account != "" {
+			notice = "The selected receiving profile did not match this batch."
+		}
+		if err := terminal.Printf("\n%s Compare the pasted stealthAddress with the one-time address on your payment.\n", notice); err != nil {
 			return err
 		}
 	}

@@ -25,6 +25,7 @@ type Announcement struct {
 }
 
 type ScanRequest struct {
+	Account       string // Optional checksummed owner. Absent in legacy scans.
 	ID            string
 	Announcements []Announcement
 }
@@ -84,7 +85,7 @@ func ParseScanRequest(data []byte) (*ScanRequest, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err = allowKeys(params, "params.", "chainId", "announcements"); err != nil {
+	if err = allowKeys(params, "params.", "chainId", "announcements", "account"); err != nil {
 		return nil, err
 	}
 	chain, err := requiredUint(params, "chainId")
@@ -96,6 +97,13 @@ func ParseScanRequest(data []byte) (*ScanRequest, error) {
 		return nil, fmt.Errorf("announcements must be an array of at most %d entries", MaxAnnouncements)
 	}
 	req := &ScanRequest{ID: id, Announcements: make([]Announcement, 0, len(records))}
+	if _, ok := params["account"]; ok {
+		account, err := requiredAddress(params, "account")
+		if err != nil {
+			return nil, err
+		}
+		req.Account = common.HexToAddress(account).Hex()
+	}
 	for i, raw := range records {
 		o, err := subObject(raw, "announcement")
 		if err != nil {

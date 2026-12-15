@@ -46,3 +46,16 @@ func TestSignStealthSender(t *testing.T) {
 		}
 	}
 }
+
+func TestOwnerScanFixture(t *testing.T) {
+	data := readFixture(t, "stealthScan-owner.request.json")
+	req, err := ParseScanRequest(data)
+	if err != nil || req.Account != account || len(req.Announcements) != 1 {
+		t.Fatalf("owner scan: %+v, %v", req, err)
+	}
+	for _, invalid := range []string{"null", `""`, `"0x12"`} {
+		if _, err := ParseScanRequest(bytes.Replace(data, []byte(`"`+account+`"`), []byte(invalid), 1)); err == nil {
+			t.Fatalf("accepted invalid owner %s", invalid)
+		}
+	}
+}
