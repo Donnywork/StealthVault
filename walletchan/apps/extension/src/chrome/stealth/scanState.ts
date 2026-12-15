@@ -44,6 +44,7 @@ export function publicScanBatch({ id, envelope, throughBlock }: PendingScan) {
 }
 
 export interface FundedMatch extends ScanRow {
+  balanceAt?: number;
   account: Address;
   additionalAnnouncements?: ScanRow[];
   balances: { asset: "eth" | Address; amount: string }[];
@@ -121,6 +122,7 @@ export function assertFundedMatch(value: unknown): asserts value is FundedMatch 
     !("account" in value) ||
     typeof value.account !== "string" ||
     !isAddress(value.account) ||
+    ("balanceAt" in value && (!validInt(value.balanceAt) || value.balanceAt <= 0 || value.balanceAt > 8.64e15)) ||
     !("balances" in value) ||
     !Array.isArray(value.balances)
   )

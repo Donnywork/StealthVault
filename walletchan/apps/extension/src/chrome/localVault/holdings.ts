@@ -4,7 +4,7 @@ import type { StealthState } from "../stealth/repository";
 import { PINNED_TOKEN } from "../stealth/deployment";
 
 export interface HoldingToken { asset: string; symbol?: string; decimals?: number; ready?: string }
-export interface PrivateHolding { address: string; block: number; balances: { asset: string; units: string }[] }
+export interface PrivateHolding { balanceAt?: number; address: string; block: number; balances: { asset: string; units: string }[] }
 export interface AccountHoldings {
   tokens: HoldingToken[];
   privateAddresses?: PrivateHolding[];
@@ -29,7 +29,7 @@ function baseUnits(text: string, decimals: number) {
 }
 
 export function accountHoldings(owner: string, hasProfile: boolean, state: Pick<StealthState, "matches" | "desktopScans" | "viewingScanners">,
-  portfolio: { tokens: PortfolioToken[]; timestamp: number } | null): AccountHoldings {
+  portfolio: { tokens: PortfolioToken[]; timestamp: number } | null, balanceTimes = false): AccountHoldings {
   const tokens = new Map<string, HoldingToken>();
   for (const row of portfolio?.tokens ?? []) {
     const asset = row.contractAddress.toLowerCase();
@@ -46,6 +46,7 @@ export function accountHoldings(owner: string, hasProfile: boolean, state: Pick<
       if (match.account.toLowerCase() !== owner.toLowerCase()) continue;
       const address = match.stealthAddress.toLowerCase();
       if (!addresses.has(address)) addresses.set(address, { address: match.stealthAddress, block: match.blockNumber,
+        ...(balanceTimes && match.balanceAt && { balanceAt: match.balanceAt }),
         balances: match.balances.map(b => ({ asset: b.asset.toLowerCase(), units: b.amount })) });
     }
     const browser = state.viewingScanners?.find(r => r.address.toLowerCase() === owner.toLowerCase());

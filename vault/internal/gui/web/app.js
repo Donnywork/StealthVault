@@ -231,8 +231,9 @@
       detail.append(
         summary,
         node("code", "0x" + grouped(p.address).join(" ")),
-        node("p", amounts.join(" \xB7 ") || "No balance in the last wallet scan."),
-        node("small", "Payment announcement at block " + p.block.toLocaleString())
+        node("p", amounts.join(" \xB7 ") || "No balance at the last balance check."),
+        node("small", "Payment announcement at block " + p.block.toLocaleString()),
+        node("small", p.balanceAt ? "Balance checked " + new Date(p.balanceAt).toLocaleString() : "Balance check time unavailable")
       );
       root2.append(detail);
       if (focus === p.address) summary.focus({ preventScroll: true });

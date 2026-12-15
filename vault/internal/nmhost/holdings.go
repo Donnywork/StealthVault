@@ -21,9 +21,10 @@ type HoldingToken struct {
 }
 
 type PrivateHolding struct {
-	Address  string          `json:"address"`
-	Block    uint64          `json:"block"`
-	Balances []HoldingAmount `json:"balances"`
+	BalanceAt *uint64         `json:"balanceAt,omitempty"`
+	Address   string          `json:"address"`
+	Block     uint64          `json:"block"`
+	Balances  []HoldingAmount `json:"balances"`
 }
 
 type HoldingAmount struct {
@@ -57,7 +58,7 @@ func (h AccountHoldings) valid() bool {
 	}
 	seen = map[string]bool{}
 	for _, p := range *h.PrivateAddresses {
-		if !uniqueAddress(seen, p.Address) || p.Balances == nil || p.Block > 1<<53-1 {
+		if (p.BalanceAt != nil && *p.BalanceAt > 8640000000000000) || !uniqueAddress(seen, p.Address) || p.Balances == nil || p.Block > 1<<53-1 {
 			return false
 		}
 		assets := map[string]bool{}

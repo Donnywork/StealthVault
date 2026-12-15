@@ -9,7 +9,7 @@ export interface Submitted { request: Request; refused?: string }
 export interface Signed { response: string; historyId?: number }
 export interface HoldingToken { asset: string; symbol?: string; decimals?: number; ready?: string }
 export interface HoldingAmount { asset: string; units: string }
-export interface PrivateHolding { address: string; block: number; balances: HoldingAmount[] }
+export interface PrivateHolding { balanceAt?: number; address: string; block: number; balances: HoldingAmount[] }
 export interface AccountHoldings { tokens: HoldingToken[]; privateAddresses?: PrivateHolding[]; scanBlock?: number; portfolioAt?: number; partial?: boolean }
 export interface AccountBalance { holdings?: AccountHoldings; ethWei: string; usdcUnits: string; seen: string }
 export interface Accounts { accounts: string[] }

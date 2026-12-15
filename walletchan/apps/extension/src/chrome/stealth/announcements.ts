@@ -92,6 +92,7 @@ export async function refreshMatchBalances(
   return {
     ...match,
     balances: await balances(client, match, await client.getBlockNumber({ cacheTime: 0 })),
+    balanceAt: Date.now(),
   };
 }
 
@@ -131,7 +132,8 @@ export async function finishScanBatch(
             : cached.metadata.toLowerCase() !== row.metadata.toLowerCase())
         )
           throw new Error("Saved announcement differs from the finalized log");
-        result.push(previous);
+        balanceBlock ??= await client.getBlockNumber({ cacheTime: 0 });
+        result.push({ ...previous, balances: await balances(client, previous, balanceBlock), balanceAt: Date.now() });
         continue;
       }
     }
@@ -141,6 +143,7 @@ export async function finishScanBatch(
       : { ...row, account: match.account, balances: [] };
     balanceBlock ??= await client.getBlockNumber({ cacheTime: 0 });
     updated.balances = await balances(client, updated, balanceBlock);
+    updated.balanceAt = Date.now();
     result.push(updated);
   }
   return result;

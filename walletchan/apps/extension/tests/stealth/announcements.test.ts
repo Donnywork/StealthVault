@@ -241,18 +241,20 @@ test("reject unrelated, duplicate, malformed or stale results before balance RPC
   assert.deepEqual(f.assetChecks, []);
 });
 
-test("query ETH, pinned and hinted balances once per matched event, allow explicit zero-balance refresh", async () => {
+test("refresh ETH, pinned and hinted balances on a repeated event, including spent addresses", async () => {
   const f = fixture([event(START, 0)]);
   const p = pending(await prepareScanBatch(f.client, START));
   const [m] = await finishScanBatch(f.client, p, reply(p), [account]);
   assert.equal(m.balances.length, 3);
   assert.deepEqual(f.assetChecks, ["eth", PINNED_TOKEN.address, unknown]);
-  assert.deepEqual(await finishScanBatch(f.client, p, reply(p), [account], [m]), [m]);
-  assert.equal(f.assetChecks.length, 3);
+  assert.ok(m.balanceAt && m.balanceAt <= Date.now());
+  assert.throws(() => assertFundedMatch({...m, balanceAt: -1}));
   f.raw.getBalance = async () => 0n;
   f.raw.readContract = async () => 0n;
   assert.deepEqual((await refreshMatchBalances(f.client, m)).balances, []);
-  const [spent] = await finishScanBatch(f.client, p, reply(p), [account]);
+  const [spent] = await finishScanBatch(f.client, p, reply(p), [account], [m]);
+  assert.equal(m.balances.length, 3);
+  assert.ok(spent.balanceAt && spent.balanceAt >= m.balanceAt);
   assert.deepEqual(spent.balances, []);
   assert.equal(spent.transactionHash, m.transactionHash);
   f.raw.getBalance = async () => {
@@ -287,9 +289,12 @@ test("retain later matched token hints for the same address, identify replays by
   );
   assert.throws(() => assertFundedMatch({ ...merged, additionalAnnouncements: [] }));
   f.assetChecks.length = 0;
-  assert.deepEqual(await finishScanBatch(f.client, a, reply(a), [account], [merged]), [merged]);
-  assert.deepEqual(await finishScanBatch(f.client, b, reply(b), [account], [merged]), [merged]);
-  assert.deepEqual(f.assetChecks, []);
+  for (const batch of [a,b]) {
+    const [again] = await finishScanBatch(f.client, batch, reply(batch), [account], [merged]);
+    assert.deepEqual(again, {...merged, balanceAt: again.balanceAt});
+    assert.deepEqual(f.assetChecks, ["eth", PINNED_TOKEN.address, unknown, token]);
+    f.assetChecks.length = 0;
+  }
   await refreshMatchBalances(f.client, merged);
   assert.deepEqual(f.assetChecks, ["eth", PINNED_TOKEN.address, unknown, token]);
 });
@@ -309,7 +314,9 @@ test("store only tag and digest of oversized announcements until the vault ident
   assert.equal(m.metadata, large);
   assert.equal(m.metadataHash, undefined);
   assert.deepEqual(f.receipts, [m.transactionHash]);
-  assert.deepEqual(await finishScanBatch(f.client, p, reply(p), [account], [m]), [m]);
+  const [refreshed] = await finishScanBatch(f.client, p, reply(p), [account], [m]);
+  assert.ok(m.balanceAt && refreshed.balanceAt && refreshed.balanceAt >= m.balanceAt);
+  assert.deepEqual(refreshed, { ...m, balanceAt: refreshed.balanceAt });
   assert.equal(f.receipts.length, 1);
   logs[0] = event(START, 0, stealth, vector.ephemeralPublicKey, (large + "ff") as Hex);
   await assert.rejects(

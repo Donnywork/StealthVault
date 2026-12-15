@@ -8,6 +8,7 @@ export type Asset = "eth" | `0x${string}`;
 export type Balance = { asset: Asset; amount: string };
 export type AnnouncementLocation = { transactionHash: string; blockNumber: number; logIndex: number };
 export type Match = AnnouncementLocation & {
+  balanceAt?: number;
   additionalAnnouncements?: AnnouncementLocation[];
   account: string;
   stealthAddress: string;

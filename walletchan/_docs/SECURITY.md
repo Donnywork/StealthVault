@@ -3595,3 +3595,5 @@ The wallet-only `archiveSend` action checks the current master session, account,
 Desktop discovery binds a pending response ID to the active owner’s saved batch. Progress from an unscoped legacy record cannot advance that checkpoint.
 
 The wallet rejects unexpected owner addresses before reading balances or advancing a desktop batch. Desktop GUI checks current sharing when releasing native results.
+
+Automatic balance refresh uses the same owner, viewing grant, session, pause, RPC and cooldown checks as browser discovery. It runs only when that scanner is caught up.

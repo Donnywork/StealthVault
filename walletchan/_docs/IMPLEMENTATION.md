@@ -8452,3 +8452,5 @@ The private payment screen offers an explicit archive action for a missing trans
 The desktop scan UI, configuration handler and balance report use only the selected ordinary address’s progress. Provider cooldown remains shared.
 
 The desktop scanner passes the active account in `stealthScan.params.account` and checks every match against that same account.
+
+A repeated match refreshes its balance. An idle browser scan can also refresh one stale address belonging to its owner. Desktop heartbeat reports private balance timestamps only to peers advertising `balanceTimes`.

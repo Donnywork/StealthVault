@@ -15,7 +15,7 @@ async function balanceNetwork() {
   return { enabled: !!chain && !chain.hidden, rpcUrl: chain?.rpcUrl || "" };
 }
 
-export async function reportDesktopBalances(port: NativeVaultClient, shared: string[], isCurrent: () => boolean, profiles?: Record<string, string>) {
+export async function reportDesktopBalances(port: NativeVaultClient, shared: string[], isCurrent: () => boolean, profiles?: Record<string, string>, balanceTimes = false) {
   const session = await captureLocalVaultSession();
   const check = () => {
     session.assertCurrent();
@@ -25,7 +25,7 @@ export async function reportDesktopBalances(port: NativeVaultClient, shared: str
   const state = profiles && await readStealthState();
   await reportSepoliaBalances(rpc, shared, isCurrent, async (account, eth, usdc) => {
     const portfolio = state ? await getLatestPortfolioHoldingsSnapshotForAddress(account).catch(() => null) : null;
-    const holdings = profiles && state ? accountHoldings(account, !!profiles[account.toLowerCase()], state, portfolio) : undefined;
+    const holdings = profiles && state ? accountHoldings(account, !!profiles[account.toLowerCase()], state, portfolio, balanceTimes) : undefined;
     check();
     await port.reportBalance(account, eth, usdc, holdings);
   });

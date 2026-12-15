@@ -26,14 +26,14 @@ export function registerVaultHeartbeat() {
       if (active === client) active = undefined;
     };
     let timeout = setTimeout(end, 5000);
-    void client.ping().then(() => client.reportWalletAccounts(addresses)).then(async ({ shared, profiles, holdings }) => {
+    void client.ping().then(() => client.reportWalletAccounts(addresses)).then(async ({ shared, profiles, holdings, balanceTimes }) => {
       if (active !== client) return;
       await storeDesktopProfiles(profiles);
       if (!shared.length || active !== client) return;
       clearTimeout(timeout);
       timeout = setTimeout(end, 25000);
       const { reportDesktopBalances } = await import("./desktopBalances");
-      await reportDesktopBalances(client, shared, () => active === client, holdings ? profiles : undefined);
+      await reportDesktopBalances(client, shared, () => active === client, holdings ? profiles : undefined, balanceTimes);
     }).catch(() => {
       // Lock, listen-off and a missing host are retried on the next alarm.
     }).finally(() => {

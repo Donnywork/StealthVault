@@ -133,15 +133,16 @@ func TestBrowserReviewLifecycle(t *testing.T) {
 	c.call("POST", "/api/profiles", NewAccount{Address: other.Address}, 200, nil)
 	var confirmation struct {
 		Result struct {
-			Holdings bool
-			Shared   []string
-			Profiles map[string]string
+			Holdings     bool
+			BalanceTimes bool
+			Shared       []string
+			Profiles     map[string]string
 		}
 	}
 	if err := json.Unmarshal([]byte(<-exchange(report)), &confirmation); err != nil {
 		t.Fatal(err)
 	}
-	if !confirmation.Result.Holdings || len(confirmation.Result.Profiles) != 1 || !strings.HasPrefix(confirmation.Result.Profiles[owner.Hex()], "st:eth:0x") || !slices.Equal(confirmation.Result.Shared, []string{owner.Hex()}) {
+	if !confirmation.Result.Holdings || !confirmation.Result.BalanceTimes || len(confirmation.Result.Profiles) != 1 || !strings.HasPrefix(confirmation.Result.Profiles[owner.Hex()], "st:eth:0x") || !slices.Equal(confirmation.Result.Shared, []string{owner.Hex()}) {
 		t.Fatal(confirmation)
 	}
 	checkInventory([]string{owner.Hex()}, nil)

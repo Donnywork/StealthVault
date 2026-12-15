@@ -129,7 +129,7 @@ export class NativeVaultClient {
         profiles[address.toLowerCase()] = "st:eth:" + parseMetaAddress(meta);
       }
     }
-    return { shared, profiles, ...(result.holdings === true ? { holdings: true } : {}) };
+    return { shared, profiles, ...(result.balanceTimes === true ? { balanceTimes: true } : {}), ...(result.holdings === true ? { holdings: true } : {}) };
   }
 
   async reportBalance(account: string, eth: bigint, usdc: bigint, holdings?: AccountHoldings) {

@@ -70,14 +70,23 @@ func TestNativeWindow(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "request.json"), txRequest(t, "window-review", owner, 21000), 0600); err != nil {
 		t.Fatal(err)
 	}
+	// Each process starts and shuts down its own webview. Time spent in the
+	// full review must not consume the deadline for reopening the vault.
+	runWindowPhase(t, dir, "full")
+	runWindowPhase(t, dir, "reopen")
+}
+
+func runWindowPhase(t *testing.T, dir, phase string) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 70*time.Second)
 	defer cancel()
-	for _, phase := range []string{"full", "reopen"} {
-		cmd := exec.CommandContext(ctx, os.Args[0])
-		cmd.Env = append(cmd.Environ(), "SVAULT_WINDOW_TEST_CHILD="+dir, "SVAULT_WINDOW_TEST_PHASE="+phase)
-		if out, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(out), "window checks passed") {
-			t.Fatalf("native window %s: %v (%v)\n%s", phase, err, ctx.Err(), out)
-		}
+	cmd := exec.CommandContext(ctx, os.Args[0])
+	cmd.Env = append(cmd.Environ(), "SVAULT_WINDOW_TEST_CHILD="+dir, "SVAULT_WINDOW_TEST_PHASE="+phase)
+	start := time.Now()
+	out, err := cmd.CombinedOutput()
+	t.Logf("native window %s took %s", phase, time.Since(start).Round(time.Millisecond))
+	if err != nil || !strings.Contains(string(out), "window checks passed") {
+		t.Fatalf("native window %s: %v (%v)\n%s", phase, err, ctx.Err(), out)
 	}
 }
 
@@ -92,8 +101,9 @@ func runProbe(dir string) error {
 	api.registerChrome = testRegistration(filepath.Join(dir, chromereg.HostName+".json"))
 	local := desktopHandler(api)
 
+	started := time.Now()
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprintln(os.Stderr, r.Method, r.URL.Path)
+		fmt.Fprintln(os.Stderr, time.Since(started).Round(time.Millisecond), r.Method, r.URL.Path)
 		switch r.URL.Path {
 		case "/app.js":
 			local.ServeHTTP(w, r)
@@ -109,7 +119,10 @@ func runProbe(dir string) error {
 			} else {
 				fmt.Fprintln(os.Stderr, "window check failed:", string(body))
 			}
-			application.Get().Quit()
+			// Let the webview finish the result request without synchronously
+			// waiting for the UI thread to tear down that same webview.
+			w.WriteHeader(http.StatusNoContent)
+			application.InvokeAsync(application.Get().Quit)
 		default:
 			local.ServeHTTP(w, r)
 		}
