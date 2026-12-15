@@ -139,6 +139,18 @@ func statNamed(path string) (os.FileInfo, error) {
 	return f.Stat()
 }
 
+// FILE_BASIC_INFO includes ChangeTime even when a sync client restores LastWriteTime.
+func changeStamp(f *os.File) int64 {
+	var info struct {
+		CreationTime, LastAccessTime, LastWriteTime, ChangeTime int64
+		FileAttributes                                          uint32
+	}
+	if windows.GetFileInformationByHandleEx(windows.Handle(f.Fd()), windows.FileBasicInfo, (*byte)(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info))) != nil {
+		return 0
+	}
+	return info.ChangeTime
+}
+
 func checkLinks(f *os.File) error {
 	var info windows.ByHandleFileInformation
 	if err := windows.GetFileInformationByHandle(windows.Handle(f.Fd()), &info); err != nil {

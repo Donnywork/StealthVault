@@ -27,6 +27,7 @@ import (
 	"github.com/Donnywork/localvault/internal/keystore"
 	"github.com/Donnywork/localvault/internal/nmhost"
 	"github.com/Donnywork/localvault/internal/signer"
+	"github.com/Donnywork/localvault/internal/vaultlock"
 )
 
 const (
@@ -66,6 +67,7 @@ type API struct {
 	appearanceFile     string
 	chooseBackupFolder func() (string, error)
 	backup             backupPreferences
+	backupDigest       vaultlock.SnapshotDigest
 	backupError        string
 	lastContact        time.Time
 	nextArrival        time.Time
@@ -150,8 +152,8 @@ func (a *API) wrap(h func(*http.Request) (any, error)) http.HandlerFunc {
 			before = v.SnapshotID()
 		}
 		out, err := h(r)
-		if v != nil && v == a.session.Vault && before != "" && v.SnapshotID() != before && a.backup.Automatic {
-			a.backUpNow()
+		if v != nil && v == a.session.Vault && before != "" && v.SnapshotID() != before && a.backup.Folder != "" {
+			a.afterVaultChange()
 		}
 		if err != nil {
 			if core.ForcesLock(err) {
@@ -211,6 +213,7 @@ func (a *API) lockSession() {
 	a.lastContact = time.Time{}
 	a.queue = nil
 	a.backup = backupPreferences{}
+	a.backupDigest = vaultlock.SnapshotDigest{}
 	a.backupError = ""
 	a.session.Lock()
 }
