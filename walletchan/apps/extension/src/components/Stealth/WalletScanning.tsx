@@ -65,12 +65,13 @@ export function WalletScanStatus({ wallet, state }: Props) {
     void wallet.run(() => wallet.call(action), true);
   };
   const retryAt = scan.retryAt ?? 0;
+  const { refresh } = wallet;
   const cooling = retryAt > Date.now();
   useEffect(() => {
     if (!cooling) return;
-    const timer = setTimeout(() => void wallet.refresh().catch(() => {}), Math.min(retryAt - Date.now() + 1, 2_147_483_647));
+    const timer = setTimeout(() => void refresh().catch(() => {}), Math.min(retryAt - Date.now() + 1, 2_147_483_647));
     return () => clearTimeout(timer);
-  }, [cooling, retryAt, wallet.refresh]);
+  }, [cooling, retryAt, refresh]);
   const paused = !state.enabled || scan.paused;
   const changed = scan.issue === "registration";
   return (

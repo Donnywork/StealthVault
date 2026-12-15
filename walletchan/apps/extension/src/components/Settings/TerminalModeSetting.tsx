@@ -4,15 +4,7 @@ import { ListItem, ListItemContent, ListItemDescription, ListItemTitle, ListSurf
 import { saveTerminalMode, useTerminalMode } from "../Stealth/terminalMode";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsScreenFrame } from "./SettingsScreenFrame";
-import type { LeafEntry } from "./settingsRegistry";
-
-export const terminalModeEntry = {
-  id: "terminalMode",
-  title: "StealthVault terminal mode",
-  subtitle: "Copy and paste requests between the wallet and terminal",
-  keywords: ["terminal", "manual", "cli", "tui", "signing", "stealthvault"],
-  group: "security",
-} satisfies LeafEntry;
+import { terminalModeEntry } from "./terminalModeEntry";
 
 export function TerminalModeSettingsRow({ onOpen }: { onOpen: () => void }) {
   const enabled = useTerminalMode();

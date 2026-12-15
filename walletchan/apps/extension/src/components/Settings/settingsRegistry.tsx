@@ -1,4 +1,5 @@
-import { terminalModeEntry, TerminalModeSettingsRow } from "./TerminalModeSetting";
+import { terminalModeEntry } from "./terminalModeEntry";
+import { TerminalModeSettingsRow } from "./TerminalModeSetting";
 import { DATA_SETTINGS_ENTRIES, renderDataSettingsRow } from "./dataSettingsRegistry";
 import { Badge } from "@chakra-ui/react";
 import { InfoOutlineIcon } from "@chakra-ui/icons";

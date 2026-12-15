@@ -54,6 +54,7 @@ export function useAddressTransactions(call: Wallet["call"], address: string | u
     setError("");
     setLoading(false);
     if (!owners) return;
+    const invalidate = () => { version.current++; };
     const refresh = () => void load(null);
     refresh();
     const listener = (m: { type?: string; ownerAddress?: string }) => {
@@ -65,7 +66,7 @@ export function useAddressTransactions(call: Wallet["call"], address: string | u
     };
     chrome.runtime.onMessage.addListener(listener);
     return () => {
-      version.current++;
+      invalidate();
       chrome.runtime.onMessage.removeListener(listener);
     };
   }, [owners, load]);

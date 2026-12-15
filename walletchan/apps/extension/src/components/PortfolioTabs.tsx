@@ -7,7 +7,6 @@ import {
   useCallback,
   useEffect,
   useRef,
-  type ReactNode,
 } from "react";
 import {
   Box,
@@ -24,8 +23,6 @@ import {
 } from "@chakra-ui/react";
 import { ChevronDownIcon, CloseIcon, RepeatIcon, SearchIcon, WarningTwoIcon } from "@chakra-ui/icons";
 import ActivityHistory from "@/components/SignatureHistory/ActivityHistory";
-import type { PortfolioToken } from "@/chrome/portfolio/api";
-import type { CompletedTransaction } from "@/chrome/txHistoryStorage";
 import AddTokenModal from "@/components/AddTokenModal";
 import TokenHoldings, { type TokenHoldingsStateSnapshot } from "@/components/TokenHoldings";
 import ChainIcon from "@/components/ChainIcon";
@@ -39,7 +36,6 @@ import {
   relinkPortfolioChain,
   setPortfolioDappNetworkFollowing,
   syncLinkedPortfolioChain,
-  type PortfolioChainRelinkRequest,
 } from "@/components/portfolioChainFilterState";
 import PortfolioBalanceChart from "@/components/Portfolio/PortfolioBalanceChart";
 import { PortfolioOptionsSheet } from "@/components/Portfolio/PortfolioOptionsSheet";
@@ -52,7 +48,6 @@ import {
 import { useUnifyPortfolioBalances } from "@/components/Portfolio/useUnifyPortfolioBalances";
 import { useFollowDappNetwork } from "@/components/Portfolio/useFollowDappNetwork";
 import { playInteractionSound } from "@/sounds/soundManager";
-import type { RpcHealthReport } from "@/types";
 
 import type { PortfolioTabsProps } from "./Portfolio/portfolioTabsProps";
 export type { PortfolioTabsProps } from "./Portfolio/portfolioTabsProps";
