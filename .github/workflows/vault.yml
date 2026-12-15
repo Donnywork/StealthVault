@@ -118,7 +118,7 @@ jobs:
               ;;
             Windows)
               (cd "$dir" && sha256sum -c SHA256SUMS)
-              unzip "$dir"/*.zip -d "$RUNNER_TEMP/unpacked"
+              python3 -m zipfile -e "$dir"/*.zip "$RUNNER_TEMP/unpacked"
               python3 tests/packaged_browser.py "$RUNNER_TEMP/unpacked/svault.exe" "$version"
               ;;
             Linux)
