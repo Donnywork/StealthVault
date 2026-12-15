@@ -1,14 +1,14 @@
-// Run from the extension directory with the packaged svault path and release version.
+// Run from the extension directory with the packaged svault path, release version and directory containing both historical ZIPs.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { join, resolve } from "node:path";
 import { chromium, expect } from "@playwright/test";
 
-const [binary, version] = process.argv.slice(2);
+const [binary, version, priorDir, executablePath] = process.argv.slice(2);
 const host = "com.donnywork.stealthvault";
 const releaseID = "chdonllkebcdekknfckbcfldgfhmglaj";
 const release = `zip/StealthVault-Wallet-Chrome-Extension-${version}.zip`;
@@ -17,6 +17,12 @@ const root = await mkdtemp("/tmp/sv-pair-");
 
 function unpack(zip, directory) {
   execFileSync("unzip", ["-qo", zip, "-d", directory]);
+}
+async function unpackPrior(priorVersion, expectedHash, directory) {
+  const zip = join(priorDir, `StealthVault-Wallet-Chrome-Extension-${priorVersion}.zip`);
+  const digest = createHash("sha256").update(await readFile(zip)).digest("hex");
+  assert.equal(digest, expectedHash, "Unexpected historical ZIP for " + priorVersion);
+  unpack(zip, directory);
 }
 function paths(name) {
   const home = join(root, name);
@@ -36,7 +42,7 @@ function install(env, id) {
 async function withWallet(directory, { profile, env }, test) {
   await mkdir(profile, { recursive: true });
   const browser = await chromium.launchPersistentContext(profile, {
-    executablePath: process.argv[4] ?? chromium.executablePath(),
+    executablePath: executablePath ?? chromium.executablePath(),
     headless: true,
     env,
     args: [
@@ -112,20 +118,26 @@ try {
     console.log("Release connected on first use with " + first + " installed first.");
   }
 
+  // The 0.1.0 asset has a folder-derived ID. Updating its files cannot migrate storage.
+  const legacy = paths("legacy");
+  const legacyDir = join(root, "legacy wallet");
+  await unpackPrior("4.4.0", "854bf50d12d6c28dc778e9403370a84f4dd01b0d18f307d1e970d13e8fb5a87c", legacyDir);
+  await withWallet(legacyDir, legacy, async (page, id) => {
+    assert.notEqual(id, releaseID);
+    assert.equal(await page.evaluate(() => chrome.runtime.getManifest().version), "4.4.0");
+  });
+  console.log("The 0.1.0 wallet uses a separate Chrome origin.");
+
   const location = paths("upgrade");
   await mkdir(location.env.HOME, { mode: 0o700 });
   const dir = join(root, "old wallet folder");
-  await mkdir(dir);
-  unpack(release, dir);
-  // The first stable-ID prerelease reported its upstream version. Exercise that transition.
-  const priorManifestPath = join(dir, "manifest.json");
-  const priorManifest = JSON.parse(await readFile(priorManifestPath, "utf8"));
-  await writeFile(priorManifestPath, JSON.stringify({ ...priorManifest, version: "4.4.0" }));
+  await unpackPrior("0.1.1", "f53d7d0e69159ba72db0fe5ae60044157a459bc42eb03d28f969e938253953dd", dir);
   const password = randomUUID() + "aA1!";
   const address = "0x09DaF397905914ED84fAB19D1F93df7488620ea5";
   let previousID;
   await withWallet(dir, location, async (page, id) => {
     assert.equal(id, releaseID);
+    assert.equal(await page.evaluate(() => chrome.runtime.getManifest().version), "0.1.1");
     previousID = id;
     install(location.env);
     await page.evaluate(async ({ address, password }) => {
@@ -156,7 +168,7 @@ try {
     await expect(page.getByRole("link", { name: "View active address on Ethereum Sepolia explorer" }))
       .toHaveAttribute("href", "https://sepolia.etherscan.io/address/" + address.toLowerCase());
   });
-  console.log("Stable-ID wallet updated from 4.4.0 in place with the same origin, desktop registration, account and password.");
+  console.log("Stable-ID wallet updated from 0.1.1 in place with the same origin, desktop registration, account and password.");
 } finally {
   await rm(root, { recursive: true, force: true });
 }

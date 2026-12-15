@@ -304,3 +304,24 @@ the merged commit as described in `PUBLISHING.md`.
 ## Deploying long-running services (Railway)
 
 See [`RAILWAY.md`](./RAILWAY.md). Use a Dockerfile + `railway.toml` — Nixpacks does not work with this pnpm workspace.
+
+### StealthVault Chrome release check
+
+Run `pnpm zip` in this directory from a clean checkout of the release commit.
+The default ZIP version comes from the root `.release-please-manifest.json`.
+For a local candidate use `SVAULT_VERSION=0.1.2 pnpm zip`. Tag builds reject
+a conflicting explicit version. The unpacked development build keeps its
+upstream version and folder identity.
+
+To repeat the pairing test, download the two Chrome ZIPs from the
+`vault-v0.1.0` and `vault-v0.1.1` releases into a separate directory.
+Install Playwright Chromium, then run the following from `apps/extension`.
+
+```sh
+node scripts/stealthvault-pairing-smoke.mjs /absolute/path/to/svault-nogui 0.1.2 /absolute/path/to/old-zips
+```
+
+The test authenticates each historical ZIP against a pinned SHA-256 before
+unpacking it. It checks both install orders, the folder identity of the 4.4.0
+asset shipped with desktop 0.1.0 and a real upgrade from the fixed-ID 0.1.1
+wallet. A fourth argument can override the Chromium executable.
