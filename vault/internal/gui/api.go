@@ -620,12 +620,15 @@ func (a *API) setLimit(r *http.Request) (any, error) {
 	if err := v.SetLimit(in.Key, in.Value); err != nil {
 		return nil, err
 	}
-	if next.MaxGas != current.MaxGas || next.MaxFeePerGas.Cmp(current.MaxFeePerGas) != 0 {
+	if !next.Equal(current) {
 		a.queue = slices.DeleteFunc(a.queue, func(p *pending) bool {
-			if p.tx != nil && p.reply != nil {
+			if p.tx == nil && p.payment == nil {
+				return false
+			}
+			if p.reply != nil {
 				p.reply <- rejected(p.request.ID)
 			}
-			return p.tx != nil
+			return true
 		})
 	}
 	return settingsOf(next), nil

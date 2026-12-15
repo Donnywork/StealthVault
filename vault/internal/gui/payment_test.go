@@ -2,7 +2,9 @@ package gui
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/Donnywork/localvault/internal/core"
@@ -11,7 +13,8 @@ import (
 	"github.com/ethereum/go-ethereum/crypto"
 )
 
-func TestExactPaymentApprovesAllReviewedStepsOnce(t *testing.T) {
+func paymentRequests(t *testing.T) map[string]json.RawMessage {
+	t.Helper()
 	data, err := os.ReadFile("../signer/testdata/walletchan_payments.json")
 	if err != nil {
 		t.Fatal(err)
@@ -20,21 +23,88 @@ func TestExactPaymentApprovesAllReviewedStepsOnce(t *testing.T) {
 	if err := json.Unmarshal(data, &cases); err != nil {
 		t.Fatal(err)
 	}
-	for name, raw := range cases {
-		t.Run(name, func(t *testing.T) {
-			sample, err := envelope.ParseRequest(raw)
+	return cases
+}
+
+func paymentRequest(t *testing.T, raw json.RawMessage, from string) (*envelope.Request, []byte) {
+	t.Helper()
+	sample, err := envelope.ParseRequest(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sample.Method = envelope.MethodSignPayment
+	sample.Params.From = from
+	sample.Params.Tx = sample.Params.Payment[0]
+	body, err := json.Marshal(sample)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sample, body
+}
+
+func TestPaymentLimitChangeCancelsReviewAndStopsSigning(t *testing.T) {
+	for _, change := range []SetLimit{{Key: "maxGas", Value: 21000}, {Key: "maxFeePerGasGwei", Value: 1}} {
+		t.Run(change.Key, func(t *testing.T) {
+			c, owner := fixtureClient(t)
+			_, body := paymentRequest(t, paymentRequests(t)["USDC"], owner.Hex())
+			plan, err := core.PreparePayment(c.api.session.Vault, body)
 			if err != nil {
 				t.Fatal(err)
 			}
+			p := &pending{payment: plan, request: requestOf("payment", plan), ctx: t.Context(), reply: make(chan []byte, 1)}
+			if err := c.api.enqueue(p); err != nil {
+				t.Fatal(err)
+			}
+			var settings Settings
+			c.call("GET", "/api/settings", nil, 200, &settings)
+			c.call("POST", "/api/settings", SetLimit{Key: "maxGas", Value: settings.MaxGas}, 200, nil)
+			if len(c.api.queue) != 1 || len(p.reply) != 0 {
+				t.Fatal("saving unchanged limits interrupted the review")
+			}
+			c.call("POST", "/api/settings", change, 200, nil)
+			if len(c.api.queue) != 0 || len(p.reply) != 1 || string(<-p.reply) != string(rejected(plan.ID())) {
+				t.Fatal("changing limits did not remove the payment and notify the browser")
+			}
+			c.call("POST", "/api/approve", Approve{ID: plan.ID(), Digest: p.request.Digest, Ticket: p.request.Ticket}, 409, nil)
+
+			// Even a retained plan with the original approval must fail in core.
+			before := c.api.session.Vault.HistoryCount()
+			if err := plan.Approve(plan.ID(), plan.Digest()); err != nil {
+				t.Fatal(err)
+			}
+			results, last, err := plan.SignAndRecord()
+			if !errors.Is(err, core.ErrRejected) || len(results) != 0 || last != 0 || c.api.session.Vault.HistoryCount() != before {
+				t.Fatal("signed or recorded a payment under stale limits", err)
+			}
+		})
+	}
+}
+
+func TestDesktopPaymentIncludesWarningsFromLaterSteps(t *testing.T) {
+	c, owner := fixtureClient(t)
+	_, body := paymentRequest(t, paymentRequests(t)["USDC"], owner.Hex())
+	plan, err := core.PreparePayment(c.api.session.Vault, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps := plan.Reviews()
+	// Exercise the summary independently of the current signer warning rules.
+	for i := range steps {
+		steps[i].OwnedDestination = true
+	}
+	steps[2].Warnings = []string{"announcement warning"}
+	warnings := strings.Join(desktopPayment(steps).Warnings, "\n")
+	if strings.Count(warnings, ownedDestinationWarning) != 1 || !strings.Contains(warnings, "Step 3 · announcement warning") {
+		t.Fatal("missing or duplicated warning", warnings)
+	}
+}
+
+func TestExactPaymentApprovesAllReviewedStepsOnce(t *testing.T) {
+	for name, raw := range paymentRequests(t) {
+		t.Run(name, func(t *testing.T) {
 			c := newClient(t)
 			owner := c.unlocked()
-			sample.Method = envelope.MethodSignPayment
-			sample.Params.From = owner.Hex()
-			sample.Params.Tx = sample.Params.Payment[0]
-			body, err := json.Marshal(sample)
-			if err != nil {
-				t.Fatal(err)
-			}
+			sample, body := paymentRequest(t, raw, owner.Hex())
 			plan, err := core.PreparePayment(c.api.session.Vault, body)
 			if err != nil {
 				t.Fatal(err)
@@ -48,7 +118,15 @@ func TestExactPaymentApprovesAllReviewedStepsOnce(t *testing.T) {
 			if rows, err := c.api.session.Vault.Page(0); err != nil || len(rows) != 0 {
 				t.Fatal("history changed before approval")
 			}
-			review := desktopPayment(plan.First())
+			review := desktopPayment(plan.Reviews())
+			if len(review.Warnings) < 2 || !strings.Contains(review.Warnings[0], "Step 1 · gas limit") {
+				t.Fatal("missing gas warning", review.Warnings)
+			}
+			for _, tx := range sample.Params.Payment {
+				if !strings.Contains(plan.Review(), crypto.Keccak256Hash(tx).Hex()) {
+					t.Fatal("missing step signing hash")
+				}
+			}
 			if review.From != owner.Hex() || review.Amount == "" || review.Fee == "" || review.Total == "" || review.To == "" {
 				t.Fatal("missing payment terms", review)
 			}

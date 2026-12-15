@@ -54,7 +54,14 @@ func PreparePayment(v *keystore.Vault, data []byte) (*Payment, error) {
 	return p, nil
 }
 
-func (p *Payment) First() signer.Review { return p.steps[0].Prepared.Review }
+// Reviews returns the decoded steps in signing order.
+func (p *Payment) Reviews() []signer.Review {
+	reviews := make([]signer.Review, len(p.steps))
+	for i, step := range p.steps {
+		reviews[i] = step.Prepared.Review
+	}
+	return reviews
+}
 
 // SignAndRecord releases the bundle only after every signature is recorded.
 // The unlocked session's mutex covers the operation and the single save.

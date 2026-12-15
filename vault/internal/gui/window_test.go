@@ -70,6 +70,10 @@ func TestNativeWindow(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "request.json"), txRequest(t, "window-review", owner, 21000), 0600); err != nil {
 		t.Fatal(err)
 	}
+	_, payment := paymentRequest(t, paymentRequests(t)["USDC"], owner.Hex())
+	if err := os.WriteFile(filepath.Join(dir, "payment.json"), payment, 0600); err != nil {
+		t.Fatal(err)
+	}
 	// Each process starts and shuts down its own webview. Time spent in the
 	// full review must not consume the deadline for reopening the vault.
 	runWindowPhase(t, dir, "full")
@@ -100,6 +104,8 @@ func runProbe(dir string) error {
 	api.appearanceFile = filepath.Join(dir, "appearance")
 	api.registerChrome = testRegistration(filepath.Join(dir, chromereg.HostName+".json"))
 	local := desktopHandler(api)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 
 	started := time.Now()
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -112,6 +118,14 @@ func runProbe(dir string) error {
 			io.WriteString(w, os.Getenv("SVAULT_WINDOW_TEST_PHASE"))
 		case "/test-request":
 			http.ServeFile(w, r, filepath.Join(dir, "request.json"))
+		case "/test-payment":
+			body, err := os.ReadFile(filepath.Join(dir, "payment.json"))
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			go api.browserRequest(ctx, body)
+			w.WriteHeader(http.StatusNoContent)
 		case "/test-result":
 			body, _ := io.ReadAll(io.LimitReader(r.Body, 1024))
 			if string(body) == "ok" {

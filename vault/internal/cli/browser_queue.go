@@ -55,6 +55,10 @@ func (q *browserQueue) handle(ctx context.Context, body []byte) []byte {
 	if err != nil {
 		return nmhost.Error(h.ID, "invalid", err.Error())
 	}
+	if h.Method == envelope.MethodSignPayment {
+		// The wallet recognizes this response and offers individual approvals.
+		return nmhost.Error(h.ID, "invalid", "unsupported native request method")
+	}
 	if h.Method == "pairViewingKey" {
 		return nmhost.Error(h.ID, "refused", "Set up browser scanning in the StealthVault desktop window")
 	}

@@ -46,6 +46,11 @@ type Limits struct {
 	MaxFeePerGas *big.Int // highest accepted maxFeePerGas, in wei
 }
 
+// Equal compares the values bound to a signing review.
+func (lim Limits) Equal(other Limits) bool {
+	return lim.MaxGas == other.MaxGas && lim.MaxFeePerGas.Cmp(other.MaxFeePerGas) == 0
+}
+
 // DefaultLimits are also the recommended limits. They allow WalletChan's
 // normal transfers with room for fee spikes and simple smart-account
 // recipients, and cap the worst-case network fee at 0.015 ETH.
