@@ -1115,3 +1115,7 @@ For a desktop account with the Sepolia network enabled, the wallet reads the pub
 ### Recover a private payment after nonce replacement
 
 A user may archive a pending step only after Sepolia’s finalized transaction count exceeds its nonce and both transaction and receipt lookups report the original hash missing. Activity retains the earlier steps and shows the unresolved outcome. Archiving never retries, signs or treats a missing transaction as paid.
+
+### Isolate desktop scan progress by owner
+
+Desktop scans keep a separate cursor, pending request and finalized checkpoint for each Sepolia owner. A legacy global checkpoint cannot confirm coverage for any one owner. The first scan after upgrading checks the last seven days again, preserving matches. Restart an older history search from its desired block.

@@ -1,7 +1,7 @@
 import { assertSecureRpcConfigurationUrl } from "../network/rpcClient";
 import { assertStealthDeployments } from "./deployment";
 import { lookupRecipient, lookupRegistration } from "./registry";
-import { validBlock } from "./repository";
+import { editDesktopScan, validBlock } from "./repository";
 import { createStealthClient, stealthReadFailure } from "./rpc";
 import { ScanCooldownError, withScanCooldown } from "./scanPacing";
 import { scanAction } from "./scanActions";
@@ -15,7 +15,7 @@ async function configure(s: StealthSession, m: Record<string, unknown>) {
   if (m.startBlock != null && !validBlock(m.startBlock)) throw new Error("Invalid start block");
   const enabled = m.enabled;
   const rpcUrl = enabled ? assertSecureRpcConfigurationUrl(m.rpcUrl).href : s.state.rpcUrl;
-  const start = typeof m.startBlock === "number" ? m.startBlock : s.state.startBlock;
+  const start = m.startBlock;
   const networkId = crypto.randomUUID();
   // A submitted Enable action authorizes its explicit validation calls. A concurrent
   // settings change revokes the probe before it can install an obsolete configuration.
@@ -32,12 +32,11 @@ async function configure(s: StealthSession, m: Record<string, unknown>) {
     await assertStealthDeployments(client);
   }
   await s.update((next) => {
-    if (enabled && typeof m.startBlock === "number" && (start !== next.startBlock || next.scanMode !== "history")) {
-      next.scanMode = "history";
-      next.startBlock = start;
-      next.checkpoint = null;
-      next.cursor = null;
-      next.pendingScan = null;
+    if (enabled && typeof start === "number") {
+      const scan = editDesktopScan(next, s.address);
+      if (start !== scan.startBlock || scan.scanMode !== "history") {
+        Object.assign(scan, { scanMode: "history", startBlock: start, checkpoint: null, cursor: null, pendingScan: null });
+      }
     }
     if (next.rpcUrl !== rpcUrl) delete next.scanCooldown;
     next.enabled = enabled;

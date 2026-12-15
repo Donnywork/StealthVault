@@ -187,3 +187,7 @@ The Chrome release packager writes the desktop release version into the manifest
 ### 2026-12-14 · Recover a private payment after nonce replacement
 
 A user may archive a pending step only after Sepolia’s finalized transaction count exceeds its nonce and both transaction and receipt lookups report the original hash missing. Activity retains the earlier steps and shows the unresolved outcome. Archiving never retries, signs or treats a missing transaction as paid. Updated upstream files include `_docs/IMPLEMENTATION.md`, `_docs/SECURITY.md`, `_docs/STORAGE.md`.
+
+### 2026-12-14 · Isolate desktop scan progress by owner
+
+Desktop scans keep a separate cursor, pending request and finalized checkpoint for each Sepolia owner. A legacy global checkpoint cannot confirm coverage for any one owner. The first scan after upgrading checks the last seven days again, preserving matches. Restart an older history search from its desired block. Updated upstream files include `_docs/STORAGE.md`, `_docs/IMPLEMENTATION.md`, `_docs/SECURITY.md`.

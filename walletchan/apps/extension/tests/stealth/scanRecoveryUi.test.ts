@@ -3,7 +3,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Hex } from "viem";
-import { decodeStealthState } from "../../src/chrome/stealth/repository";
+import { decodeStealthState, editDesktopScan } from "../../src/chrome/stealth/repository";
 import { walletStateView, type StealthSession } from "../../src/chrome/stealth/session";
 import { Network } from "../../src/components/Stealth/Network";
 import { Registration } from "../../src/components/Stealth/Registration";
@@ -26,13 +26,14 @@ test("scan feedback distinguishes an empty finalized range from a start still aw
 });
 
 test("reopening scan restores the saved request and resumes a consumed batch from its cursor", () => {
-  const state = decodeStealthState(undefined);
+  const storage = decodeStealthState(undefined);
+  const state = editDesktopScan(storage, "0x1111111111111111111111111111111111111111");
   const cursor = { nextBlock: 6000001, endBlock: 6001000, afterLogIndex: -1, endHash: ("0x" + "ab".repeat(32)) as Hex };
   const request = { id: "batch", envelope: "saved-scan-envelope", throughBlock: 6000100 };
   state.pendingScan = { ...request, rows: [], startCursor: cursor, nextCursor: cursor, endBlock: cursor.endBlock, endHash: cursor.endHash };
   const address = "0x1111111111111111111111111111111111111111";
   const view = (type: "localVault" | "privateKey") => walletStateView({
-    account: { type, id: "test" }, address, state, auth: { binding: "test" },
+    account: { type, id: "test" }, address, state: storage, auth: { binding: "test" },
   } as StealthSession);
   const render = () => renderToStaticMarkup(createElement(ThemeProvider, {
     fixedThemeId: "midnight",

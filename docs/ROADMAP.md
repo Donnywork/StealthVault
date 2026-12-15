@@ -94,3 +94,5 @@ mobile and desktop in light and dark mode.
 ## Reliability follow-ups
 
 - [x] **R1 Recover a private payment after nonce replacement.**
+
+- [x] **R2 Isolate desktop scan progress by owner.**

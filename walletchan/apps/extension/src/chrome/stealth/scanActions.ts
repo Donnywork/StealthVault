@@ -2,7 +2,7 @@ import { getAddress } from "viem";
 import { getAccounts } from "../accountStorage";
 import { finishScanBatch, prepareScanBatch, refreshMatchBalances } from "./announcements";
 import { ANNOUNCER_START_BLOCK } from "./deployment";
-import { validBlock } from "./repository";
+import { desktopScan, editDesktopScan, validBlock } from "./repository";
 import { checkScanCooldown } from "./scanPacing";
 import { publicScanBatch } from "./scanState";
 import type { StealthSession } from "./session";
@@ -10,11 +10,12 @@ import type { StealthSession } from "./session";
 export async function scanAction(s: StealthSession, msg: Record<string, unknown>) {
   if (s.account.type !== "localVault" || s.account.stealthParentId) throw new Error("Select a StealthVault account to scan");
   const client = s.client(checkScanCooldown);
-  const { state } = s;
+  const state = desktopScan(s.state, s.address);
   if (msg.action === "rescan") {
     const start = msg.startBlock === undefined ? ANNOUNCER_START_BLOCK : msg.startBlock;
     if (!validBlock(start) || (msg.recent !== undefined && msg.recent !== true) || (msg.recent && msg.startBlock !== undefined)) throw new Error("Invalid Sepolia rescan block");
-    await s.update((next) => {
+    await s.update((current) => {
+      const next = editDesktopScan(current, s.address);
       if (next.pendingScan?.id !== state.pendingScan?.id || next.checkpoint !== state.checkpoint ||
           next.scanMode !== state.scanMode || next.startBlock !== state.startBlock || JSON.stringify(next.cursor) !== JSON.stringify(state.cursor))
         throw new Error("Scan progress changed. Reopen the current scan before starting another search.");
@@ -31,7 +32,7 @@ export async function scanAction(s: StealthSession, msg: Record<string, unknown>
     });
   }
   if (msg.action === "refresh") {
-    const match = state.matches.find(
+    const match = s.state.matches.find(
       (m) =>
         m.account.toLowerCase() === s.address.toLowerCase() &&
         m.stealthAddress.toLowerCase() === String(msg.stealthAddress).toLowerCase(),
@@ -55,20 +56,21 @@ export async function scanAction(s: StealthSession, msg: Record<string, unknown>
     const owners = (await getAccounts())
       .filter((a) => a.type === "localVault" && !a.stealthParentId)
       .map((a) => getAddress(a.address));
-    const matches = await finishScanBatch(client, pending, msg.response, owners, state.matches);
-    await s.update((next) => {
+    const matches = await finishScanBatch(client, pending, msg.response, owners, s.state.matches);
+    await s.update((current) => {
+      const next = editDesktopScan(current, s.address);
       if (next.pendingScan?.id !== pending.id) throw new Error("Scan request changed");
       for (const match of matches) {
-        const index = next.matches.findIndex(
+        const index = current.matches.findIndex(
           (m) => m.account === match.account && m.stealthAddress === match.stealthAddress,
         );
-        const before = state.matches.find(
+        const before = s.state.matches.find(
           (m) => m.account === match.account && m.stealthAddress === match.stealthAddress,
         );
-        if (index >= 0 && JSON.stringify(next.matches[index]) !== JSON.stringify(before))
+        if (index >= 0 && JSON.stringify(current.matches[index]) !== JSON.stringify(before))
           throw new Error("A match was refreshed. Apply this scan response again.");
-        if (index < 0) next.matches.push(match);
-        else next.matches[index] = match;
+        if (index < 0) current.matches.push(match);
+        else current.matches[index] = match;
       }
       next.cursor = pending.nextCursor;
       if (!pending.nextCursor) {
@@ -80,13 +82,14 @@ export async function scanAction(s: StealthSession, msg: Record<string, unknown>
     if (!pending.nextCursor) return { done: true, throughBlock: pending.endBlock };
   } else if (pending) return publicScanBatch(pending);
 
-  const next = await s.current();
+  const next = desktopScan(await s.current(), s.address);
   const history = next.scanMode === "history";
   const batch = history
     ? await prepareScanBatch(client, next.startBlock ?? ANNOUNCER_START_BLOCK, next.cursor)
     : await prepareScanBatch(client, null, next.cursor?.recent ? next.cursor : null, next.checkpoint);
   if ("done" in batch) return batch;
-  await s.update((latest) => {
+  await s.update((current) => {
+    const latest = editDesktopScan(current, s.address);
     if (
       latest.pendingScan ||
       latest.scanMode !== next.scanMode || latest.startBlock !== next.startBlock ||
