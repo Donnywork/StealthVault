@@ -75,6 +75,10 @@ Any funded account in the extension can pay a registered recipient.
 1. For a desktop account with a matching wallet version, choose **Review payment in StealthVault**. Check the full recipient, amount, funding and maximum fee, then approve once. Chrome submits each transaction after checking the previous receipt. When the desktop supports only the original signing method, use **Continue with separate approvals**.
 {.steps}
 
+In current source builds, changing a gas or fee limit cancels pending
+transaction reviews. Request a fresh review and check each step’s warnings,
+fees and signing hash. Terminal sessions ask for separate approvals.
+
 ### If a payment stays pending
 
 Open the payment in **Activity** and check which steps have confirmed.
@@ -86,6 +90,23 @@ used the nonce and that the original transaction and receipt are both missing.
 An archived payment stays in Activity with **outcome unknown**. Archiving
 does not undo confirmed steps or send anything. Check those steps and the
 recipient’s balance before deciding whether to make another payment.
+
+Current source builds also offer these recovery options.
+
+- **Account removed.** Add the same sender again, open the private payment
+  screen and check the address and saved hash. **Reconnect payment** lets
+  you review the steps without signing or sending. Resolve pending payments
+  before removing an account.
+- **Missing payment event.** Choose **Missing transfer or announcement
+  event? → Verify finalized receipt and archive**. If the expected event
+  is absent from a finalized receipt, Activity keeps the hash and marks the
+  event unverified.
+- **Replaced registration, withdrawal, approval or swap.** In Receive or
+  Activity, choose **Verify nonce and archive**. A missing original hash
+  stays visible with its outcome unknown once the replacement is finalized.
+- **Token transfer unverified.** A mined transaction can lack the expected
+  token transfer. Check the recipient’s balance and the transaction hash
+  before considering another withdrawal.
 
 ## 4. Find incoming payments {#scan}
 
@@ -116,6 +137,11 @@ reject the new receiving-account field. The first scan checks the last seven
 days again for each account and preserves payments already found. Restart any
 older search from its original block. Later scans remember each account’s
 progress separately.
+
+**Switching vaults** — A paired desktop check-in restarts discovery if the
+same account has a different public receiving profile. Saved matches stay
+visible. When using only the terminal, choose **Start a new 7-day scan**
+after switching profiles, or **Search full history** for older payments.
 
 **Checking a balance** — In current source builds, **Balance checked** under
 a stealth address shows the last successful balance read. A recent scan can

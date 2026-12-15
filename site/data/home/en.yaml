@@ -92,12 +92,12 @@ capabilities:
     - ref: 03 / Recovery
       title: One file, recorded before release
       url: docs/guides/history-and-backups/
-      motto: Accounts, stealth profiles, limits and full history in one encrypted file
+      motto: Accounts, stealth profiles, limits and transaction history in one encrypted file
       bullets:
-        - Every signature is saved durably before it is shown or copied
+        - Signed transactions are saved before they are shown or copied
         - A plain file copy is a complete, consistent backup
         - 'scrypt and AES-256-GCM, in a [documented format](docs/reference/vault-file/)'
-      value: If a paste or a write fails after you approved, the signed response is still in history.
+      value: Recover a signed transaction from History if delivery fails. Personal-message signatures last only for the current session.
       visual:
         type: code
         title: shell

@@ -91,3 +91,4 @@ Each item has a separate branch and review. A check mark records implementation.
 - [x] **W2 Enforce extension lint.** See [extension baseline](#w--extension-baseline).
 - [x] **R6 Verify release provenance and historical Chrome upgrades.**
 - [x] **R7 Align the product guides, names and roadmap with current behaviour.**
+- [x] **R13 Correct the recovery guides and remove duplicate draft release notes.**
