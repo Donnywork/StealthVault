@@ -38,7 +38,7 @@ Open **Settings → Backup → Choose a folder**. Pick a USB drive, a second dis
 
 If Home flags the backup, open Settings to see the reason. Reconnect a missing drive and choose **Back up now**. If a different program changed the destination file, choose a fresh folder. Opening a restored or externally changed source can create a separate backup filename. Keep the filename shown in Settings with your recovery records.
 
-In current source builds, the desktop checks the encrypted copy when you unlock the vault, even with automatic updates off. A changed file can take up to a minute to trigger a warning if its file details look unchanged. Saving a new copy always checks the destination again.
+The desktop checks the encrypted copy when you unlock the vault, even with automatic updates off. A changed file can take up to a minute to trigger a warning if its file details look unchanged. Saving a new copy always checks the destination again.
 
 To restore, copy the saved file to a fresh working location. Run `svault verify 'recovery copy.lvault'`, enter the original password when prompted, and open that working copy. Restoring a snapshot recovers the accounts, profiles and history that existed when it was saved.
 

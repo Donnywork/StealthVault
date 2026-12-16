@@ -75,7 +75,7 @@ Any funded account in the extension can pay a registered recipient.
 1. For a desktop account with a matching wallet version, choose **Review payment in StealthVault**. Check the full recipient, amount, funding and maximum fee, then approve once. Chrome submits each transaction after checking the previous receipt. When the desktop supports only the original signing method, use **Continue with separate approvals**.
 {.steps}
 
-In current source builds, changing a gas or fee limit cancels pending
+Changing a gas or fee limit cancels pending
 transaction reviews. Request a fresh review and check each step’s warnings,
 fees and signing hash. Terminal sessions ask for separate approvals.
 
@@ -83,8 +83,7 @@ fees and signing hash. Terminal sessions ask for separate approvals.
 
 Open the payment in **Activity** and check which steps have confirmed.
 If another transaction used the same nonce, choose **Was this transaction
-replaced? → Verify nonce and archive**. This option is available in source
-builds after 0.1.1. The wallet checks that a finalized transaction
+replaced? → Verify nonce and archive**. The wallet checks that a finalized transaction
 used the nonce and that the original transaction and receipt are both missing.
 
 Archiving checks every submitted step. A transaction that could still settle
@@ -93,7 +92,7 @@ and marks missing transactions **outcome unknown**. Archiving cannot undo a
 transfer or cancel a signed transaction. Check the hashes and the recipient’s
 balance before paying again.
 
-Current source builds also offer these recovery options.
+Other recovery options depend on the transaction result.
 
 - **Retry a reverted step.** Wait for Sepolia to finalize the revert. Review
   the total fees and choose **Retry reverted step**. If the original transfer
@@ -132,7 +131,7 @@ The unlocked browser wallet checks Sepolia in the background about once a minute
 1. On the recipient account, open **Receive → Scan → Scan now**. The
    extension reads the latest Sepolia block, then scans newest first through up to 7 days. The cutoff uses block timestamps. Only finalized announcements go to StealthVault. Scan again after a recent payment finalizes.
 1. When a batch is ready, check it with the desktop vault. For the terminal, enable **Settings → Security → StealthVault terminal mode** in the extension, then expand **Use the terminal (CLI/TUI)**, copy the scan request, and paste it into `stealth` → `scan`.
-1. In source builds after 0.1.1, check the receiving account shown for review.
+1. Check the receiving account shown for review.
    The vault checks only that profile. When connecting directly to the desktop
    app, share that account with the wallet first. In terminal mode the vault
    prints the matches and copies the JSON response. The scan leaves the vault
@@ -154,7 +153,7 @@ same account has a different public receiving profile. Saved matches stay
 visible. When using only the terminal, choose **Start a new 7-day scan**
 after switching profiles, or **Search full history** for older payments.
 
-**Checking a balance** — In current source builds, **Balance checked** under
+**Checking a balance** — **Balance checked** under
 a stealth address shows the last successful balance read. A recent scan can
 still show an older balance. Rechecking an announcement refreshes that
 address. With browser scanning enabled, an idle scan checks one address at a

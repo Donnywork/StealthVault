@@ -10,13 +10,13 @@ menus:
       icon: fa-solid fa-download
 ---
 
-StealthVault 0.1.1 is a public testnet prerelease. Use a fresh Ethereum Sepolia test account. Download your platform’s package under **Assets** on GitHub, or [build from source](/docs/get-started/build/).
+StealthVault 0.2.1 is a public testnet prerelease. Use a fresh Ethereum Sepolia test account. Download your platform’s package under **Assets** on GitHub, or [build from source](/docs/get-started/build/).
 
 {{< download "stealthvault" >}}
 
 ## Verify and open your download
 
-Download `SHA256SUMS` from the same release. On macOS, run `shasum -a 256 StealthVault-0.1.1-darwin-arm64.zip`. On Linux, run `sha256sum` followed by your package filename. On Windows, use PowerShell’s `Get-FileHash .\StealthVault-0.1.1-windows-amd64.zip -Algorithm SHA256`. Compare the output with the entry for your file before opening it. The checksum list for this prerelease is unsigned. [Published checksums](/release/vault-0.1.1/)
+Download `SHA256SUMS` from the same release. On macOS, run `shasum -a 256 StealthVault-0.2.1-darwin-arm64.zip`. On Linux, run `sha256sum` followed by your package filename. On Windows, use PowerShell’s `Get-FileHash .\StealthVault-0.2.1-windows-amd64.zip -Algorithm SHA256`. Compare the output with the entry for your file before opening it. The checksum list for this prerelease is unsigned. [Published checksums](/release/vault-0.2.1/)
 
 | Computer | Open the vault |
 | --- | --- |
@@ -31,7 +31,7 @@ On macOS, terminal users can choose **Tools → Install command-line tool** to c
 
 ### New installation
 
-1. Download the Chrome ZIP and compare its digest with the entry in `SHA256SUMS`. [StealthVault Wallet 0.1.1 for Chrome](https://github.com/Donnywork/StealthVault/releases/download/vault-v0.1.1/StealthVault-Wallet-Chrome-Extension-0.1.1.zip)
+1. Download the Chrome ZIP and compare its digest with the entry in `SHA256SUMS`. [StealthVault Wallet 0.2.1 for Chrome](https://github.com/Donnywork/StealthVault/releases/download/vault-v0.2.1/StealthVault-Wallet-Chrome-Extension-0.2.1.zip)
 2. Extract it to a folder you plan to keep. Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`.
 3. Unlock the desktop app. On the Chrome welcome screen choose **Connect StealthVault desktop**, then **Get addresses from desktop vault**. The app recognizes the regular ZIP automatically. Approve the accounts Chrome can see and choose one in the wallet.
 
