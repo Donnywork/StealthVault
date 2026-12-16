@@ -90,6 +90,7 @@ Each item has a separate branch and review. A check mark records implementation.
 
 - [x] **R1 Recover a private payment after nonce replacement.**
 - [x] **R10 Recover private sends after account removal or a missing payment event.**
+- [x] **R14 Recheck payment receipts before retry and resolve interrupted steps at finality.** (`walletchan/`, design and payment guide)
 - [x] **R2 Isolate desktop scan progress by owner.**
 - [x] **R3 Limit desktop discovery to the selected account.**
 - [x] **R12 Migrate interrupted desktop scans and reset progress when the receiving profile changes.**

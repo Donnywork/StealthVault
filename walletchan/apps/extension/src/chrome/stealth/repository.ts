@@ -26,7 +26,10 @@ export interface VaultDraft {
   uncertainHash?: Hex;
 }
 
+export type StepOutcome = "confirmed" | "reverted" | "unknown" | "unverified";
 export type ArchivedSend = PreparedSend & {
+  // One final observation per submitted step, in the original journal order.
+  outcomes?: StepOutcome[];
   unverified?: { event: "transfer" | "announcement"; blockNumber: string; blockHash: Hex };
 };
 
@@ -179,7 +182,13 @@ export function decodeStealthState(raw: unknown): StealthState {
           (evidence.event !== "transfer" && evidence.event !== "announcement") ||
           typeof evidence.blockNumber !== "string" || !/^(0|[1-9][0-9]{0,19})$/.test(evidence.blockNumber) ||
           typeof evidence.blockHash !== "string" || !/^0x[0-9a-f]{64}$/i.test(evidence.blockHash))) invalid();
-      if (row.status !== "pending" || !row.steps.some(step => step.status === "pending")) invalid();
+      if (row.status !== "pending") invalid();
+      if (row.outcomes === undefined) {
+        if (!row.steps.some(step => step.status === "pending")) invalid();
+      } else if (!Array.isArray(row.outcomes) ||
+          row.outcomes.length !== row.steps.filter(step => step.hash).length ||
+          row.outcomes.some(status => !["confirmed", "reverted", "unknown", "unverified"].includes(status)) ||
+          !row.outcomes.some(status => status !== "confirmed")) invalid();
     }
   }
   for (const draft of state.vaultDrafts) {

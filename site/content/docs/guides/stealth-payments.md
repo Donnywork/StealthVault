@@ -87,12 +87,23 @@ replaced? → Verify nonce and archive**. This option is available in source
 builds after 0.1.1. The wallet checks that a finalized transaction
 used the nonce and that the original transaction and receipt are both missing.
 
-An archived payment stays in Activity with **outcome unknown**. Archiving
-does not undo confirmed steps or send anything. Check those steps and the
-recipient’s balance before deciding whether to make another payment.
+Archiving checks every submitted step. A transaction that could still settle
+keeps the payment open. Activity shows which steps succeeded or reverted
+and marks missing transactions **outcome unknown**. Archiving cannot undo a
+transfer or cancel a signed transaction. Check the hashes and the recipient’s
+balance before paying again.
 
 Current source builds also offer these recovery options.
 
+- **Retry a reverted step.** Wait for Sepolia to finalize the revert. Review
+  the total fees and choose **Retry reverted step**. If the original transfer
+  succeeded in a replacement block, the wallet updates its receipt and stops.
+  Choose **Resume payment** to continue any remaining steps.
+- **Stop a failed payment.** Choose **Stop after a revert → Verify all steps
+  and archive** to keep the history and free the sender for another payment.
+- **An earlier receipt disappeared.** Choose **Check an earlier receipt →
+  Verify all steps and archive**. If the wallet can verify that every
+  submitted step succeeded, resume the payment instead.
 - **Account removed.** Add the same sender again, open the private payment
   screen and check the address and saved hash. **Reconnect payment** lets
   you review the steps without signing or sending. Resolve pending payments

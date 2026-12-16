@@ -8,7 +8,7 @@ The wallet UI sends `stealthWallet` actions to the service worker. The master se
 | `repository.ts` | Validate, read and serialize changes to `chrome.storage.local.stealthV1`. This state links an owner to one-time addresses. |
 | `deployment.ts`, `registry.ts`, `sdk.ts` | Verify Sepolia, check contract bytecode, resolve recipients, validate both compressed keys, generate a fresh address and ERC-5564 metadata. |
 | `gasPolicy.ts`, `send.ts`, `tokenPreflight.ts` | Store the measured registration and withdrawal limits, build fee and top-up previews, and check ERC-20 transfer behavior. |
-| `sendActions.ts`, `sendExecution.ts`, `archiveSend.ts` | Bind senders, verify receipts, and recover ordered or atomic sends from durable hashes. |
+| `sendActions.ts`, `sendExecution.ts`, `archiveSend.ts` | Bind senders, verify the original finalized revert before retry, and check all submitted hashes before archiving interrupted ordered or atomic payments. |
 | `sendRecovery.ts`, `missingTransaction.ts`, `transferEvent.ts` | Guard account removal, reconnect a pending payment to the same payer and check the evidence for an explicit archive. |
 | `announcementLogs.ts`, `scanState.ts`, `announcements.ts`, `scanActions.ts` | Filter public logs, bind scan replies to individual batches, check matched balances and advance the finalized checkpoint. |
 | `vaultFlow.ts`, `vaultActions.ts`, `receipt.ts` | Prepare registration, address send, router approval and swap envelopes, verify the signed bytes, journal each source address’s pending hash and nonce, and check settlement. Verify exact ERC-20 delivery and allow manual archival only for a missing hash with a finalized consumed nonce. |

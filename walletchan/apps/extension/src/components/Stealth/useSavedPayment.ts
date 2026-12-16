@@ -7,6 +7,7 @@ export function useSavedPayment(
   wallet: Wallet,
   editable: boolean,
   onExit: () => void,
+  archiving: boolean,
 ) {
   const [submitting, setSubmitting] = useState(false);
   const [request, setRequest] = useState<SendPreview["offlineRequest"]>();
@@ -15,7 +16,7 @@ export function useSavedPayment(
   const reverted = next?.status === "reverted";
   const { busy, run, call } = wallet;
   useEffect(() => {
-    if (!watching || busy || item.status !== "pending" || next?.status !== "pending") return;
+    if (archiving || !watching || busy || item.status !== "pending" || next?.status !== "pending") return;
     const timer = window.setTimeout(
       () =>
         void run(async () => {
@@ -27,7 +28,7 @@ export function useSavedPayment(
       12_000,
     );
     return () => window.clearTimeout(timer);
-  }, [watching, busy, item.id, item.status, next?.status, run, call]);
+  }, [archiving, watching, busy, item.id, item.status, next?.status, run, call]);
   const submit = (response?: string) =>
     wallet.run(async () => {
       setSubmitting(true);

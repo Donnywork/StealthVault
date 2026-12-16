@@ -1136,6 +1136,12 @@ If a mined payment lacks its expected transfer or announcement event, the wallet
 
 The wallet blocks account removal while a private payment or signed vault request is pending. Linked stealth addresses must be removed before their parent. If an earlier version removed a payer, re-add the same address and choose **Reconnect payment** in private Send. This reconnects the journal after checking the original account ID is gone and the active sender, payment and latest recorded hash still match. Resuming remains a separate user action.
 
+### Reconcile interrupted private payments
+
+An included revert stops a payment. Only an explicit retry can request a new nonce, after checking the original hash, sender, destination and canonical finalized receipt again. The next nonce must exceed the original one. A different finalized fee updates the review and stops the retry. If the original succeeded, the wallet verifies the expected events, clears the superseded failure and its fee, and saves the original transaction as confirmed. It stops there, including when a desktop reply is already open. Any subsequent step requires a fresh resume.
+
+**Stop after a revert** and **Check an earlier receipt** lead to **Verify all steps and archive**. The worker binds confirmation to the sender, payment and latest submitted hash. It checks every submitted step, including later transactions that might still be live. Each needs a canonical finalized receipt or proof of replacement. A missing original with a consumed finalized nonce stays unknown. A missing expected event stays unverified. An all-successful payment must be resumed. A changed journal or inconclusive check leaves the pending payment intact. Activity uses the observed outcome of each submitted step and preserves the original hashes, fees and attempts. No archive creates a payment proof.
+
 ### Isolate desktop scan progress by owner
 
 Desktop scans keep a separate cursor, pending request and finalized checkpoint for each Sepolia owner. A legacy global checkpoint cannot confirm coverage for any one owner. The first scan after upgrading checks the last seven days again, preserving matches. Restart an older history search from its desired block.

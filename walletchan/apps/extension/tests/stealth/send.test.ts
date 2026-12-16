@@ -1,27 +1,18 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import { clearHistoryDatabase } from "../../src/chrome/history/database";
 import {
-  encodeAbiParameters,
-  encodeEventTopics,
-  erc20Abi,
   keccak256,
   numberToHex,
   parseTransaction,
-  TransactionNotFoundError,
   TransactionReceiptNotFoundError,
   type Address,
   type Hex,
   type TransactionSerializableEIP1559,
 } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
-import { clearAllNonces } from "../../src/chrome/forceInclusion/nonceManager";
 import {
   ANNOUNCER,
-  announcerAbi,
-  PINNED_TOKEN,
   REGISTRY,
 } from "../../src/chrome/stealth/deployment";
 import type { StealthClient } from "../../src/chrome/stealth/rpc";
@@ -32,7 +23,6 @@ import {
   publicSend,
   reviseSend,
   withdrawalTopUp,
-  type PreparedSend,
 } from "../../src/chrome/stealth/send";
 import { offlinePaymentRequest } from "../../src/chrome/stealth/offlinePayment";
 import { readSendFunds } from "../../src/chrome/stealth/sendFunds";
@@ -41,139 +31,7 @@ import { decodeStealthState } from "../../src/chrome/stealth/repository";
 import { runSend } from "../../src/chrome/stealth/sendExecution";
 import { sendAction } from "../../src/chrome/stealth/sendActions";
 import type { StealthSession } from "../../src/chrome/stealth/session";
-
-const file = (name: string) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8"));
-const meta = "st:eth:" + file("./sdk_vectors.json").vectors[0].metaAddress;
-const runtime = file("./sepolia-runtime.json");
-const signer = privateKeyToAccount(("0x" + "01".padStart(64, "0")) as Hex);
-const delegate = "0x2222222222222222222222222222222222222222";
-const token = PINNED_TOKEN.address;
-const amount = 1234n;
-
-function fixture() {
-  clearAllNonces();
-  const payloads: { hash: Hex; to: Address }[] = [];
-  const receipts = new Map<Hex, object>();
-  let current: PreparedSend,
-    nonce = 0;
-  const options = { atomic: false, revertOnce: -1, interruptOnce: -1, dropBeforePostOnce: false };
-  const log = (name: "Transfer" | "Announcement") =>
-    name === "Transfer"
-      ? {
-          address: token,
-          topics: encodeEventTopics({
-            abi: erc20Abi,
-            eventName: name,
-            args: { from: signer.address, to: current.stealthAddress },
-          }),
-          data: numberToHex(amount, { size: 32 }),
-        }
-      : {
-          address: ANNOUNCER,
-          topics: encodeEventTopics({
-            abi: announcerAbi,
-            eventName: name,
-            args: { schemeId: 1n, stealthAddress: current.stealthAddress, caller: signer.address },
-          }),
-          data: encodeAbiParameters(
-            [{ type: "bytes" }, { type: "bytes" }],
-            [current.ephemeralPublicKey, current.metadata],
-          ),
-        };
-  const api = {
-    getChainId: async () => 11155111,
-    getCode: async ({ address }: { address: Address }) =>
-      address === ANNOUNCER
-        ? runtime.announcer
-        : address === REGISTRY
-          ? runtime.registry
-          : address === signer.address
-            ? options.atomic
-              ? "0xef0100" + delegate.slice(2)
-              : undefined
-            : "0x1234",
-    getBlock: async ({ blockNumber, blockTag }: { blockNumber?: bigint; blockTag?: string } = {}) => {
-      assert.notEqual(blockTag, "finalized", "private sends settle on inclusion");
-      const number = blockNumber ?? 120n;
-      return { number, hash: numberToHex(number, { size: 32 }), baseFeePerGas: 100n, gasLimit: 1000000n, gasUsed: 500000n };
-    },
-    call: async () => ({ data: numberToHex(1n, { size: 32 }) }),
-    estimateMaxPriorityFeePerGas: async () => 5n,
-    estimateGas: async () => 30000n,
-    getBalance: async () => 10n ** 20n,
-    readContract: async ({ functionName }: { functionName: string }) =>
-      functionName === "supportsExecutionMode" ? true : 999999n,
-    getTransactionCount: async () => nonce,
-    getTransaction: async ({ hash }: { hash: Hex }) => {
-      throw new TransactionNotFoundError({ hash });
-    },
-    getTransactionReceipt: async ({ hash }: { hash: Hex }) => {
-      const r = receipts.get(hash);
-      if (!r) throw new TransactionReceiptNotFoundError({ hash });
-      return r;
-    },
-    sendRawTransaction: async ({ serializedTransaction }: { serializedTransaction: Hex }) => {
-      if (options.dropBeforePostOnce) {
-        options.dropBeforePostOnce = false;
-        throw Error("disconnected before post");
-      }
-      const decoded = parseTransaction(serializedTransaction),
-        hash = keccak256(serializedTransaction);
-      assert.equal(
-        current.steps.find((s) => s.hash === hash)?.status,
-        "pending",
-        "hash stored before posting",
-      );
-      assert.equal(decoded.nonce, nonce++);
-      payloads.push({ hash, to: decoded.to as Address });
-      const isRevert = options.revertOnce === payloads.length - 1;
-      const logs = [];
-      if (current.atomic || decoded.to?.toLowerCase() === token.toLowerCase())
-        logs.push(log("Transfer"));
-      if (current.atomic || decoded.to?.toLowerCase() === ANNOUNCER.toLowerCase())
-        logs.push(log("Announcement"));
-      const r = {
-        transactionHash: hash,
-        blockNumber: BigInt(120 + payloads.length),
-        blockHash: numberToHex(120 + payloads.length, { size: 32 }),
-        gasUsed: 21000n,
-        effectiveGasPrice: 100n,
-        from: signer.address,
-        to: decoded.to,
-        status: isRevert ? "reverted" : "success",
-        logs,
-      };
-      receipts.set(hash, r);
-      if (options.interruptOnce === payloads.length - 1) throw Error("response lost");
-      return hash;
-    },
-    waitForTransactionReceipt: async ({ hash, confirmations }: { hash: Hex; confirmations: number }) => {
-      assert.equal(confirmations, 1);
-      return receipts.get(hash);
-    },
-  };
-  const client = api as unknown as StealthClient;
-  const effects = {
-    sign: signer.signTransaction,
-    save: async (s: PreparedSend) => {
-      assertSend(s);
-      current = structuredClone(s);
-    },
-    assertCurrent: async () => {},
-  };
-  const prepare = async (atomic = false) => {
-    const draft = await prepareSend(
-      client,
-      "acc",
-      signer.address,
-      { asset: token, amount: amount.toString(), recipient: meta, atomic },
-      60000n,
-    );
-    current = structuredClone(draft);
-    return draft;
-  };
-  return { options, api, client, effects, prepare, payloads, saved: () => current };
-}
+import { amount, delegate, fixture, meta, signer, token } from "./sendFixture";
 
 test("withdrawal fuel rounds upward to fixed 0.0001 ETH multiples", () => {
   assert.equal(withdrawalTopUp(50000n, 1000000000n, 0n), 100000000000000n);
@@ -191,6 +49,7 @@ test("ordered send journals each leg, stops on revert, and only retries the fail
   );
   assert.equal(BigInt(interrupted.maximumFees), BigInt(draft.maximumFees) + 21000n * 100n);
   assert.equal(interrupted.steps[1].attempts?.[0].hash, f.payloads[1].hash);
+  f.options.finalized = 122n;
   const complete = await runSend(f.client, interrupted, f.effects);
   assert.equal(complete.status, "confirmed");
   assert.deepEqual(
@@ -476,6 +335,7 @@ test("StealthVault reviews each ordered step offline and resumes after a reverte
   preview=await advance(await sign(preview.offlineRequest!.envelope));
   assert.equal(preview.status,"pending");
   assert.equal(state.pendingSends[0].steps[2].status,"reverted");
+  f.options.finalized = 123n;
   preview=await advance();
   assert.equal(preview.offlineRequest?.index,2);
   preview=await advance(await sign(preview.offlineRequest!.envelope));
@@ -609,6 +469,7 @@ test("only a missing step past the finalized nonce can leave the queue, preservi
   Object.assign(draft.steps[0], { status: "confirmed", hash: numberToHex(98n, { size: 32 }), nonce: 6 });
   Object.assign(draft.steps[1], { status: "pending", hash, nonce: 7 });
   state.pendingSends.push(draft);
+  f.options.finalized = 130n;
   let count = 7;
   let found = false;
   let receipt = false;
@@ -623,7 +484,10 @@ test("only a missing step past the finalized nonce can leave the queue, preservi
         return count;
       },
       getTransaction: () => found ? Promise.resolve({hash}) : f.api.getTransaction({hash}),
-      getTransactionReceipt: () => receipt ? Promise.resolve({transactionHash:hash}) : f.api.getTransactionReceipt({hash}),
+      getTransactionReceipt: async (request: {hash: Hex}) => request.hash === draft.steps[0].hash
+        ? { transactionHash: request.hash, from: draft.account, to: paymentCalls(draft)[0].to,
+            blockHash: numberToHex(121n, { size: 32 }), blockNumber: 121n, status: "success" }
+        : receipt ? { transactionHash: hash } : f.api.getTransactionReceipt({ hash }),
     }),
   } as unknown as StealthSession;
   const archive = (expected = hash) => sendAction(session, { action:"archiveSend", id:draft.id, hash:expected });
@@ -639,6 +503,10 @@ test("only a missing step past the finalized nonce can leave the queue, preservi
   assert.equal(state.pendingSends.length, 1);
   await archive();
   assert.equal(state.pendingSends.length, 0);
+  assert.deepEqual(decodeStealthState(structuredClone(state)).archivedSends,
+    [{ ...draft, outcomes: ["confirmed", "unknown"] }]);
+  // Older archives omitted the per-step observations.
+  delete state.archivedSends![0].outcomes;
   assert.deepEqual(decodeStealthState(structuredClone(state)).archivedSends, [draft]);
   await assert.rejects(archive(), /no longer available/);
   assert.equal(f.payloads.length, 0);
@@ -676,7 +544,7 @@ test("only a finalized mismatched event can be archived without reporting a paym
           const number = blockTag === "finalized" ? finalized : blockNumber!;
           return { number, hash: numberToHex(number, { size: 32 }) };
         },
-        getTransactionReceipt: async () => observed,
+        getTransactionReceipt: async (request: {hash: Hex}) => request.hash === hash ? observed : read(request),
       }),
     } as unknown as StealthSession;
     const archive = (reason = "unverified") => sendAction(session, { action: "archiveSend", id: draft.id, hash, reason });
@@ -696,7 +564,8 @@ test("only a finalized mismatched event can be archived without reporting a paym
     await archive();
     assert.deepEqual(state.pendingSends, []);
     assert.deepEqual(decodeStealthState(structuredClone(state)).archivedSends, [{
-      ...draft, unverified: { event, blockNumber: receipt.blockNumber.toString(), blockHash: receipt.blockHash },
+      ...draft, outcomes: [...Array(index).fill("confirmed"), "unverified"],
+      unverified: { event, blockNumber: receipt.blockNumber.toString(), blockHash: receipt.blockHash },
     }]);
     assert.equal(state.paymentProofs, undefined);
     assert.equal(f.payloads.length, index + 1);
