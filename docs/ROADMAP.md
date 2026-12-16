@@ -88,6 +88,7 @@ mobile and desktop in light and dark mode.
 Each item has a separate branch and review. A check mark records implementation. The [release notes](../site/content/release/) identify published builds.
 
 - [x] **R1 Recover a private payment after nonce replacement.**
+- [x] **R10 Recover private sends after account removal or a missing payment event.**
 - [x] **R2 Isolate desktop scan progress by owner.**
 - [x] **R3 Limit desktop discovery to the selected account.**
 - [x] **R4 Report private balance freshness independently.**

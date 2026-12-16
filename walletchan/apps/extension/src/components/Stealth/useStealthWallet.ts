@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Match, ScanResult, Submission, VaultRequest } from "./model";
 import type { SendPreview } from "./sendModel";
 
+import type { ArchivedSend } from "@/chrome/stealth/repository";
 import type { PaymentProof } from "@/chrome/stealth/paymentProof";
 
 export interface WalletState {
@@ -19,7 +20,8 @@ export interface WalletState {
   hasMoreScanBlocks?: boolean;
   scanProgress?: { nextBlock: number; endBlock: number; recent?: { latestBlock: number; floorBlock: number } } | null;
   matches: Match[];
-  archivedSends?: SendPreview[];
+  recoverableSend?: SendPreview;
+  archivedSends?: (SendPreview & Pick<ArchivedSend, "unverified">)[];
   pendingSends: SendPreview[];
   withdrawals: (Submission & { kind: "register" | "withdraw" | "swap" | "approve"; account: string; from: string; metaAddress?: string; transfer?: {asset: import("./model").Asset; amount: string; recipient: string} })[];
   pendingVaults?: VaultRequest[];

@@ -3590,7 +3590,7 @@ The desktop-permission restart marker contains a fixed screen choice. The worker
 
 Native `signPrivatePayment` authorizes one immutable sequence for one sender on Sepolia. The wallet checks the complete reply before publication, the worker verifies the individual signature again, and the desktop records every signature in one encrypted save. The extension’s terminal mode retains the single-transaction path. A closed tab or changed nonce can require a new review. Anyone who obtains a valid signed transaction can broadcast it, including after an earlier step has reverted.
 
-The wallet-only `archiveSend` action checks the current master session, account, hash, network and finalized nonce. Both lookups must report the transaction missing. A transport error leaves the journal pending.
+The wallet-only `archiveSend` action checks the current master session, account, hash and network. For replacement, the finalized nonce must have advanced and both lookups must report the transaction missing. An unverified transfer or announcement needs a matching, successful, canonical finalized receipt that lacks the expected event. A transport error leaves the journal pending. Reconnecting a saved payment uses the wallet operation lock to check the same live sender and the absence of the old account ID before changing the binding. It cannot sign or submit a payment.
 
 Desktop discovery binds a pending response ID to the active owner’s saved batch. Progress from an unscoped legacy record cannot advance that checkpoint.
 

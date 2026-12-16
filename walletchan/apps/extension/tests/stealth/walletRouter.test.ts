@@ -444,3 +444,62 @@ test("a registered account pairs once, discovers a private payment with the desk
   assert.deepEqual((local.stealthV1 as { viewingScanners: unknown[] }).viewingScanners, []);
   assert.equal((await route("state")).data.matches.length, 1);
 });
+
+test("private send recovery requires explicit reconnection to the same live payer under the wallet lock", async () => {
+  const { assertStealthRemovalSafe } = await import("../../src/chrome/stealth/sendRecovery");
+  const { WALLET_SECRET_OPERATION_LOCK_KEY, withStorageLock } = await import("../../src/chrome/storage/lock");
+  setCachedPasswordType("master");
+  setCurrentSessionId("sender-recovery");
+  const id = "12".repeat(16);
+  const hash = `0x${"34".repeat(32)}` as Hex;
+  const other = "0x2222222222222222222222222222222222222222";
+  for (const type of ["privateKey", "seedPhrase", "localVault"]) {
+    const sender = { ...account, type };
+    const state = decodeStealthState(undefined);
+    state.pendingSends.push({
+      accountId: "removed", id, account: account.address as Hex, asset: "eth", amount: "1",
+      atomic: false, stealthAddress: other, ephemeralPublicKey: meta.slice(0,68) as Hex,
+      metadata: `0x00${"ee".repeat(24)}${"1".padStart(64,"0")}`,
+      topUpWei: "0", maxFeePerGas: "1", maxPriorityFeePerGas: "0", maximumFees: "42000",
+      status: "pending", steps: [
+        { status: "pending", label: "Send ETH", gas: "21000", hash, nonce: 0 },
+        { status: "ready", label: "Publish ERC-5564 announcement", gas: "21000" },
+      ],
+    });
+    local.stealthV1 = state;
+    local.accounts = [{ ...sender, type: "impersonator" }];
+    assert.equal((await route("state")).data.recoverableSend, undefined);
+    assert.equal((await route("recoverSend", { id, hash })).success, false);
+    local.accounts = [{ ...sender, address: other }];
+    assert.equal((await route("recoverSend", { id, hash })).success, false);
+    local.accounts = [sender, { ...sender, id: "removed", address: other }];
+    assert.match((await route("recoverSend", { id, hash })).error, /original account/);
+    local.accounts = [sender];
+    const view = (await route("state")).data;
+    assert.equal(view.recoverableSend?.id, id);
+    assert.equal(view.pendingSends.length, 0);
+    assert.equal((await route("resumeSend", { id })).success, false);
+    assert.equal((await route("recoverSend", { id, hash: "other" })).success, false);
+    const restore = () => route("recoverSend", { id, hash });
+    let pending!: ReturnType<typeof restore>;
+    await withStorageLock(WALLET_SECRET_OPERATION_LOCK_KEY, async () => {
+      pending = restore();
+      await new Promise(resolve => setImmediate(resolve));
+      local.accounts = [];
+    });
+    assert.equal((await pending).success, false);
+    local.accounts = [sender];
+    assert.equal((await restore()).success, true);
+    assert.equal((await restore()).success, false);
+    const saved = decodeStealthState(local.stealthV1);
+    assert.deepEqual(saved.pendingSends, [{ ...state.pendingSends[0], accountId: account.id }]);
+    await assert.rejects(assertStealthRemovalSafe(sender.id), /pending private payment/);
+    saved.archivedSends = saved.pendingSends;
+    saved.pendingSends = [];
+    await assertStealthRemovalSafe(sender.id);
+    assert.equal((await route("state")).data.archivedSends[0].id, id);
+  }
+  local.accounts = [account, { ...account, address: other, id: "child", stealthParentId: account.id }];
+  await assert.rejects(assertStealthRemovalSafe(account.id), /linked stealth addresses/);
+  await assertStealthRemovalSafe("child");
+});

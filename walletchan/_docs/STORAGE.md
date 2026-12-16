@@ -746,7 +746,7 @@ The optional scanner fields `paused` and `issue` preserve per-account pause and 
 
 The optional local key `stealthVaultRestartScreen` can contain only `onboarding` or `wallet`. Chrome uses it once to reopen an extension-owned screen after the user restarts to activate native messaging. An absent key is the normal state. The consumer discards unknown values.
 
-Optional `stealthV1.archivedSends` stores the complete journal of interrupted private payments. Missing means empty. These rows no longer occupy the send queue and never count as payment proofs.
+Optional `stealthV1.archivedSends` stores the complete journal of interrupted private payments. Missing means empty. These rows no longer occupy the send queue and never count as payment proofs. In the next build, `archivedSends[].unverified` optionally stores the missing event (transfer or announcement), decimal block number and block hash from a finalized receipt. Older records omit it and continue to show outcome unknown. Reconnecting a pending send after re-adding the same payer updates its account ID only on explicit request. No install-time migration is needed.
 
 Optional `stealthV1.desktopScans` maps lowercase ordinary addresses to a scan mode, start, cursor, pending batch and checkpoint. Legacy global progress remains readable but cannot be attributed to an owner. Each address starts a new seven-day scan without deleting saved matches. Reopen explicit history searches from the desired block. Browser viewing-key progress is unchanged.
 

@@ -43,7 +43,7 @@ export function SavedPayment({
   useEffect(() => () => delivery.current?.abort(), [item.id]);
   const grouped = offline && !separateApprovals && !terminalMode && !item.transferData && ["ETH", "USDC"].includes(assetLabel(item.asset))
     && supportsDesktopAccess();
-  const [archiveHash, setArchiveHash] = useState<string>();
+  const [archive, setArchive] = useState<{ hash: string; reason: "replaced" | "unverified" }>();
   const [editingFee, setEditingFee] = useState(false);
   const { request, next, reverted, submitting, watching, submit, dismiss, discard } = useSavedPayment(
     item,
@@ -154,15 +154,23 @@ export function SavedPayment({
               </Text>
             )}
             {!publishing && !submitting && next?.status === "pending" && next.hash && (
-              archiveHash === next.hash ? <>
+              archive?.hash === next.hash ? <>
                 <Text fontSize="sm">Earlier transfers may have succeeded. Check all hashes before paying again.
                   Archiving keeps the record in Activity and never sends another transaction.</Text>
                 <Button variant="secondary" isDisabled={busy} onClick={() => void wallet.run(async () => {
-                  await wallet.call("archiveSend", { id: item.id, hash: archiveHash });
+                  await wallet.call("archiveSend", { id: item.id, ...archive });
                   onExit();
-                })}>Verify nonce and archive</Button>
-                <Button variant="ghost" onClick={() => setArchiveHash(undefined)}>Keep checking</Button>
-              </> : <Button variant="link" onClick={() => setArchiveHash(next.hash)}>Was this transaction replaced?</Button>
+                })}>{archive.reason === "replaced" ? "Verify nonce and archive" : "Verify finalized receipt and archive"}</Button>
+                <Button variant="ghost" onClick={() => setArchive(undefined)}>Keep checking</Button>
+              </> : <>
+                <Button variant="link" onClick={() => setArchive({ hash: next.hash!, reason: "replaced" })}>
+                  Was this transaction replaced?
+                </Button>
+                {(item.atomic || item.steps.indexOf(next) > 0) &&
+                  <Button variant="link" onClick={() => setArchive({ hash: next.hash!, reason: "unverified" })}>
+                    Missing transfer or announcement event?
+                  </Button>}
+              </>
             )}
             {watching && (
               <Text fontSize="xs" color="fg.secondary">

@@ -1,10 +1,8 @@
 import {
   encodeAbiParameters,
   encodeEventTopics,
-  erc20Abi,
   getAddress,
   keccak256,
-  numberToHex,
   TransactionNotFoundError,
   TransactionReceiptNotFoundError,
   type Hex,
@@ -15,6 +13,7 @@ import { releaseUnpublishedNonce, reserveNextObservedNonce } from "../forceInclu
 import { ANNOUNCER, announcerAbi, assertStealthDeployments } from "./deployment";
 import type { StealthClient } from "./rpc";
 import { checkMinedReceipt } from "./receipt";
+import { hasExactTransfer } from "./transferEvent";
 import { checkRecipientCode } from "./transferData";
 import { activeBatchDelegate, assertSend, coversPayment, paymentCalls, type PreparedSend } from "./send";
 
@@ -29,27 +28,20 @@ type Effects = Signer & {
   pollPendingReceipt?: boolean;
 };
 
-function verifyEffects(s: PreparedSend, index: number, receipt: TransactionReceipt) {
-  const expectTransfer = s.asset !== "eth" && (s.atomic || index === 1);
-  if (expectTransfer) {
-    const event = encodeEventTopics({
-      abi: erc20Abi,
-      eventName: "Transfer",
-      args: { from: s.account, to: s.stealthAddress },
-    });
-    if (
-      !receipt.logs.some(
-        (log) =>
-          log.address.toLowerCase() === s.asset.toLowerCase() &&
-          event.every((t, i) => log.topics[i]?.toLowerCase() === t) &&
-          log.data.toLowerCase() === numberToHex(BigInt(s.amount), { size: 32 }),
-      )
-    ) {
-      throw Error(
-        "Mined token call did not emit the reviewed Transfer. Inspect the saved hash before proceeding",
-      );
-    }
-  }
+export function assertPaymentReceipt(s: PreparedSend, index: number, receipt: TransactionReceipt) {
+  if (
+    receipt.transactionHash.toLowerCase() !== s.steps[index].hash ||
+    getAddress(receipt.from) !== s.account ||
+    !receipt.to ||
+    getAddress(receipt.to) !== paymentCalls(s)[index].to
+  )
+    throw Error("Receipt does not match the signed payment step");
+}
+
+export function missingPaymentEvent(s: PreparedSend, index: number, receipt: TransactionReceipt) {
+  if (s.asset !== "eth" && (s.atomic || index === 1) &&
+      !hasExactTransfer(receipt, s.asset, s.account, s.stealthAddress, s.amount))
+    return "transfer" as const;
   if (s.atomic || index === s.steps.length - 1) {
     const event = encodeEventTopics({
       abi: announcerAbi,
@@ -63,12 +55,12 @@ function verifyEffects(s: PreparedSend, index: number, receipt: TransactionRecei
     if (
       !receipt.logs.some(
         (log) =>
-          getAddress(log.address) === ANNOUNCER &&
+          !log.removed && log.topics.length === event.length && getAddress(log.address) === ANNOUNCER &&
           log.data.toLowerCase() === expectedData.toLowerCase() &&
           event.every((t, i) => log.topics[i]?.toLowerCase() === t),
       )
     )
-      throw Error("Mined call is missing its ERC-5564 announcement");
+      return "announcement" as const;
   }
 }
 
@@ -171,13 +163,7 @@ export async function runSend(client: StealthClient, draft: PreparedSend, effect
         throw error;
       }
     }
-    if (
-      receipt.transactionHash.toLowerCase() !== step.hash ||
-      getAddress(receipt.from) !== send.account ||
-      !receipt.to ||
-      getAddress(receipt.to) !== call.to
-    )
-      throw Error("Receipt does not match the signed payment step");
+    assertPaymentReceipt(send, i, receipt);
     const outcome = await checkMinedReceipt(client, receipt, "included");
     if (outcome.status === "pending") {
       if (step.status === "confirmed") throw Error("A prior receipt changed blocks. Check its hash before continuing.");
@@ -191,7 +177,10 @@ export async function runSend(client: StealthClient, draft: PreparedSend, effect
       await effects.save(send);
       return send;
     }
-    verifyEffects(send, i, receipt);
+    const missing = missingPaymentEvent(send, i, receipt);
+    if (missing) throw Error(missing === "transfer"
+      ? "Mined token call did not emit the reviewed Transfer. Check the saved hash before archiving."
+      : "Mined call is missing its ERC-5564 announcement. Check the saved hash before archiving.");
     if (step.status === "confirmed" && step.blockNumber === receipt.blockNumber.toString()) continue;
     step.status = "confirmed";
     step.blockNumber = receipt.blockNumber.toString();

@@ -387,6 +387,9 @@ apps/extension/src/
 │   ├── localVault/          # Copy-paste envelopes, Sepolia transfer policy, prepare/submit handlers
 │   ├── stealth/             # Wallet UI, Sepolia-only RPC, ordered sends, scan matches and vault withdrawals
 │   │   ├── registrationTracking.ts # Background finality checks for submitted registrations
+│   │   ├── sendRecovery.ts # Pending payment ownership and removal checks
+│   │   ├── missingTransaction.ts # Finalized nonce and missing transaction checks
+│   │   ├── transferEvent.ts # Exact token transfer receipt checks
 │   │   └── transferData.ts  # Private ETH calldata and one-time recipient checks
 │   │   ├── authority.ts    # Master session, account and site authorization for LocalVault
 │   │   ├── broadcast.ts    # Bounded configured RPC and verified hash handling

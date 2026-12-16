@@ -64,6 +64,10 @@ export function walletStateView(session: StealthSession) {
     };
   });
   const matches = account.type === "localVault" ? state.matches.filter(sameOwner) : [];
+  const sender = account.type === "localVault" || account.type === "privateKey" || account.type === "seedPhrase";
+  const disconnected = sender && state.pendingSends.find(send =>
+    send.accountId !== account.id && send.account === address && send.status === "pending",
+  );
   const proofs = [
     ...(state.paymentProofs ?? []),
     ...state.pendingSends.flatMap((send) => paymentProof(send) ?? []),
@@ -97,7 +101,9 @@ export function walletStateView(session: StealthSession) {
         ? { nextBlock: desktop.cursor.nextBlock, endBlock: desktop.cursor.endBlock, recent: desktop.cursor.recent }
         : null,
     matches,
-    archivedSends: state.archivedSends?.filter(s => s.accountId === account.id && s.account === address).map(publicSend),
+    recoverableSend: disconnected ? publicSend(disconnected) : undefined,
+    archivedSends: state.archivedSends?.filter(s => sender && s.account === address)
+      .map(s => ({ ...publicSend(s), unverified: s.unverified })),
     pendingSends: state.pendingSends.filter((s) => s.accountId === account.id).map(publicSend),
     withdrawals: state.submissions.filter(sameOwner),
     pendingVaults,

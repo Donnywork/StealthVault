@@ -26,6 +26,10 @@ export interface VaultDraft {
   uncertainHash?: Hex;
 }
 
+export type ArchivedSend = PreparedSend & {
+  unverified?: { event: "transfer" | "announcement"; blockNumber: string; blockHash: Hex };
+};
+
 export interface ViewingScanner {
   accountId: string;
   address: string;
@@ -56,7 +60,7 @@ export interface StealthState {
   matches: FundedMatch[];
   vaultDrafts: VaultDraft[];
   pendingSends: PreparedSend[];
-  archivedSends?: PreparedSend[];
+  archivedSends?: ArchivedSend[];
   submissions: Submission[];
   paymentProofs?: PaymentProof[];
 }
@@ -162,6 +166,11 @@ export function decodeStealthState(raw: unknown): StealthState {
     if (!Array.isArray(state.archivedSends)) invalid();
     for (const row of state.archivedSends) {
       assertSend(row);
+      const evidence = row.unverified;
+      if (evidence !== undefined && (!evidence ||
+          (evidence.event !== "transfer" && evidence.event !== "announcement") ||
+          typeof evidence.blockNumber !== "string" || !/^(0|[1-9][0-9]{0,19})$/.test(evidence.blockNumber) ||
+          typeof evidence.blockHash !== "string" || !/^0x[0-9a-f]{64}$/i.test(evidence.blockHash))) invalid();
       if (row.status !== "pending" || !row.steps.some(step => step.status === "pending")) invalid();
     }
   }

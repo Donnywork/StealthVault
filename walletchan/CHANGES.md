@@ -188,6 +188,10 @@ The Chrome release packager writes the desktop release version into the manifest
 
 A user may archive a pending step only after Sepolia’s finalized transaction count exceeds its nonce and both transaction and receipt lookups report the original hash missing. Activity retains the earlier steps and shows the unresolved outcome. Archiving never retries, signs or treats a missing transaction as paid. Updated upstream files include `_docs/IMPLEMENTATION.md`, `_docs/SECURITY.md`, `_docs/STORAGE.md`.
 
+### R10 · Recover interrupted private sends
+
+The upstream hook in `apps/extension/src/chrome/background/composition/accountRoutes.ts` checks for pending private payments, signed requests and linked stealth addresses before account removal. Updated upstream references are `AGENTS.md`, `_docs/IMPLEMENTATION.md`, `_docs/SECURITY.md` and `_docs/STORAGE.md`. The fork’s Stealth worker and UI reconnect existing payments to a re-added sender, preserve finalized receipts with missing events as unverified and show archived steps in Activity for private-key and seed senders.
+
 ### 2026-12-14 · Isolate desktop scan progress by owner
 
 Desktop scans keep a separate cursor, pending request and finalized checkpoint for each Sepolia owner. A legacy global checkpoint cannot confirm coverage for any one owner. The first scan after upgrading checks the last seven days again, preserving matches. Restart an older history search from its desired block. Updated upstream files include `_docs/STORAGE.md`, `_docs/IMPLEMENTATION.md`, `_docs/SECURITY.md`.

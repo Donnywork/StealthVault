@@ -31,9 +31,23 @@ export function AccountPortfolio({ owner, ...props }: HomeProps & { owner: Accou
   return owner?.type === "localVault" ? (
     <LocalHome key={owner.id} owner={owner} {...props} />
   ) : (
-    <PortfolioTabs {...props} />
+    <PortfolioTabs
+      {...props}
+      activitySupplement={owner?.type === "privateKey" || owner?.type === "seedPhrase"
+        ? (filter, visible, hidden) => (!filter || filter === 11155111)
+          ? <SenderActivity key={owner.id} id={owner.id} visible={visible} hidden={hidden} />
+          : null
+        : undefined}
+    />
   );
 }
+function SenderActivity({ id, visible, hidden }: { id: string; visible(value: boolean): void; hidden: boolean }) {
+  const wallet = useStealthWallet(id);
+  const state = wallet.state;
+  if (!state?.archivedSends?.length && !state?.pendingSends.length) return null;
+  return <AddressActivity wallet={wallet} state={{ ...state, withdrawals: [] }} hidden={hidden} visible={visible} />;
+}
+
 function LocalHome({ owner, openAddress, ...props }: HomeProps & { owner: LocalVaultAccount }) {
   const wallet = useStealthWallet(owner.id);
   const state = wallet.state;
