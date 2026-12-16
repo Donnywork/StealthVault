@@ -14,7 +14,7 @@ export async function scanAction(s: StealthSession, msg: Record<string, unknown>
     if (!validBlock(start) || (msg.recent !== undefined && msg.recent !== true) || (msg.recent && msg.startBlock !== undefined)) throw new Error("Invalid Sepolia rescan block");
     await s.update((current) => {
       const next = editDesktopScan(current, s.address);
-      if (next.pendingScan?.id !== state.pendingScan?.id || next.checkpoint !== state.checkpoint ||
+      if (next.profileId !== state.profileId || next.pendingScan?.id !== state.pendingScan?.id || next.checkpoint !== state.checkpoint ||
           next.scanMode !== state.scanMode || next.startBlock !== state.startBlock || JSON.stringify(next.cursor) !== JSON.stringify(state.cursor))
         throw new Error("Scan progress changed. Reopen the current scan before starting another search.");
       if (msg.recent) {
@@ -55,7 +55,7 @@ export async function scanAction(s: StealthSession, msg: Record<string, unknown>
     const matches = await finishScanBatch(client, pending, msg.response, [s.address], s.state.matches);
     await s.update((current) => {
       const next = editDesktopScan(current, s.address);
-      if (next.pendingScan?.id !== pending.id) throw new Error("Scan request changed");
+      if (next.profileId !== state.profileId || next.pendingScan?.id !== pending.id) throw new Error("Scan request changed");
       for (const match of matches) {
         const index = current.matches.findIndex(
           (m) => m.account === match.account && m.stealthAddress === match.stealthAddress,
@@ -87,7 +87,7 @@ export async function scanAction(s: StealthSession, msg: Record<string, unknown>
   await s.update((current) => {
     const latest = editDesktopScan(current, s.address);
     if (
-      latest.pendingScan ||
+      latest.profileId !== next.profileId || latest.pendingScan ||
       latest.scanMode !== next.scanMode || latest.startBlock !== next.startBlock ||
       latest.checkpoint !== next.checkpoint ||
       JSON.stringify(latest.cursor) !== JSON.stringify(next.cursor)

@@ -92,6 +92,7 @@ Each item has a separate branch and review. A check mark records implementation.
 - [x] **R10 Recover private sends after account removal or a missing payment event.**
 - [x] **R2 Isolate desktop scan progress by owner.**
 - [x] **R3 Limit desktop discovery to the selected account.**
+- [x] **R12 Migrate interrupted desktop scans and reset progress when the receiving profile changes.**
 - [x] **R4 Report private balance freshness independently.**
 - [x] **W2 Enforce extension lint.** See [extension baseline](#w--extension-baseline).
 - [x] **R6 Verify release provenance and historical Chrome upgrades.**

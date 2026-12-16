@@ -12,6 +12,7 @@ export type InstallUpdateLifecycleDependencies = {
   isThemeId: (value: unknown) => boolean;
   migrateFromLegacyStorage: () => Promise<unknown>;
   migrateTabAccountStorage: () => Promise<void>;
+  migrateDesktopScans: () => Promise<void>;
   getSyncStorage: (keys: string[]) => Promise<Record<string, any>>;
   setSyncStorage: (values: Record<string, unknown>) => Promise<unknown>;
   getRuntimeUrl: (path: string) => string;
@@ -99,6 +100,9 @@ export function registerInstallUpdateLifecycle(
         ),
       );
     } else if (details.reason === "update") {
+      await dependencies.migrateDesktopScans().catch((error) =>
+        dependencies.error("[StealthVault] Desktop scan migration failed", error),
+      );
       await dependencies.migrateTabAccountStorage().catch((error) =>
         dependencies.error("[WalletChan] Tab selection migration failed:", error),
       );

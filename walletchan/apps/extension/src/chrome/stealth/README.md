@@ -20,3 +20,5 @@ The Announcer and Registry runtime fixtures in `tests/stealth/sepolia-runtime.js
 The wallet keeps spending and viewing keys in StealthVault. On the sender side, the pinned ScopeLift SDK uses a fresh ephemeral secret for each payment. [SDK review](../../../../../_docs/ERC5564_SDK_REVIEW.md)
 
 Browser viewing-key setup lives in `viewingPair.ts` and `viewingKey.ts`. `browserScan.ts` matches payments locally for one registered, opted-in account. `browserScanAlarm.ts` schedules bounded checks and removes orphaned scanner records.
+
+Desktop discovery uses one cursor per owner. The update hook and decoder rewind unscoped #37 batches. A paired check-in binds coverage to the public profile fingerprint. Restart a terminal-only scan manually after switching profiles.

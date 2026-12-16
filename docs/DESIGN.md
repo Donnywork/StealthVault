@@ -1138,6 +1138,8 @@ The wallet blocks account removal while a private payment or signed vault reques
 
 Desktop scans keep a separate cursor, pending request and finalized checkpoint for each Sepolia owner. A legacy global checkpoint cannot confirm coverage for any one owner. The first scan after upgrading checks the last seven days again, preserving matches. Restart an older history search from its desired block.
 
+The intermediate #37 build saved unscoped batches under an owner. Chrome validates the old request, discards its ID and resumes from its start cursor. A batch naming a different owner remains invalid. A desktop check-in binds progress to a fingerprint of the public receiving profile. On a new or previously unknown profile the wallet repeats the search, retaining matches and any explicit history start. First pairing also preserves the lower bound of an interrupted seven-day search. For terminal-only exchanges, select **Start a new 7-day scan** or search older history after switching profiles.
+
 ### Limit desktop discovery to the selected account
 
 The wallet sends the selected receiving account with each scan request and accepts matches for that account alone. The desktop displays the owner and scans only its profile. Native GUI consent checks the current sharing grant. Upgrade both components together because older desktops reject the new field.

@@ -752,6 +752,8 @@ Optional `stealthV1.archivedSends` stores the complete journal of interrupted pr
 
 Optional `stealthV1.desktopScans` maps lowercase ordinary addresses to a scan mode, start, cursor, pending batch and checkpoint. Legacy global progress remains readable but cannot be attributed to an owner. Each address starts a new seven-day scan without deleting saved matches. Reopen explicit history searches from the desired block. Browser viewing-key progress is unchanged.
 
+Each desktop scan can include `profileId`, the Keccak-256 digest of the public meta-address bytes. First pairing or a changed digest clears that owner’s checkpoint, cursor and pending request. Explicit history starts survive. For an interrupted recent search with no digest, first pairing restarts from its original floor block. The update hook and decoder both migrate valid #37 batches without an owner by restoring their start cursor and dropping the pending request. Repeating the migration has no effect.
+
 New owner-scoped pending scan batches bind their owner to the envelope and address map key. Legacy global batches remain separate and cannot be applied to another account.
 
 Optional `stealthV1.matches[].balanceAt` is the Unix millisecond time of the last successful balance query. Older matches have unknown age and are eligible on the next idle browser check.

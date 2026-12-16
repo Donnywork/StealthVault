@@ -3584,6 +3584,8 @@ The master-session `archiveVault` action reads the sender, nonce and hash from t
 
 ### StealthVault viewing access
 
+Desktop scan coverage is specific to the public receiving profile last reported by the paired vault. Chrome stores its fingerprint locally with the owner’s cursor. A fingerprint grants no viewing or signing access. Explicit owner mismatches and malformed legacy requests remain invalid. A manual terminal exchange has no profile check-in, so restart discovery after switching vaults.
+
 The wallet-page-only `stealthWallet` route requires a current master session for viewing-key pairing and scanning. A finalized registration must match the desktop profile. The recipient is a fresh, non-extractable RSA-OAEP private key held by the worker. A 48-bit public-key fingerprint and per-request desktop approval identify the intended recipient on a same-user IPC channel. The relay and renderer see public data or ciphertext. The worker verifies the recovered scalar against the registered viewing public key and encrypts it under the local wallet vault key using AES-GCM with account/profile AAD. The scan worker performs matching locally. Only ordinary block, registry, log and balance requests go to the configured endpoint. A copied viewing key can link past and future payments for its profile. Removing the local key cannot revoke a copy already made outside the wallet.
 
 
