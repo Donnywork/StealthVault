@@ -3580,6 +3580,8 @@ The service worker rejects `stealthWallet` messages from content scripts and che
 First-party TypeScript in the production service-worker bundle uses local-variable compaction. Function names, class names, public properties and top-level names are retained. Third-party modules go through the existing final syntax-only compaction and the same bundle-size and forbidden-code checks.
 
 
+The master-session `archiveVault` action reads the sender, nonce and hash from the selected owner’s pending submission. Both lookups must be missing after finalized nonce consumption. A changed row cancels the operation. Archiving cannot sign or broadcast. Withdrawals require an exact ERC-20 Transfer event before showing a confirmed token debit.
+
 ### StealthVault viewing access
 
 The wallet-page-only `stealthWallet` route requires a current master session for viewing-key pairing and scanning. A finalized registration must match the desktop profile. The recipient is a fresh, non-extractable RSA-OAEP private key held by the worker. A 48-bit public-key fingerprint and per-request desktop approval identify the intended recipient on a same-user IPC channel. The relay and renderer see public data or ciphertext. The worker verifies the recovered scalar against the registered viewing public key and encrypts it under the local wallet vault key using AES-GCM with account/profile AAD. The scan worker performs matching locally. Only ordinary block, registry, log and balance requests go to the configured endpoint. A copied viewing key can link past and future payments for its profile. Removing the local key cannot revoke a copy already made outside the wallet.

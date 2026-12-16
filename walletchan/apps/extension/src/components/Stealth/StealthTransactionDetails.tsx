@@ -11,6 +11,7 @@ import { activityAmount, type ActivityRecord } from "./activityModel";
 import { assetLabel, displayAmount } from "./model";
 import { Explorer, RegistryLink } from "./Explorer";
 import { receiptMessage, type CheckedReceipt } from "./receiptStatus";
+import { ArchiveVault } from "./ArchiveVault";
 import type { Wallet } from "./useStealthWallet";
 import { ETH_NATIVE_ASSET_LOGO_URL } from "@/lib/chains";
 
@@ -225,6 +226,10 @@ export function StealthTransactionDetails({
             <Text role="status" fontSize="sm">
               {receiptMessage(receipt)}
             </Text>
+          )}
+          {enabled && row.checkReceipt && row.hash && receipt?.status === "pending" &&
+            receipt.hash === row.hash && receipt.receipt === "missing" && (
+            <ArchiveVault wallet={wallet} hash={row.hash} onArchived={setReceipt} />
           )}
           {row.checkReceipt && wallet.error && (
             <Text role="alert" fontSize="sm">

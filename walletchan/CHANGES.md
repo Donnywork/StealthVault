@@ -157,6 +157,8 @@ Scan controls and recoverable pairing update `chrome/stealth/{browserScan,browse
 
 Pending transaction recovery is scoped by the verified sender. Under `apps/extension/`, `src/chrome/stealth/{vaultActions,session}.ts` preserve separate drafts and `src/components/Stealth/{AddressSend,AddressSwap,Receive,Registration,StealthDialog,useStealthWallet}` route each recovery to its address. `tests/stealth/{reviewUi,vaultRecovery}.test.ts` cover concurrent registration and private-address spending. The worker and UI contracts are documented in `_docs/{IMPLEMENTATION,SECURITY}.md`.
 
+R11 adds explicit recovery of replaced desktop submissions and ERC-20 withdrawal verification to the fork’s Stealth worker, Activity and Receive views. Updated upstream references are `_docs/IMPLEMENTATION.md`, `_docs/SECURITY.md` and `_docs/STORAGE.md`.
+
 One-block registration and private-send settlement share `chrome/stealth/receipt.ts`. Hooks in `chrome/stealth/{vaultActions,vaultFlow,sendExecution,handlers,viewingPair}.ts` and `components/Stealth/Registration.tsx` check canonical inclusion, reload current registration, and distinguish browser scan setup.
 
 ### Fresh-profile release acceptance

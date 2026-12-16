@@ -64,10 +64,12 @@ export function activityRecords(
         hash: t.hash,
         status: t.status,
         kind: kinds[t.kind],
-        title: sent && symbol !== "raw units" ? "Sent " + symbol : titles[t.kind],
+        title: t.status === "unknown" ? "Archived · outcome unknown · " + titles[t.kind]
+          : t.status === "unverified" ? "Mined · token transfer unverified"
+          : sent && symbol !== "raw units" ? "Sent " + symbol : titles[t.kind],
         from: t.from,
         recipient: t.transfer?.recipient,
-        payment: t.transfer,
+        payment: t.status === "unknown" || t.status === "unverified" ? undefined : t.transfer,
         direction: sent && !same(t.from, t.transfer?.recipient) ? "send" : undefined,
         timestamp: time(tx),
         feeWei: tx?.feeWei,

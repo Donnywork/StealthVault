@@ -265,3 +265,19 @@ test("stealth address USD totals use only its own balances and matching Sepolia 
   assert.equal(custom.holdings[0].token.balanceFormatted, "1.25");
   assert.equal(custom.holdings[0].token.symbol, "CUSTOM");
 });
+
+test("unknown and unverified withdrawals never display a successful debit", () => {
+  for (const status of ["unknown","unverified"]) {
+    const state = {
+      matches: [], pendingSends: [], withdrawals: [{
+        account:owner,kind:"withdraw",from:owner,hash:"0x" + "11".repeat(32),status,
+        transfer:{asset:USDC,amount:"100",recipient:owner},
+      }],
+    } as WalletState;
+    const [row] = activityRecords(state,[]);
+    assert.match(row.title, /outcome unknown|transfer unverified/);
+    assert.equal(row.direction, undefined);
+    assert.equal(row.payment, undefined);
+    assert.equal(row.checkReceipt, false);
+  }
+});

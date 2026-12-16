@@ -1,6 +1,7 @@
 import { Button, Text, VStack } from "@chakra-ui/react";
 import { useState, type ReactNode } from "react";
 import { Registration } from "./Registration";
+import { ArchiveVault } from "./ArchiveVault";
 import { receiptMessage, type CheckedReceipt } from "./receiptStatus";
 import { CopyValue } from "./CopyValue";
 import { EnvelopeExchange } from "./EnvelopeExchange";
@@ -83,6 +84,10 @@ export function Receive({
       }
     });
   const exchange = current && (
+    <>
+    {current.uncertainHash && (
+      <ArchiveVault hash={current.uncertainHash} wallet={wallet} onArchived={setSubmitted} />
+    )}
     <EnvelopeExchange
       key={current.id + (current.uncertainHash ?? "")}
       envelope={current.envelope}
@@ -113,11 +118,15 @@ export function Receive({
         }
       }}
     />
+    </>
   );
   return (
     <VStack align="stretch" spacing={4}>
       {!showSetup && !current && !submitted && (
         <Text color="fg.secondary">No pending approval for this account.</Text>
+      )}
+      {showSetup && registration?.status === "unknown" && !current && (
+        <Text role="status">Previous registration archived. Its outcome is unknown. Check Activity for the hash.</Text>
       )}
       {showSetup && (
         <Registration

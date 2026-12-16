@@ -9,6 +9,7 @@ import {
   parseTransaction,
   serializeTransaction,
   TransactionReceiptNotFoundError,
+  TransactionNotFoundError,
   type Hex,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
@@ -56,6 +57,7 @@ async function journal() {
     getCode: async ({ address }: { address: string }) =>
       address === ANNOUNCER ? runtime.announcer : runtime.registry,
     getTransactionCount: async () => options.nonce,
+    getTransaction: async ({ hash }: { hash: Hex }) => { throw new TransactionNotFoundError({ hash }); },
     estimateFeesPerGas: async () => ({ maxFeePerGas: 100n, maxPriorityFeePerGas: 10n }),
     estimateGas: async () => 50_000n,
     getBalance: async () => 10n ** 18n,
@@ -330,4 +332,82 @@ test("worker startup restores one registration alarm and clears it when the jour
   await new Promise<void>((resolve) => setImmediate(resolve));
   assert.equal(creates.length, 1);
   assert.equal(alarmName, undefined);
+});
+
+test("a replaced registration is archived only at finality and cannot be retried", async () => {
+  const f = await journal();
+  await assert.rejects(f.submit(), /saved transaction hash/);
+  const archive = (s = f.newSession(), hash = f.hash) => vaultAction(s, { action: "archiveVault", hash });
+  await assert.rejects(archive(), /finalized/);
+  f.options.nonce = 1;
+  await assert.rejects(archive(f.newSession(), numberToHex(0, {size:32})), /changed/);
+  const s = f.newSession();
+  const rpc = s.client();
+  s.client = () => ({
+    ...rpc, getTransaction: async () => ({hash: f.hash}),
+  } as unknown as StealthClient);
+  await assert.rejects(archive(s), /still available/);
+  f.options.receipt = "success";
+  await assert.rejects(archive(), /still available/);
+  f.options.receipt = "offline";
+  await assert.rejects(archive(), /temporarily unavailable/);
+  assert.equal(f.state().vaultDrafts.length, 1);
+  f.options.receipt = "missing";
+  f.restart();
+  assert.deepEqual(await archive(), { hash: f.hash, status: "unknown" });
+  assert.equal(walletStateView(f.newSession()).withdrawals[0].status, "unknown");
+  assert.equal(f.state().vaultDrafts.length, 0);
+  assert.deepEqual(await f.check(), { hash:f.hash, status:"unknown" });
+  await assert.rejects(archive(), /changed/);
+  await assert.rejects(f.submit(), /fresh request/);
+  await vaultAction(f.newSession(), {action:"register", metaAddress});
+  assert.equal(f.state().vaultDrafts[0].request.nonce, 1);
+  assert.deepEqual(f.posts, [f.hash]);
+});
+
+test("a receipt settling during archive wins and the sender nonce is checked for a child", async () => {
+  const f = await journal();
+  await assert.rejects(f.submit(), /saved transaction hash/);
+  f.options.nonce = 1;
+  const session = f.newSession();
+  const update = session.update;
+  session.update = async change => {
+    f.options.receipt = "success";
+    await f.check();
+    return update(change);
+  };
+  await assert.rejects(vaultAction(session, {action:"archiveVault",hash:f.hash}), /changed/);
+  assert.equal(f.state().submissions[0].status,"confirmed");
+
+  const from = privateKeyToAccount(numberToHex(2,{size:32})).address;
+  const hash = numberToHex(77n,{size:32});
+  f.state().submissions.push({ account: owner.address, from, hash, kind:"swap", status:"pending", nonce:3 });
+  const child = f.newSession();
+  const rpc = child.client();
+  child.client = () => ({
+    ...rpc, getTransactionCount: async ({address, blockTag}) => {
+      assert.equal(address, from);
+      assert.equal(blockTag, "finalized");
+      return 4;
+    },
+  });
+  f.options.receipt = "missing";
+  assert.deepEqual(await vaultAction(child,{action:"archiveVault",hash}),{hash,status:"unknown"});
+  assert.equal(f.state().submissions[0].status,"confirmed");
+});
+
+test("a mined withdrawal without the token effect retains the hash without claiming delivery", async () => {
+  const f = await journal();
+  const hash = numberToHex(77n,{size:32});
+  const from = privateKeyToAccount(numberToHex(2,{size:32})).address;
+  const transfer = {asset:numberToHex(55n,{size:20}),recipient:owner.address,amount:"4500"};
+  f.state().submissions.push({kind:"withdraw",account:owner.address,from,nonce:0,hash,transfer,status:"pending"});
+  f.options.receipt = "success";
+  const result = await vaultAction(f.newSession(),{action:"checkReceipt",hash});
+  assert.equal(result?.status,"unverified");
+  f.restart();
+  const row = walletStateView(f.newSession()).withdrawals.find(r => r.hash === hash);
+  assert.equal(row?.status,"unverified");
+  assert.deepEqual(row?.transfer, transfer);
+  assert.deepEqual(f.posts, []);
 });

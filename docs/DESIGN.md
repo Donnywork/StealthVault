@@ -1120,6 +1120,12 @@ A restrictive RPC endpoint can require thousands of ten-block reads for a seven-
 
 For a desktop account with the Sepolia network enabled, the wallet reads the public ETH balance and pinned test USDC balance at the same block through the user’s configured endpoint. Home uses those quantities in the public asset rows and adds each discovered private address once to the displayed Sepolia totals. The public rows can still be shown when the portfolio index has no testnet coverage. A failed public read leaves private-only amounts explicitly labeled. Test ETH and test USDC have a displayed fiat value of zero.
 
+### Recover a desktop submission and verify delivery
+
+Registration, transfers from private addresses, swap approvals and swaps keep a durable sender and nonce. The user can archive a missing transaction after its sender’s finalized nonce has advanced and both hash lookups return no result. The wallet keeps the nonce claim and hash in Activity with an unknown outcome and clears only the corresponding recovery request. A concurrent receipt that settles first takes precedence.
+
+For a token withdrawal the wallet also checks the canonical receipt for a matching Transfer event from the reviewed token, sender, recipient and exact amount. A successful call without that event is marked unverified and never displayed as a confirmed debit.
+
 ### Recover a private payment after nonce replacement
 
 For a replaced transaction, the wallet requires a finalized Sepolia transaction count above the saved nonce and both the transaction and receipt lookups must report the original hash missing.
