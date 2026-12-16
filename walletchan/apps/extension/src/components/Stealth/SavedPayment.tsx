@@ -43,13 +43,19 @@ export function SavedPayment({
   useEffect(() => () => delivery.current?.abort(), [item.id]);
   const grouped = offline && !separateApprovals && !terminalMode && !item.transferData && ["ETH", "USDC"].includes(assetLabel(item.asset))
     && supportsDesktopAccess();
-  const [archive, setArchive] = useState<{ hash: string; reason: "replaced" | "unverified" }>();
+  const [choice, setChoice] = useState<{
+    id: string; hash: string; reason: "replaced" | "unverified" | "interrupted";
+  }>();
+  const last = item.steps.filter(step => step.hash).at(-1);
+  const archive = item.status === "pending" && choice?.id === item.id && last?.hash === choice.hash
+    ? choice : undefined;
   const [editingFee, setEditingFee] = useState(false);
   const { request, next, reverted, submitting, watching, submit, dismiss, discard } = useSavedPayment(
     item,
     wallet,
     editable,
     onExit,
+    !!archive,
   );
   const review = item.status === "review";
   const confirmed = item.status === "confirmed";
@@ -137,56 +143,73 @@ export function SavedPayment({
         )
       }
       progress={
-        request && next && request.index === item.steps.indexOf(next) ? (
-          <EnvelopeExchange
-            key={request.envelope}
-            envelope={request.envelope}
-            busy={busy}
-            instruction={`Step ${request.index + 1} of ${item.steps.length} · ${paymentStepLabel(next.label)}. In StealthVault, choose sign, review the payment, and paste the signed response here.`}
-            submitLabel="Submit signed transaction"
-            submit={(response) => void submit(response)}
-          />
-        ) : item.status === "pending" || status ? (
-          <VStack role="status" spacing={1} align="stretch">
-            {status && (
-              <Text fontSize="sm" fontWeight="600">
-                {status}
-              </Text>
-            )}
-            {!publishing && !submitting && next?.status === "pending" && next.hash && (
-              archive?.hash === next.hash ? <>
-                <Text fontSize="sm">Earlier transfers may have succeeded. Check all hashes before paying again.
-                  Archiving keeps the record in Activity and never sends another transaction.</Text>
-                <Button variant="secondary" isDisabled={busy} onClick={() => void wallet.run(async () => {
-                  await wallet.call("archiveSend", { id: item.id, ...archive });
-                  onExit();
-                })}>{archive.reason === "replaced" ? "Verify nonce and archive" : "Verify finalized receipt and archive"}</Button>
-                <Button variant="ghost" onClick={() => setArchive(undefined)}>Keep checking</Button>
-              </> : <>
-                <Button variant="link" onClick={() => setArchive({ hash: next.hash!, reason: "replaced" })}>
-                  Was this transaction replaced?
-                </Button>
-                {(item.atomic || item.steps.indexOf(next) > 0) &&
-                  <Button variant="link" onClick={() => setArchive({ hash: next.hash!, reason: "unverified" })}>
-                    Missing transfer or announcement event?
-                  </Button>}
-              </>
-            )}
+        archive ? (
+          <VStack spacing={2} align="stretch">
+            <Text fontSize="sm">
+              Some transfers may have succeeded. Check each hash before paying again.
+              Archiving keeps the results in Activity. It cannot undo transfers or cancel signed transactions.
+            </Text>
+            <Button variant="secondary" isDisabled={busy} onClick={() => void wallet.run(async () => {
+              await wallet.call("archiveSend", archive);
+              onExit();
+            })}>
+              {archive.reason === "replaced" ? "Verify nonce and archive"
+                : archive.reason === "unverified" ? "Verify finalized receipt and archive" : "Verify all steps and archive"}
+            </Button>
+            <Button variant="ghost" isDisabled={busy} onClick={() => setChoice(undefined)}>Keep checking</Button>
+          </VStack>
+        ) : request || status || item.status === "pending" ? (
+          <VStack spacing={1} align="stretch">
+            {request && next && request.index === item.steps.indexOf(next) ? (
+              <EnvelopeExchange
+                key={request.envelope}
+                envelope={request.envelope}
+                busy={busy}
+                instruction={`Step ${request.index + 1} of ${item.steps.length} · ${paymentStepLabel(next.label)}. In StealthVault, choose sign, review the payment, and paste the signed response here.`}
+                submitLabel="Submit signed transaction"
+                submit={(response) => void submit(response)}
+              />
+            ) : status && <Text role="status" fontSize="sm" fontWeight="600">{status}</Text>}
             {watching && (
               <Text fontSize="xs" color="fg.secondary">
                 Checking the receipt automatically while this screen is open.
               </Text>
             )}
-            {!publishing && !submitting && !watching && !reverted && item.status === "pending" && (
-              <Text fontSize="xs" color="fg.secondary">
-                Resume payment checks the saved hash and continues the remaining steps.
-              </Text>
+            {!publishing && !submitting && item.status === "pending" && last?.hash && (
+              <>
+                {reverted && <Text fontSize="sm">Retry is available once Sepolia finalizes the revert.</Text>}
+                {!request && !watching && !reverted && (
+                  <Text fontSize="xs" color="fg.secondary">
+                    Resume payment checks the saved hash and continues the remaining steps.
+                  </Text>
+                )}
+                {next?.status === "pending" && (
+                  <>
+                    <Button variant="link" isDisabled={busy}
+                      onClick={() => setChoice({ id: item.id, hash: last.hash!, reason: "replaced" })}>
+                      Was this transaction replaced?
+                    </Button>
+                    {(item.atomic || item.steps.indexOf(next) > 0) && (
+                      <Button variant="link" isDisabled={busy}
+                        onClick={() => setChoice({ id: item.id, hash: last.hash!, reason: "unverified" })}>
+                        Missing transfer or announcement event?
+                      </Button>
+                    )}
+                  </>
+                )}
+                {(reverted || item.steps.some(step => step.status === "confirmed")) && (
+                  <Button variant="link" isDisabled={busy}
+                    onClick={() => setChoice({ id: item.id, hash: last.hash!, reason: "interrupted" })}>
+                    {reverted ? "Stop after a revert" : "Check an earlier receipt"}
+                  </Button>
+                )}
+              </>
             )}
           </VStack>
         ) : undefined
       }
       confirmAction={
-        publishing ? <Text role="status">Payment approved. Sending each step and checking its receipt…</Text>
+        archive ? null : publishing ? <Text role="status">Payment approved. Sending each step and checking its receipt…</Text>
         : desktopReview ? (
           <VStack align="stretch" spacing={2}>
             <DesktopVaultAction

@@ -103,7 +103,7 @@ export function walletStateView(session: StealthSession) {
     matches,
     recoverableSend: disconnected ? publicSend(disconnected) : undefined,
     archivedSends: state.archivedSends?.filter(s => sender && s.account === address)
-      .map(s => ({ ...publicSend(s), unverified: s.unverified })),
+      .map(s => ({ ...publicSend(s), unverified: s.unverified, outcomes: s.outcomes })),
     pendingSends: state.pendingSends.filter((s) => s.accountId === account.id).map(publicSend),
     withdrawals: state.submissions.filter(sameOwner),
     pendingVaults,

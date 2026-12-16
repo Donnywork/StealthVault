@@ -64,8 +64,61 @@ export function missingPaymentEvent(s: PreparedSend, index: number, receipt: Tra
   }
 }
 
+export async function readPaymentReceipt(client: StealthClient, hash: Hex) {
+  return client.getTransactionReceipt({ hash }).catch(error => {
+    if (!(error instanceof TransactionReceiptNotFoundError)) throw error;
+    return null;
+  });
+}
+
+function confirmStep(send: PreparedSend, index: number, receipt: TransactionReceipt) {
+  const missing = missingPaymentEvent(send, index, receipt);
+  if (missing) throw Error(missing === "transfer"
+    ? "Mined token call did not emit the reviewed Transfer. Check the saved hash before archiving."
+    : "Mined call is missing its ERC-5564 announcement. Check the saved hash before archiving.");
+  const step = send.steps[index];
+  if (step.status === "confirmed" && step.blockNumber === receipt.blockNumber.toString()) return false;
+  step.status = "confirmed";
+  step.blockNumber = receipt.blockNumber.toString();
+  if (index === send.steps.length - 1) send.status = "confirmed";
+  return true;
+}
+
+// A reorganization can turn an included revert into a successful payment.
+// Verify it again even when applying a previously prepared desktop reply.
+async function originalSucceeded(
+  client: StealthClient, send: PreparedSend, index: number, receipt: TransactionReceipt, save: Effects["save"],
+) {
+  assertPaymentReceipt(send, index, receipt);
+  const result = await checkMinedReceipt(client, receipt, "finalized");
+  const step = send.steps[index];
+  const attempts = step.attempts!;
+  const attempt = attempts.at(-1)!;
+  const base = BigInt(send.maximumFees) - BigInt(attempt.fee);
+  if (result.status === "confirmed") {
+    confirmStep(send, index, receipt);
+    // Remove only the superseded failure. Earlier attempts still cost gas.
+    send.maximumFees = base.toString();
+    attempts.pop();
+    if (!attempts.length) delete step.attempts;
+    await save(send);
+    return true;
+  }
+  if (result.status !== "reverted")
+    throw Error("Wait for the original transaction to finalize before retrying.");
+  const fee = receipt.gasUsed * receipt.effectiveGasPrice;
+  if (fee.toString() !== attempt.fee) {
+    send.maximumFees = (base + fee).toString();
+    attempt.fee = fee.toString();
+    assertSend(send);
+    await save(send);
+    throw Error("The finalized fee changed. Review the new total before retrying.");
+  }
+  return false;
+}
+
 /** Journal the signed hash and nonce before dispatch. A recovered missing transaction is
- * re-created with identical bytes. A new nonce is allocated only after a mined revert. */
+ * re-created with identical bytes. A retry can use a new nonce only after a finalized revert. */
 export async function runSend(client: StealthClient, draft: PreparedSend, effects: Effects) {
   const send = structuredClone(draft);
   assertSend(send);
@@ -81,14 +134,16 @@ export async function runSend(client: StealthClient, draft: PreparedSend, effect
   for (const [i, step] of send.steps.entries()) {
     const call = calls[i];
     let receipt: TransactionReceipt | null = null;
-    if (step.hash && step.status !== "reverted") {
-      receipt = await client.getTransactionReceipt({ hash: step.hash }).catch((error) => {
-        if (!(error instanceof TransactionReceiptNotFoundError)) throw error;
-        return null;
-      });
-      if (!receipt && step.status === "confirmed")
-        throw Error("A prior receipt disappeared. Verify the saved transaction before continuing");
+    const retry = step.status === "reverted";
+    if (step.hash) {
+      receipt = await readPaymentReceipt(client, step.hash);
+      if (!receipt && (retry || step.status === "confirmed"))
+        throw Error("A prior receipt disappeared. Check all steps before archiving this payment.");
       if (!receipt && effects.pollPendingReceipt && step.status === "pending") return send;
+      if (retry && receipt) {
+        if (await originalSucceeded(client, send, i, receipt, effects.save)) return send;
+        receipt = null;
+      }
     }
     if (!receipt) {
       let seen = false;
@@ -110,6 +165,8 @@ export async function runSend(client: StealthClient, draft: PreparedSend, effect
           address: send.account,
           blockTag: "pending",
         });
+        if (retry && (!Number.isSafeInteger(pending) || pending <= step.nonce!))
+          throw Error("The Sepolia nonce has not advanced past the reverted transaction.");
         const recovering = step.status === "pending";
         if (recovering && pending > step.nonce!)
           throw Error("A transaction consumed the saved nonce. Check its hash before resuming");
@@ -170,6 +227,8 @@ export async function runSend(client: StealthClient, draft: PreparedSend, effect
       return send;
     }
     if (outcome.status === "reverted") {
+      if (step.status === "confirmed")
+        throw Error("An earlier step now shows a revert. Check all steps before archiving this payment.");
       const fee = receipt.gasUsed * receipt.effectiveGasPrice;
       step.attempts = [...(step.attempts ?? []), { hash: step.hash!, fee: fee.toString() }];
       send.maximumFees = (BigInt(send.maximumFees) + fee).toString();
@@ -177,15 +236,7 @@ export async function runSend(client: StealthClient, draft: PreparedSend, effect
       await effects.save(send);
       return send;
     }
-    const missing = missingPaymentEvent(send, i, receipt);
-    if (missing) throw Error(missing === "transfer"
-      ? "Mined token call did not emit the reviewed Transfer. Check the saved hash before archiving."
-      : "Mined call is missing its ERC-5564 announcement. Check the saved hash before archiving.");
-    if (step.status === "confirmed" && step.blockNumber === receipt.blockNumber.toString()) continue;
-    step.status = "confirmed";
-    step.blockNumber = receipt.blockNumber.toString();
-    if (i === send.steps.length - 1) send.status = "confirmed";
-    await effects.save(send);
+    if (confirmStep(send, i, receipt)) await effects.save(send);
   }
   return send;
 }

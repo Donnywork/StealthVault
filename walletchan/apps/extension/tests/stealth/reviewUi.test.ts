@@ -423,6 +423,7 @@ test("re-added payers reconnect explicitly and all private senders can inspect a
   }));
   assert.match(review, /Missing transfer or announcement event/);
   assert.match(review, /Was this transaction replaced/);
+  assert.match(review, /Check an earlier receipt/);
   state.pendingSends = [];
   state.archivedSends = [{ ...item, unverified: { event: "announcement", blockNumber: "154", blockHash: "0xaa" } }];
   const rows = activityRecords(state, []);
@@ -431,4 +432,25 @@ test("re-added payers reconnect explicitly and all private senders can inspect a
   assert.equal(rows[1].payment, undefined);
   delete state.archivedSends[0].unverified;
   assert.match(activityRecords(state, [])[1].title, /outcome unknown/);
+  state.archivedSends[0].outcomes = ["unknown", "confirmed"];
+  assert.deepEqual(activityRecords(state, []).map(row => [row.hash, row.status]),
+    [[previous, "unknown"], [latest, "confirmed"]]);
+
+  const failed: SendPreview = { ...item, steps: [item.steps[0], { ...item.steps[1], status: "reverted" }] };
+  const show = (payment: SendPreview) => render(createElement(SavedPayment, {
+    wallet, item: payment, editable: false, sender: null, onExit() {}, onRevised() {}, onNetwork() {},
+  }));
+  const retry = show(failed);
+  assert.match(retry, /Stop after a revert/);
+  assert.match(retry, /Retry reverted step/);
+  assert.match(retry, /finalizes the revert/);
+  assert.doesNotMatch(retry, /Was this transaction replaced/);
+  const interrupted = show({ ...item, steps: [item.steps[0], { ...item.steps[1], hash: undefined, status: "ready" }] });
+  assert.match(interrupted, /Check an earlier receipt/);
+  assert.doesNotMatch(interrupted, /Retry reverted step/);
+  state.archivedSends = [{ ...failed, outcomes: ["confirmed", "reverted"] }];
+  const stopped = activityRecords(state, []);
+  assert.equal(stopped[1].status, "reverted");
+  assert.equal(stopped[1].payment, undefined);
+  assert.match(stopped[1].title, /Archived · reverted/);
 });

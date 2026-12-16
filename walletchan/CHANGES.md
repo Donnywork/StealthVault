@@ -217,3 +217,7 @@ Under `apps/extension/`, `.eslintrc.cjs` enables Node globals for scripts and na
 ### 2026-12-14 · Verify release provenance and historical Chrome upgrades
 
 The release wallet takes its version from the desktop release manifest or an explicit build version. CI checks the source revision, rebuilds the ZIP and compares hashes on the same runner. Chromium loads the checksum-pinned 0.1.0 and 0.1.1 assets in disposable profiles. Only 0.1.1 has the stable Chrome ID for an in-place update. Updated upstream files include `apps/extension/scripts/stealthvault-release.py`, `apps/extension/scripts/stealthvault-pairing-smoke.mjs`, `apps/extension/vite.config.ts`, `_docs/DEVELOPMENT.md`. The main UI build wraps CommonJS modules consistently to keep chunk hashes stable.
+
+### 2026-12-15 · Reconcile private payment attempts before retry or archive
+
+Private Send checks finalized receipts before a retry and allows users to resolve an interrupted payment without losing later transaction hashes. Fork-owned changes live under `apps/extension/src/chrome/stealth/`, `apps/extension/src/components/Stealth/` and `apps/extension/tests/stealth/`. Updated upstream files are `_docs/IMPLEMENTATION.md`, `_docs/SECURITY.md`, `_docs/STORAGE.md` and `_docs/TX_CONFIRMATION.md`.
