@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.2.1](https://github.com/Donnywork/StealthVault/compare/vault-v0.2.0...vault-v0.2.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **vault:** recheck limits and show each private payment step ([49aa4d1](https://github.com/Donnywork/StealthVault/commit/49aa4d1cef6bf47363ffb67e5e1938f4ab376fba))
+* **vault:** verify desktop backups and preserve their destination ([722468f](https://github.com/Donnywork/StealthVault/commit/722468fa816b23967d0098451a8b9de4f1e054f3))
+* **wallet:** migrate pending desktop scans and track receiving profiles ([54235ea](https://github.com/Donnywork/StealthVault/commit/54235ea2f851aec6e753c19df6664b636a0b7da5))
+* **wallet:** migrate pending scans and track receiving profiles ([98a048a](https://github.com/Donnywork/StealthVault/commit/98a048a15b52b1947e96716c779e5d88360ee99c))
+* **wallet:** recheck payment outcomes before retrying or archiving ([71bf6b2](https://github.com/Donnywork/StealthVault/commit/71bf6b2054ee680ebc8f24d667896746ef832e09))
+* **wallet:** recheck private payments before retry and archive ([63b84c9](https://github.com/Donnywork/StealthVault/commit/63b84c9792b03531cacc51957aba3a0e32c85477))
+* **wallet:** recover interrupted private payments by sender ([ad2812a](https://github.com/Donnywork/StealthVault/commit/ad2812adcec089a7a35d2b75908218f7116b1751))
+* **wallet:** resolve replaced requests and verify token withdrawals ([be7dacc](https://github.com/Donnywork/StealthVault/commit/be7daccb9d42afa11cd5fa195c91e045ed77fcbd))
+
 ## [0.2.0](https://github.com/Donnywork/StealthVault/compare/vault-v0.1.1...vault-v0.2.0) (2026-12-15)
 
 
