@@ -53,6 +53,7 @@ P10 clean-install follow-up covers direct desktop onboarding, native permission 
 | P10-HOME ✓ | Use the selected Sepolia RPC for desktop account balances and combine public and private holdings on the wallet home screen. | `walletchan/`, design and user guides |
 | P10-SCAN ✓ | Pace narrow event queries, share the provider cooldown, and resume without discarding scan progress. | `walletchan/`, release acceptance and user guides |
 | P10-PAY ✓ | One local approval for an exact Sepolia private ETH or USDC payment, including recipient fee funding and maximum total network fees. The wallet submits and verifies the steps in order. | `vault/`, `walletchan/`, protocol fixtures and user guides |
+| R8 ✓ | Cancel queued payments on safety limit changes, show warnings and signing details for every step, and offer separate approvals in terminal sessions. | `vault/`, design |
 
 Acceptance for every P task: component checks pass; behaviour matches the
 DESIGN section named in the task; new behaviour has tests; DESIGN updated if

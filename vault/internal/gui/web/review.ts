@@ -100,8 +100,10 @@ export class Review {
     text("approve", send ? "Send…" : yes)
     text("reject", send ? "Don’t send" : no)
     text("review-source", r.browser ? "From your browser wallet" : "Pasted request")
-    text("review", r.transfer || r.viewing || r.kind === "accounts" ? "" : r.review)
-    show("review", !r.transfer && !r.viewing && r.kind !== "accounts")
+    // The payment summary covers the bundle. Its full review includes each signing hash and fee calculation.
+    const fullReview = r.kind === "payment" || (!r.transfer && !r.viewing && r.kind !== "accounts")
+    text("review", fullReview ? r.review : "")
+    show("review", fullReview)
     const details = el<HTMLDetailsElement>("all-details")
     const sharing = r.kind === "accounts"
     show("share-review", sharing)

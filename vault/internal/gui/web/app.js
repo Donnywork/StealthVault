@@ -638,8 +638,9 @@
       text("approve", send ? "Send\u2026" : yes);
       text("reject", send ? "Don\u2019t send" : no);
       text("review-source", r.browser ? "From your browser wallet" : "Pasted request");
-      text("review", r.transfer || r.viewing || r.kind === "accounts" ? "" : r.review);
-      show("review", !r.transfer && !r.viewing && r.kind !== "accounts");
+      const fullReview = r.kind === "payment" || !r.transfer && !r.viewing && r.kind !== "accounts";
+      text("review", fullReview ? r.review : "");
+      show("review", fullReview);
       const details = el("all-details");
       const sharing = r.kind === "accounts";
       show("share-review", sharing);

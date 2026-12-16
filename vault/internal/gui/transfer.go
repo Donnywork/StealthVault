@@ -16,6 +16,8 @@ func groupNumber(s string) string {
 	return s
 }
 
+const ownedDestinationWarning = "Sending to your own vault account publicly links this private payment to it."
+
 func desktopTransfer(r signer.Review) *Transfer {
 	t := &Transfer{Amount: r.Summary(), From: r.From.Hex(), To: r.To.Hex(), Contract: r.DataLen != 0,
 		Fee: signer.FormatUnits(r.MaxNetworkFee, 18) + " ETH", Total: signer.FormatUnits(r.MaxTotalCost, 18) + " ETH"}
@@ -23,7 +25,7 @@ func desktopTransfer(r signer.Review) *Transfer {
 		t.Operation = append(t.Operation, ReviewDetail{Label: strings.TrimSuffix(label, ":"), Value: value})
 	})
 	if r.OwnedDestination {
-		t.Warnings = append(t.Warnings, "Sending to your own vault account publicly links this private payment to it.")
+		t.Warnings = append(t.Warnings, ownedDestinationWarning)
 	}
 	for _, w := range r.Warnings {
 		if strings.HasPrefix(w, "gas limit ") {
@@ -57,7 +59,8 @@ func desktopTransfer(r signer.Review) *Transfer {
 	return t
 }
 
-func desktopPayment(r signer.Review) *Transfer {
+func desktopPayment(steps []signer.Review) *Transfer {
+	r := steps[0]
 	p := r.Payment
 	fee := signer.FormatUnits(p.Fees, 18) + " ETH"
 	total := signer.FormatUnits(new(big.Int).Add(p.Funding, p.Fees), 18) + " ETH"
@@ -71,6 +74,15 @@ func desktopPayment(r signer.Review) *Transfer {
 	if r.Owner != nil {
 		t.Technical = append(t.Technical, ReviewDetail{"From a private address of", r.Owner.Hex(), ""})
 	}
-	t.Warnings = []string{"The network processes this payment in separate steps. If one fails, earlier transfers can still have gone through."}
+	// Every step pays or announces the same recipient.
+	if r.OwnedDestination {
+		t.Warnings = append(t.Warnings, ownedDestinationWarning)
+	}
+	for i, step := range steps {
+		for _, warning := range step.Warnings {
+			t.Warnings = append(t.Warnings, fmt.Sprintf("Step %d · %s", i+1, warning))
+		}
+	}
+	t.Warnings = append(t.Warnings, "The network processes this payment in separate steps. If one fails, earlier transfers can still have gone through.")
 	return t
 }

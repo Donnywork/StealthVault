@@ -313,7 +313,7 @@ func (a *API) queueBrowser(ctx context.Context, h nmhost.Header, body []byte) (*
 			return nil, browserError(h.ID, err)
 		}
 		p = &pending{payment: group, request: requestOf("payment", group)}
-		p.request.Transfer = desktopPayment(group.First())
+		p.request.Transfer = desktopPayment(group.Reviews())
 	case "pairViewingKey":
 		var err error
 		p, err = a.viewingRequest(h)

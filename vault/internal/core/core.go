@@ -164,6 +164,9 @@ func (p *Pending) Sign() (*envelope.Response, error) {
 	if !p.approved {
 		return nil, ErrNotApproved
 	}
+	if !p.Prepared.Review.Limits.Equal(p.vault.Limits()) {
+		return nil, fmt.Errorf("%w: fee safety limits changed. Review the transaction again", ErrRejected)
+	}
 	var key *ecdsa.PrivateKey
 	var err error
 	if p.Prepared.Stealth != nil {

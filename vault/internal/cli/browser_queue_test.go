@@ -13,6 +13,25 @@ import (
 	"github.com/Donnywork/localvault/internal/signer"
 )
 
+func TestBrowserQueueOffersSeparatePaymentApprovals(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		q := browserQueue{}
+		req := []byte(`{"v":1,"id":"pay","method":"signPrivatePayment","params":{}}`)
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		done := make(chan []byte, 1)
+		go func() { done <- q.handle(ctx, req) }()
+		synctest.Wait()
+		if len(q.pending) != 0 || len(done) != 1 {
+			t.Fatal("desktop-only payment entered the terminal review queue")
+		}
+		resp, err := envelope.ParseResponse(<-done)
+		if err != nil || resp.ID != "pay" || resp.Error == nil || resp.Error.Code != "invalid" || resp.Error.Message != "unsupported native request method" {
+			t.Fatal("wallet cannot offer separate approvals", resp, err)
+		}
+	})
+}
+
 func TestBrowserQueueCancellationAndLimit(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		q := browserQueue{}
