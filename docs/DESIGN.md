@@ -619,7 +619,9 @@ Go) depending on `CGO_ENABLED`.
   history is cleared.
 - `inspect` without `-vault` uses built-in limits even if `SVAULT_FILE` is
   set.
-- Personal-message signatures are not recorded.
+- A signed transaction is saved to the encrypted history before delivery.
+  Personal-message signatures are available only in the current session.
+  A backup cannot restore a personal-message signature.
 - The approval code is anti-paste, not a secret (≈ 2.3×10⁵ combinations;
   slight modulo bias, 256 mod 22).
 - Passwords are Go strings and cannot be reliably wiped; key wiping is best

@@ -5,7 +5,7 @@ weight: 30
 ---
 
 One `.lvault` file (mode `0600`, at most 128 MiB) holds accounts, stealth
-profiles, fee limits and full history. The normative byte layout, with a test
+profiles, fee limits and transaction history. The normative byte layout, with a test
 vector, is
 [`vault/docs/VAULT_FORMAT.md`](https://github.com/Donnywork/StealthVault/blob/main/vault/docs/VAULT_FORMAT.md).
 
