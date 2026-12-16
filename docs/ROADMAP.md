@@ -100,3 +100,4 @@ Each item has a separate branch and review. A check mark records implementation.
 - [x] **R6 Verify release provenance and historical Chrome upgrades.**
 - [x] **R7 Align the product guides, names and roadmap with current behaviour.**
 - [x] **R13 Correct the recovery guides and remove duplicate draft release notes.**
+- [x] **R15 Automate verified Sepolia prereleases and website PRs.** (`.github/`, release configuration, release and packaging guides)

@@ -7,8 +7,8 @@
   "prerelease": true,
   "bump-minor-pre-major": false,
   "bump-patch-for-minor-pre-major": false,
-  "pull-request-header": "## Summary\n\nPrepare the next StealthVault desktop and Chrome release. Merging this proposal creates the version tag and starts the platform builds for a draft release.\n\n## What changed\n",
-  "pull-request-footer": "## Verification\n\nAfter merging, check the desktop and Chrome jobs in the Release workflow and verify the packaged files before publishing.\n\n## Review notes\n\nUse Create a merge commit. Attach the verified assets and checksums to the draft before publishing.",
+  "pull-request-header": "## Summary\n\nPrepare the next StealthVault desktop and Chrome release. Merging this PR starts the platform builds and automatically publishes the verified Sepolia prerelease.\n\n## What changed\n",
+  "pull-request-footer": "## Verification\n\nReview this version and its changes before merging. Release CI checks the packages and uploaded checksums before publishing.\n\n## Review notes\n\nUse Create a merge commit. Publication locks the tag and assets. Review the follow-up website PR for upgrade instructions.",
   "packages": {
     ".": {
       "component": "vault"

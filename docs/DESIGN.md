@@ -1159,3 +1159,9 @@ A repeated announcement refreshes the address’s balances without duplicating t
 ### Verify release provenance and historical Chrome upgrades
 
 The release wallet takes its version from the desktop release manifest or an explicit build version. CI checks the source revision, rebuilds the ZIP and compares hashes on the same runner. Chromium loads the checksum-pinned 0.1.0 and 0.1.1 assets in disposable profiles. Of these two releases, only 0.1.1 has the stable Chrome ID for an in-place update.
+
+### Publish Sepolia prereleases
+
+The release PR merge authorizes the matching testnet release. Release Please creates a tagged draft. The Release workflow waits for the desktop matrix and Chrome job, then consumes only artifacts from that run. The release commit, manifest version, tag and prerelease target must agree. The publisher verifies the platform checksums, wallet identity and source notice, and uploads five packages and one combined checksum list. It verifies the complete set of remote digests before publishing. A retry preserves identical uploads and stops on unexpected or conflicting files.
+
+A separate job proposes the website update using the published date and verified hashes. The maintainer merges that PR. Production releases remain drafts for signing and explicit approval.
