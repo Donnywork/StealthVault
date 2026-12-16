@@ -29,7 +29,7 @@ In **Settings → Appearance**, choose **Match this computer**, **Light**, or **
 
 ## Connect a new Chrome wallet
 
-For a new 0.1.1 installation, choose the **Chrome Extension** ZIP and load its extracted folder in Chrome. Unlock the matching desktop app. Choose **Connect StealthVault desktop** on the Chrome welcome screen. Choose **Get addresses from desktop vault** and allow the intended accounts on the desktop. Select one address and create the password for the browser wallet. The wallet opens on Ethereum Sepolia.
+For a new installation, choose the **Chrome Extension** ZIP and load its extracted folder in Chrome. Unlock the matching desktop app. Choose **Connect StealthVault desktop** on the Chrome welcome screen. Choose **Get addresses from desktop vault** and allow the intended accounts on the desktop. Select one address and create the password for the browser wallet. The wallet opens on Ethereum Sepolia.
 
 For a stable-ID release wallet, close Chrome and update the files in its original unpacked folder. A 0.1.0 wallet with a folder-based ID has separate browser storage. Keep that installation and its backup while connecting your desktop accounts to the release wallet in a new Chrome profile. If the computer is paired to an earlier wallet, choose **Browser wallet → Set up again → Connect release wallet** and select the accounts to share.
 
@@ -51,7 +51,7 @@ For private receiving, choose **Private: Off → Turn on private receiving** on 
 
 ## Connect Chrome to the desktop vault
 
-1. Unlock StealthVault. **Browser wallet** starts On and registers the running app with Chrome when it has a saved or built-in wallet ID. The regular 0.1.1 release wallet has a built-in ID. Click the status button at the top (or **Settings → Browser wallet**) to see the switch, last check-in and shared accounts.
+1. Unlock StealthVault. **Browser wallet** starts On and registers the running app with Chrome when it has a saved or built-in wallet ID. The release wallet has a built-in ID. Click the status button at the top (or **Settings → Browser wallet**) to see the switch, last check-in and shared accounts.
 2. In StealthVault Wallet, choose **Get addresses from desktop vault**. Allow Chrome’s native messaging permission if prompted. In StealthVault, choose **Review**, tick the accounts you want to share and choose **Allow**. Select and add one of those addresses in Chrome. **Not now** shares nothing. Choose **Ask StealthVault again** when ready.
 3. After you add the account, Chrome checks in every 30 seconds, including when the wallet tab is closed. **Browser wallet: On** means the desktop heard from it recently. **Open Chrome** appears after about a minute without contact. Open Chrome again to resume check-ins. **Browser sharing: On** on an account card means you allowed the wallet to see its address. If its balance is missing, the card tells you to open the wallet, add the account, or wait for its Sepolia balance based on Chrome’s latest account list.
 4. To change the selection later, click the top status button and change the ticks under **Accounts it can see**. New accounts start unshared. Turning the switch Off prevents browser requests immediately. The switch and your selection are remembered on this computer after locking and restarting. Locking closes the listener. Every payment still needs your approval in StealthVault.
