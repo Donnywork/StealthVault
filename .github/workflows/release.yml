@@ -1,6 +1,13 @@
 name: Release
 
 on:
+  pull_request:
+    paths:
+      - '.github/release/**'
+      - '.github/workflows/release.yml'
+      - '.github/workflows/vault.yml'
+      - '.github/workflows/extension.yml'
+      - 'release-please-config.json'
   push:
     branches: [main]
     paths:
@@ -13,6 +20,7 @@ on:
       - '!vault/docs/**'
       - '!**/*.md'
       - '!**/*.mdx'
+      - '.github/release/**'
       - '.github/workflows/release.yml'
       - '.github/workflows/vault.yml'
       - '.github/workflows/extension.yml'
@@ -24,9 +32,20 @@ permissions:
   contents: read
 
 jobs:
+  test:
+    name: Test release automation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node --test .github/release/*.test.cjs
+
   propose:
+    needs: test
     name: Prepare release
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency:
       group: release-please-main
@@ -59,3 +78,64 @@ jobs:
     with:
       release_version: ${{ needs.propose.outputs.version }}
       release_sha: ${{ needs.propose.outputs.sha }}
+
+  publish:
+    name: Publish Sepolia prerelease
+    needs: [propose, desktop, chrome]
+    if: github.ref == 'refs/heads/main' && needs.propose.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      site: ${{ steps.publish.outputs.result }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/candidates
+          digest-mismatch: error
+      - name: Verify packages and publish the matching prerelease
+        id: publish
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          RELEASE_SHA: ${{ needs.propose.outputs.sha }}
+          RELEASE_VERSION: ${{ needs.propose.outputs.version }}
+        with:
+          script: |
+            const { collect, publish } = require("./.github/release/publish.cjs");
+            const config = require("./release-please-config.json");
+            if (config.prerelease !== true) {
+              core.info("Production draft requires maintainer signing and approval.");
+              return null;
+            }
+            const { RELEASE_SHA: sha, RELEASE_VERSION: version, RUNNER_TEMP } = process.env;
+            if (!config.draft || sha !== context.sha || version !== require("./.release-please-manifest.json")["."]) {
+              throw new Error("The draft must match this main commit and its release manifest");
+            }
+            const files = collect(RUNNER_TEMP + "/candidates", version, sha);
+            return await publish(github, context.repo, version, sha, files);
+
+  website:
+    name: Propose website update
+    needs: publish
+    if: needs.publish.outputs.site && needs.publish.outputs.site != 'null'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          SITE_RELEASE: ${{ needs.publish.outputs.site }}
+        with:
+          script: |
+            const { propose } = require("./.github/release/website.cjs");
+            await propose(github, context.repo, JSON.parse(process.env.SITE_RELEASE));

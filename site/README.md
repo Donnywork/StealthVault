@@ -43,6 +43,10 @@ If your terminal is already in `site/`, use `make -C .. site-dev` to preview or 
 
 The Download page links to the tagged GitHub release. Its channel title identifies whether the download is a testnet prerelease or a signed production release.
 
+For a Sepolia prerelease, the Release workflow opens a website PR after publication. Review the version and links on Download and Project status, add any migration instructions to the release note and check its five entries against the published `SHA256SUMS`. Run `make site` at the repository root. Merge with **Create a merge commit** to deploy through Pages. If opening the PR failed, rerun the website job. It reuses the version branch and skips an existing PR.
+
+For production releases or a manual update, follow these steps.
+
 1. Publish the desktop packages and companion Chrome ZIP on the tagged GitHub release. To reproduce the ZIP locally, check out the tag and run `pnpm install --frozen-lockfile` and `SVAULT_VERSION=X.Y.Z pnpm zip` in `walletchan/`, using the tag’s version. Check the manifest version and packaged source notice, and include the ZIP’s SHA-256 in the shared `SHA256SUMS`. Link the ready-to-load ZIP from the Download page. For testnet prereleases, mark the release as a prerelease and state the signing status of the packages and checksum list. For production releases, follow the [signing guide](../vault/docs/PACKAGING.md#sign-a-production-release).
 2. From `site/`, generate the release note with `hugo new content release/vault-X.Y.Z.md`, using the numeric version in place of `X.Y.Z`. The archetype creates a draft with the matching tag. Add the changes and upgrade steps, replace the checksum placeholder with the exact published lines, then set `draft: false`.
 3. In `data/download/stealthvault.yaml`, set the version, tag and channel title for that release and set `published: true`. Update the Download and Project status pages. Run `make -C .. site` and check the asset links and checksums against the published files before merging.

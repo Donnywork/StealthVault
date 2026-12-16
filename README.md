@@ -47,8 +47,10 @@ For a generic WalletChan fix, start a branch from upstream `master` in a checkou
 
 Release Please proposes one version for the desktop packages and Chrome ZIP. A fix or performance improvement bumps the patch, a compatible feature bumps the minor version, and a breaking change bumps the major version, including before 1.0.
 
-When the maintainer merges the release PR, the **Release** workflow creates the `vault-vX.Y.Z` tag, opens a draft release and builds both packages from that revision. Download the artifacts from the workflow run. If a build fails, rerun its failed jobs. For a tag using this workflow, rebuild either package with `gh workflow run vault.yml --ref vault-vX.Y.Z` or `gh workflow run extension.yml --ref vault-vX.Y.Z`.
+Review the version and notes before merging the release PR. **Merging authorizes automatic publication of the Sepolia prerelease.** The [Release workflow](.github/workflows/release.yml) creates the tag and draft, then builds the desktop packages and Chrome ZIP from that commit. It checks the artifacts, combines the five SHA-256 hashes, uploads the files and `SHA256SUMS`, and compares GitHub's digests before publishing. Publication locks the tag and assets. The workflow then opens a [website PR](site/README.md#publish-desktop-release-notes) for maintainer review.
 
-See [Chrome release builds and the historical 0.1.1 exception](site/content/docs/get-started/build.md) before comparing ZIPs.
+If a build or upload fails, rerun failed jobs on the original Release run. Identical uploads are reused. Inspect any mismatched or unexpected draft files before retrying. A failed website step can be retried independently after publication. Standalone Vault and Extension runs only build candidates.
 
-Verify the packages and combined checksums, complete signing for a production release, then attach the files and publish the draft. Publishing locks the tag and assets and generates the release attestation. See the [packaging and signing guide](vault/docs/PACKAGING.md) and [site release instructions](site/README.md#publish-desktop-release-notes).
+Keep `draft: true` in [release-please-config.json](release-please-config.json). For a production proposal, set `prerelease` to `false` and review the proposal text. Production drafts require separate [signing, verification and maintainer approval](vault/docs/PACKAGING.md#sign-a-production-release).
+
+See [Chrome release builds and the historical 0.1.1 exception](site/content/docs/get-started/build.md) before comparing ZIPs. Run `node --test .github/release/*.test.cjs` from the repository root to exercise publication and recovery without contacting GitHub.
