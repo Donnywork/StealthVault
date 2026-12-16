@@ -42,6 +42,8 @@ Design references are to `docs/DESIGN.md`.
 | P11 ✓ | No-internet enforcement: source test, CSP, release network check | `vault/` | P10 | B |
 | P12 | Native packaging, signing targets and `svault browser install` implemented. First production Apple/Windows signature verification awaits certificates ([release guide](../vault/docs/PACKAGING.md)) | `vault/`, `.github/` | P5, P10 | A |
 
+- [x] **R9 Verify desktop backups and preserve the last saved copy across lock and unlock.**
+
 P10 clean-install follow-up covers direct desktop onboarding, native permission recovery and bounded event queries on free RPC endpoints.
 
 | Follow-up | Deliverable | Scope |

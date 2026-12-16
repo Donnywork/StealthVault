@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Donnywork/localvault/internal/keystore"
+	"github.com/Donnywork/localvault/internal/snapshot"
 )
 
 func TestBackupPlacesAndRecovery(t *testing.T) {
@@ -67,6 +68,11 @@ func TestBackupPlacesAndRecovery(t *testing.T) {
 	if !status().Outdated || !bytes.Equal(old, read(b.File)) {
 		t.Fatal("manual backup changed")
 	}
+	c.call("POST", "/api/lock", empty, 200, nil)
+	c.call("POST", "/api/unlock", Unlock{Password: password}, 200, nil)
+	if s := status(); s.File != b.File || s.Saved == "" || s.Automatic || !s.Outdated || s.Error != "" || !bytes.Equal(old, read(b.File)) {
+		t.Fatal("manual edit lost the previous backup on unlock", s)
+	}
 	c.call("POST", "/api/backup/save", empty, 200, nil)
 	if status().Outdated || !bytes.Equal(read(b.File), read(c.api.session.Store.File)) {
 		t.Fatal("manual backup failed")
@@ -92,6 +98,11 @@ func TestBackupPlacesAndRecovery(t *testing.T) {
 	}
 	if _, err := os.Stat(folder); !os.IsNotExist(err) {
 		t.Fatal("recreated missing destination", err)
+	}
+	c.call("POST", "/api/lock", empty, 200, nil)
+	c.call("POST", "/api/unlock", Unlock{Password: password}, 200, nil)
+	if s := status(); s.File != b.File || s.Saved == "" || !s.Outdated || s.Error == "" {
+		t.Fatal("failed automatic backup lost its destination on unlock", s)
 	}
 	if err := os.Rename(detached, folder); err != nil {
 		t.Fatal(err)
@@ -139,4 +150,64 @@ func TestBackupPlacesAndRecovery(t *testing.T) {
 		t.Fatal("restored source rolled back existing backup")
 	}
 
+}
+
+func TestBackupDetectsChangedDestination(t *testing.T) {
+	c := newClient(t)
+	c.unlocked()
+	if _, err := os.Stat(c.api.backupPreferencesPath()); !os.IsNotExist(err) {
+		t.Fatal("wrote preferences before a backup was configured", err)
+	}
+	folder := t.TempDir()
+	c.api.chooseBackupFolder = func() (string, error) { return folder, nil }
+	empty := struct{}{}
+	var original BackupStatus
+	c.call("POST", "/api/backup/folder", empty, 200, &original)
+	c.call("POST", "/api/backup/automatic", map[string]bool{"enabled": false}, 200, nil)
+	check := func(wantError bool) {
+		t.Helper()
+		var s Status
+		c.call("GET", "/api/status", nil, 200, &s)
+		if s.Backup.File != original.File || s.Backup.Saved != original.Saved || (s.Backup.Error != "") != wantError {
+			t.Fatalf("unexpected backup status %+v, want error %t", *s.Backup, wantError)
+		}
+	}
+	check(false)
+	data, err := os.ReadFile(original.File)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(original.File)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A synced replacement may have the same size and timestamp.
+	other := filepath.Join(folder, "other")
+	damaged := bytes.Clone(data)
+	damaged[len(damaged)-1] ^= 1
+	if err := os.WriteFile(other, damaged, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(other, info.ModTime(), info.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(other, original.File); err != nil {
+		t.Fatal(err)
+	}
+	check(true)
+	c.call("POST", "/api/lock", empty, 200, nil)
+	c.call("POST", "/api/unlock", Unlock{Password: password}, 200, nil)
+	check(true)
+	if err := os.WriteFile(original.File, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	check(false)
+	if err := os.Truncate(original.File, 0); err != nil {
+		t.Fatal(err)
+	}
+	check(true)
+	if err := os.Truncate(original.File, snapshot.MaxSize+1); err != nil {
+		t.Fatal(err)
+	}
+	check(true)
 }

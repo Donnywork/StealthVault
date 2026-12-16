@@ -140,6 +140,15 @@ func (h *Handle) Writable() error {
 	return nil
 }
 
+// An in-place restore may preserve size and mtime.
+func changeStamp(f *os.File) int64 {
+	var st unix.Stat_t
+	if unix.Fstat(int(f.Fd()), &st) != nil {
+		return 0
+	}
+	return st.Ctim.Nano()
+}
+
 func checkLinks(f *os.File) error {
 	info, err := f.Stat()
 	if err != nil {

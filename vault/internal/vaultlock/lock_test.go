@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestReservationAndReplacement(t *testing.T) {
@@ -238,4 +239,34 @@ func TestLockHolder(t *testing.T) {
 		}
 		fmt.Println("saved")
 	}
+}
+
+func TestSnapshotDigestCache(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "backup")
+	if err := os.WriteFile(path, []byte("copy"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var d SnapshotDigest
+	want := fmt.Sprintf("%x", sha256.Sum256([]byte("copy")))
+	check := func() {
+		t.Helper()
+		if got, err := d.Read(path); err != nil || got != want {
+			t.Fatal("backup digest", got, err)
+		}
+	}
+	check()
+	first := d.checked
+	check()
+	if d.checked != first {
+		t.Fatal("unchanged status poll rehashed the file")
+	}
+	d.checked = first.Add(-time.Minute)
+	check()
+	if d.checked.Before(first) {
+		t.Fatal("an expired digest was reused")
+	}
+	// Simulate a change stamp update with identical size and mtime.
+	d.changed++
+	d.digest = "stale"
+	check()
 }

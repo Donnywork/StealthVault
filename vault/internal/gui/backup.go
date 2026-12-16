@@ -50,8 +50,11 @@ func (a *API) backupStatus() *BackupStatus {
 	s.File = a.backupFile(b)
 	s.Outdated = b.Digest != a.session.Vault.SnapshotID()
 	if b.Saved != "" && s.Error == "" {
-		if info, err := os.Lstat(s.File); err != nil || !info.Mode().IsRegular() {
-			s.Error = "Backup file unavailable. Check the folder or reconnect the drive."
+		digest, err := a.backupDigest.Read(s.File)
+		if err != nil {
+			s.Error = "Could not verify the backup file. Check the folder or reconnect the drive."
+		} else if digest != b.Digest {
+			s.Error = "The backup file was changed elsewhere. Choose another folder to keep both copies."
 		}
 	}
 	return s
