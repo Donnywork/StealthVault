@@ -219,8 +219,8 @@ history before any front end may release the response.
 | `version`, `help [COMMAND]` | |
 
 **Vault path:** `-vault FILE` (before positional arguments), else
-`$SVAULT_FILE`, else `<UserConfigDir>/LocalVault/personal.lvault` (`~/Library/Application
-Support` on macOS; `$XDG_CONFIG_HOME` or `~/.config` on Linux). The
+`$SVAULT_FILE`, else `<UserConfigDir>/StealthVault/personal.lvault` (`~/Library/Application
+Support` on macOS, `$XDG_CONFIG_HOME` or `~/.config` on Linux, `%APPDATA%` on Windows). The
 legacy `LOCALVAULT_KEYSTORE` variable or an old directory vault gives a
 migration error pointing to v3 export/import.
 
@@ -704,8 +704,15 @@ Ordered by value for effort; none adds a layer.
 
 **Names and compatibility.** The CLI uses `svault`, the vault file override
 is `SVAULT_FILE` and the native host is `com.donnywork.stealthvault`.
-The default file remains `<UserConfigDir>/LocalVault/personal.lvault`.
-Moving it to `StealthVault/` requires a separate migration (M2).
+Resolving the implicit default moves `LocalVault/personal.lvault` to
+`StealthVault/personal.lvault` under the OS user config directory. The app checks
+the public header, locks the source, reserves the destination and renames the
+encrypted file without replacing anything. If both files exist, the user must
+select one explicitly. Explicit paths bypass migration. Other files stay in place.
+On unlock, the desktop looks for backup preferences under the previous path
+only when the current default has none and the old vault is absent. Preference
+filenames use the vault's master key. The existing snapshot checks still apply.
+
 Existing files and accounts depend on stable identifiers including the file magic `LVVAULT\0`/`LVKEYEX\0`, HKDF info and AAD labels
 (`localvault/...`), the `.lvault` extension, the `/tmp/.localvault-name-v1-`
 reservation prefix, and the extension's `type: "localVault"` account records.

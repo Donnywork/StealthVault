@@ -43,9 +43,9 @@ and the correct hash. Any independent tool such as Foundry's
 ## Choosing the vault file {#vault-file}
 
 Put `-vault FILE` before positional arguments. Without it the vault uses
-`$SVAULT_FILE`, or else `LocalVault/personal.lvault` under your user
-config directory (`~/Library/Application Support` on macOS, `$XDG_CONFIG_HOME`
-or `~/.config` on Linux).
+`$SVAULT_FILE`, then the [default vault](/docs/reference/commands/#vault-file)
+in your user config directory. Builds after 0.2.1 move the default file from
+`LocalVault/personal.lvault` to `StealthVault/personal.lvault`.
 
 All commands and exit codes are listed in the
 [command reference](/docs/reference/commands/).

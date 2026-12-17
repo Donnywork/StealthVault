@@ -380,7 +380,7 @@ class TestTUI(unittest.TestCase):
             }
             pw = b"throwaway vault password"
             for arg, path in (
-                (None, config / "LocalVault/personal.lvault"),
+                (None, config / "StealthVault/personal.lvault"),
                 ("vault", d / "vault"),
             ):
                 with self.subTest(arg=arg), patch.dict(os.environ, env):
@@ -401,8 +401,17 @@ class TestTUI(unittest.TestCase):
                         self.assertTrue(path.is_file())
                         t.menu(b"q")
                         t.finish(0)
+                    if arg is None:
+                        legacy = config / "LocalVault/personal.lvault"
+                        self.assertFalse(legacy.parent.exists())
+                        legacy.parent.mkdir()
+                        path.rename(legacy)
+                        encrypted = legacy.read_bytes()
                     with Terminal(self.vault, arg, cwd=d) as t:
                         t.expect(active)
+                        if arg is None:
+                            self.assertFalse(legacy.exists())
+                            self.assertEqual(path.read_bytes(), encrypted)
                         t.menu(b"unlock")
                         t.answer(b"Vault password: ", pw)
                         t.expect(b"Choose new or import to add the first account")

@@ -115,8 +115,16 @@ StealthVault can sign Sepolia private payments and scan for payments to the sele
 
 Use `svault help COMMAND` for arguments and flags. Place `-vault FILE` before positional arguments. The
 default is `$SVAULT_FILE` when set. Otherwise the vault uses
-`LocalVault/personal.lvault` under the OS user config directory (`~/Library/Application
-Support` on macOS, `$XDG_CONFIG_HOME` or `~/.config` on Linux).
+`StealthVault/personal.lvault` under the OS user config directory (`~/Library/Application
+Support` on macOS, `$XDG_CONFIG_HOME` or `~/.config` on Linux, `%APPDATA%` on Windows).
+
+**Upgrading from 0.2.1 or earlier.** Close the previous app before starting
+StealthVault. The first time you use the default, StealthVault moves the encrypted
+`LocalVault/personal.lvault` file into `StealthVault/`. The password and backup
+settings stay the same. Other files stay in place. If both locations contain a
+vault, choose one with `-vault FILE` or `SVAULT_FILE`. These overrides always
+leave the file where it is. When using an older binary after the move, select
+the new path explicitly so it doesn't create a second vault.
 
 **Upgrading from 0.0.4-sa1.** Keep the previous executable and its vault directory together for access to stealth profiles and transaction history. Version 0.0.5-sa1 stores a vault in one file. To transfer an ordinary account, use the previous executable to run `localvault export -format v3 ADDRESS account.json`, then use the new executable to run `svault import -vault personal.lvault account.json`. The export has its own password. Select the new file with `-vault FILE` or `SVAULT_FILE`. If you used `LOCALVAULT_KEYSTORE`, unset it once you have chosen your new default.
 

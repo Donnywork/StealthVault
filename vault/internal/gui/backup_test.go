@@ -211,3 +211,45 @@ func TestBackupDetectsChangedDestination(t *testing.T) {
 	}
 	check(true)
 }
+
+func TestBackupPlaceFollowsDefaultVault(t *testing.T) {
+	home := t.TempDir()
+	for _, name := range []string{"HOME", "AppData", "XDG_CONFIG_HOME"} {
+		t.Setenv(name, home)
+	}
+	for _, name := range []string{keystore.EnvFile, "LOCALVAULT_FILE", "LOCALVAULT_KEYSTORE"} {
+		t.Setenv(name, "")
+	}
+	base, err := os.UserConfigDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := newClient(t)
+	c.api.appearanceFile = computerAppearanceFile()
+	c.api.session.Store.File = filepath.Join(base, "LocalVault", "personal.lvault")
+	c.unlocked()
+	folder := t.TempDir()
+	c.api.chooseBackupFolder = func() (string, error) { return folder, nil }
+	var original BackupStatus
+	c.call("POST", "/api/backup/folder", struct{}{}, 200, &original)
+	c.call("POST", "/api/lock", struct{}{}, 200, nil)
+
+	path, err := keystore.DefaultFile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.api.session.Store.File = path
+	c.call("POST", "/api/unlock", Unlock{Password: password}, 200, nil)
+	if got := c.api.backupStatus(); got.File != original.File || !got.Automatic || got.Outdated || got.Error != "" {
+		t.Fatalf("lost backup after migration: %+v", got)
+	}
+	if _, err := os.Stat(c.api.backupPreferencesPath()); err != nil {
+		t.Fatal(err)
+	}
+	c.call("POST", "/api/backup/automatic", map[string]bool{"enabled": false}, 200, nil)
+	c.call("POST", "/api/lock", struct{}{}, 200, nil)
+	c.call("POST", "/api/unlock", Unlock{Password: password}, 200, nil)
+	if got := c.api.backupStatus(); got.Automatic || got.File != original.File {
+		t.Fatalf("old preferences superseded the new choice: %+v", got)
+	}
+}

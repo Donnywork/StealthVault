@@ -77,6 +77,11 @@ func publish(dir, tmp *os.File, name string, replace bool) error {
 		(*byte)(unsafe.Pointer(&rename)), uint32(unsafe.Sizeof(rename)), fileRenameInformationEx)
 }
 
+func moveNew(src, dst *Handle) error {
+	// MoveFileEx is write-through and all open vault handles share delete access.
+	return publish(dst.file, src.file, filepath.Base(dst.path), false)
+}
+
 // The rename is write-through. Flush the published file handle as the final
 // durability barrier. Directory fsync is a Unix operation.
 func syncPublished(_, tmp *os.File) error { return SyncDir(tmp) }

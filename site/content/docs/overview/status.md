@@ -24,7 +24,7 @@ The agreed target design ([DESIGN §17](https://github.com/Donnywork/StealthVaul
 | Change | What you get |
 | --- | --- |
 | Packaging | A production release still needs Apple Developer ID signing and notarization, Windows publisher signing, and verification of the signed packages. |
-| Rename | The desktop app and browser wallet share a name and icon. Existing vault files remain compatible. The legacy default config folder and internal module name are still tracked on the roadmap. |
+| Vault location | Builds after 0.2.1 move the [default vault](/docs/reference/commands/#vault-file) into the StealthVault folder and keep existing files compatible. |
 
 ```mermaid
 flowchart LR

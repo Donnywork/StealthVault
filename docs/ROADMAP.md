@@ -10,11 +10,10 @@ Design references are to `docs/DESIGN.md`.
 
 - [x] **M1 Create repository.** The desktop and wallet imports, agent guides
   and component workflows are in place. See [migration history](MIGRATION.md).
-- [ ] **M2 Finish the legacy path and module migration.** The public names
-  are StealthVault and StealthVault Wallet. The CLI uses `svault` and
-  `SVAULT_FILE`. The existing default vault still lives under
-  `<UserConfigDir>/LocalVault/personal.lvault`. Moving that default needs a
-  tested migration for existing users. The Go module remains
+- [x] **M2 Move the default vault to StealthVault.** Upgrade the previous
+  single-file default in place, preserve backup settings and keep explicit
+  paths unchanged. See [DESIGN §17](DESIGN.md#17-target-architecture-desktop-gui-cli-and-native-messaging).
+- [ ] **M2b Rename the internal Go module.** The module remains
   `github.com/Donnywork/localvault`. Preserve the on-disk identifiers in §17.
 
 ## W — Extension baseline
