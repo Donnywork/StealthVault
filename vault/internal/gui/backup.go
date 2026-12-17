@@ -30,7 +30,11 @@ type backupPreferences struct {
 func (a *API) backupTag() string { return a.session.Vault.BrowserWalletTag("backup") }
 
 func (a *API) backupPreferencesPath() string {
-	return filepath.Join(filepath.Dir(a.appearanceFile), "backups", a.session.Vault.BrowserWalletTag("backup-place/"+a.session.Vault.Path())+".json")
+	return a.backupPreferencesFor(a.session.Vault.Path())
+}
+
+func (a *API) backupPreferencesFor(path string) string {
+	return filepath.Join(filepath.Dir(a.appearanceFile), "backups", a.session.Vault.BrowserWalletTag("backup-place/"+path)+".json")
 }
 
 func (a *API) backupFile(b backupPreferences) string {
@@ -66,6 +70,14 @@ func (a *API) loadBackup() {
 		return
 	}
 	data, err := os.ReadFile(a.backupPreferencesPath())
+	migrated := false
+	if errors.Is(err, os.ErrNotExist) {
+		// Both preference filenames are keyed by this vault’s master key.
+		if old := a.session.Vault.PreviousDefault(); old != "" {
+			data, err = os.ReadFile(a.backupPreferencesFor(old))
+			migrated = err == nil
+		}
+	}
 	if errors.Is(err, os.ErrNotExist) {
 		return
 	}
@@ -86,12 +98,14 @@ func (a *API) loadBackup() {
 	// An external save or a restored older source has no provable lineage.
 	// Start a separate copy so reopening it cannot roll back a newer backup.
 	id := a.session.Vault.SnapshotID()
-	if a.backup.Source != id && a.backup.Digest != id {
-		b := a.backup
+	b := a.backup
+	if b.Source != id && b.Digest != id {
 		b.Generation, b.Source, b.Saved, b.Digest = id[:16], id, "", ""
+	}
+	if migrated || b != a.backup {
 		if err := a.rememberBackup(b); err != nil {
 			a.backup = backupPreferences{}
-			a.backupError = "Could not save a separate backup path. Choose a folder again."
+			a.backupError = "Could not save your backup settings. Choose a folder again."
 			return
 		}
 	}

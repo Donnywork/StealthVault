@@ -25,9 +25,7 @@ only after you approve.
 - [Reference](/docs/reference/) — Commands, exit codes, the request format, the vault file, FAQ and troubleshooting.
 {.cards}
 
-> [!NOTE] Names in this release
-> The desktop vault was called **LocalVault**; its command is now `svault`
-> and its vault-file variable `SVAULT_FILE`. StealthVault Wallet is based on
-> **WalletChan**. Some vault messages and the default vault folder
-> (`LocalVault/`) still use the old name; these docs show what you will
-> actually see.
+> [!NOTE] Finding an existing vault
+> Desktop builds through 0.2.1 use the `LocalVault/` folder. Newer builds
+> move the default vault to `StealthVault/` on first use.
+> [Find your vault file](/docs/reference/commands/#vault-file).

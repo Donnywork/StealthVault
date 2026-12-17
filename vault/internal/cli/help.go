@@ -91,7 +91,7 @@ func printUsage(w io.Writer) {
 	}
 	fmt.Fprintf(w, "\nRun %s help COMMAND for its arguments and flags.\n", progName)
 	fmt.Fprintf(w, `For vault commands, place -vault FILE before positional arguments.
-The default is $%s or LocalVault/personal.lvault under your OS user config directory.
+The default is $%s or StealthVault/personal.lvault under your OS user config directory.
 Signing requests can come from a file, piped stdin or an interactive paste.
 Passwords and approvals are read from the terminal. To browse Transaction history, unlock the TUI and type history.
 `, keystore.EnvFile)

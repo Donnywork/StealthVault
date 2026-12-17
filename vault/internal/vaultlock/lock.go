@@ -131,6 +131,43 @@ func (h *Handle) check() error {
 	return nil
 }
 
+// MoveTo renames a locked vault into a new, reserved location. Never follow
+// a redirected destination directory, replace another file or copy the vault.
+func (h *Handle) MoveTo(path string) error {
+	if !h.Exists() {
+		return os.ErrNotExist
+	}
+	dir := filepath.Dir(path)
+	if info, err := os.Lstat(dir); err == nil && !info.IsDir() {
+		return &os.PathError{Op: "mkdir", Path: dir, Err: os.ErrExist}
+	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	dst, err := Acquire(path, true)
+	if err != nil {
+		return err
+	}
+	defer dst.Close()
+	if dst.Exists() {
+		return os.ErrExist
+	}
+	if err := BeforeRename(); err != nil {
+		return err
+	}
+	if err := h.check(); err != nil {
+		return err
+	}
+	if err := dst.check(); err != nil {
+		return err
+	}
+	err = moveNew(h, dst)
+	if err != nil && !errors.Is(err, ErrUncertain) {
+		return &os.LinkError{Op: "rename", Old: h.path, New: dst.path, Err: err}
+	}
+	h.path = dst.path
+	return err
+}
+
 // A file restored in place keeps its inode and can keep its size and mtime.
 func fingerprint(f *os.File) ([sha256.Size]byte, error) {
 	var sum [sha256.Size]byte

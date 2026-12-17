@@ -270,3 +270,27 @@ func TestSnapshotDigestCache(t *testing.T) {
 	d.digest = "stale"
 	check()
 }
+
+func TestMoveToNeverReplacesAConcurrentFile(t *testing.T) {
+	old := filepath.Join(t.TempDir(), "vault")
+	path := filepath.Join(t.TempDir(), "vault")
+	if err := os.WriteFile(old, []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	h, err := Acquire(old, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	before := BeforeRename
+	defer func() { BeforeRename = before }()
+	BeforeRename = func() error { return os.WriteFile(path, []byte("concurrent"), 0600) }
+	if err := h.MoveTo(path); err == nil {
+		t.Fatal("replaced a concurrent file")
+	}
+	for name, want := range map[string]string{old: "original", path: "concurrent"} {
+		if data, err := os.ReadFile(name); err != nil || string(data) != want {
+			t.Fatal("unexpected contents", name, err)
+		}
+	}
+}

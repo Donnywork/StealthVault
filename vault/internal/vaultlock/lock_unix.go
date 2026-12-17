@@ -177,7 +177,22 @@ func publish(dir, tmp *os.File, name string, replace bool) error {
 	if replace {
 		return unix.Renameat(fd, tmp.Name(), fd, name)
 	}
-	return renameNew(fd, tmp.Name(), name)
+	return renameNew(fd, tmp.Name(), fd, name)
+}
+
+func moveNew(src, dst *Handle) error {
+	parent, err := os.Open(filepath.Dir(src.path))
+	if err != nil {
+		return err
+	}
+	defer parent.Close()
+	if err := renameNew(int(parent.Fd()), filepath.Base(src.path), int(dst.file.Fd()), filepath.Base(dst.path)); err != nil {
+		return err
+	}
+	if err := errors.Join(SyncDir(dst.file), SyncDir(parent)); err != nil {
+		return errors.Join(ErrUncertain, err)
+	}
+	return nil
 }
 
 func syncPublished(dir, _ *os.File) error { return SyncDir(dir) }
@@ -240,7 +255,7 @@ func WriteOutput(path string, data []byte) (string, error) {
 		unix.Unlinkat(fd, tmp.Name(), 0)
 		return "", err
 	}
-	if err := renameNew(fd, tmp.Name(), filepath.Base(path)); err != nil {
+	if err := renameNew(fd, tmp.Name(), fd, filepath.Base(path)); err != nil {
 		unix.Unlinkat(fd, tmp.Name(), 0)
 		if errors.Is(err, os.ErrExist) {
 			return "", fmt.Errorf("%q: %w; choose a new path", path, os.ErrExist)

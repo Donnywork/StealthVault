@@ -202,3 +202,28 @@ func TestReadableAcrossCredentials(t *testing.T) {
 		}
 	}
 }
+
+func TestMoveToSyncsBothDirectories(t *testing.T) {
+	old, path := filepath.Join(t.TempDir(), "vault"), filepath.Join(t.TempDir(), "vault")
+	if err := os.WriteFile(old, []byte("existing"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	h, err := Acquire(old, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	sync := SyncDir
+	defer func() { SyncDir = sync }()
+	var dirs []string
+	SyncDir = func(dir *os.File) error {
+		dirs = append(dirs, dir.Name())
+		return syscall.EIO
+	}
+	if err := h.MoveTo(path); !errors.Is(err, ErrUncertain) || !h.Matches(path) {
+		t.Fatal("expected a moved vault with uncertain durability", err)
+	}
+	if len(dirs) != 2 || dirs[0] != filepath.Dir(h.Path()) || dirs[0] == dirs[1] {
+		t.Fatal("expected to sync destination then source", dirs)
+	}
+}

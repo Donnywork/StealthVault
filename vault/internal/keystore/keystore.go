@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"slices"
 	"unicode/utf8"
 
@@ -48,37 +47,6 @@ type Store struct {
 // ValidPasswordLength counts Unicode code points when choosing a new password.
 func ValidPasswordLength(password string) bool {
 	return utf8.RuneCountInString(password) >= MinPasswordLength
-}
-
-func DefaultFile() (string, error) {
-	if f := os.Getenv(EnvFile); f != "" {
-		return f, nil
-	}
-	if os.Getenv(legacyEnvFile) != "" {
-		return "", fmt.Errorf("%s was renamed to %s; rename it in your shell settings, or select a vault with -vault FILE", legacyEnvFile, EnvFile)
-	}
-	if legacy := os.Getenv("LOCALVAULT_KEYSTORE"); legacy != "" {
-		return "", legacyVaultError(filepath.Join(legacy, "vault.json"))
-	}
-	base, err := os.UserConfigDir()
-	if err != nil {
-		return "", err
-	}
-	dir := filepath.Join(base, "LocalVault")
-	path := filepath.Join(dir, "personal.lvault")
-	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
-		oldVault := filepath.Join(dir, "keystore", "vault.json")
-		if info, err := os.Stat(oldVault); err == nil && info.Mode().IsRegular() {
-			return "", legacyVaultError(oldVault)
-		} else if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return "", fmt.Errorf("cannot check the previous vault at %q: %w. Select a vault with -vault FILE", oldVault, err)
-		}
-	}
-	return path, nil
-}
-
-func legacyVaultError(path string) error {
-	return fmt.Errorf("previous LocalVault directory format (%q). Use the previous executable for history and stealth profiles. To transfer an ordinary account, export it there with -format v3, then run svault import -vault FILE EXPORT. To choose a new vault, use -vault FILE or SVAULT_FILE", path)
 }
 
 func (s *Store) limit() int {

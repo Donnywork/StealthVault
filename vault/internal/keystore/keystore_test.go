@@ -23,7 +23,7 @@ func init() { scryptN = 1 << 10 } // fast tests
 
 func testStore(t *testing.T) *Store {
 	t.Helper()
-	return &Store{File: filepath.Join(t.TempDir(), "LocalVault", "personal.lvault")}
+	return &Store{File: defaultPath(t.TempDir())}
 }
 
 func TestWriteOutputThroughSymlinkParent(t *testing.T) {
@@ -335,7 +335,8 @@ func TestDefaultFileRejectsRenamedEnv(t *testing.T) {
 	}
 }
 
-func TestDefaultFileAfterUpgrade(t *testing.T) {
+func testConfigDir(t *testing.T) string {
+	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("AppData", home)
@@ -347,6 +348,11 @@ func TestDefaultFileAfterUpgrade(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return base
+}
+
+func TestDefaultFileAfterUpgrade(t *testing.T) {
+	base := testConfigDir(t)
 	oldDir := filepath.Join(base, "LocalVault", "keystore")
 	if err := os.MkdirAll(oldDir, 0700); err != nil {
 		t.Fatal(err)
@@ -357,15 +363,18 @@ func TestDefaultFileAfterUpgrade(t *testing.T) {
 	if _, err := DefaultFile(); err == nil || !strings.Contains(err.Error(), fmt.Sprintf("%q", filepath.Join(oldDir, "vault.json"))) || !strings.Contains(err.Error(), "-format v3") {
 		t.Fatalf("missing upgrade guidance: %v", err)
 	}
-	newPath := filepath.Join(base, "LocalVault", "personal.lvault")
+	newPath := filepath.Join(base, "StealthVault", "personal.lvault")
+	if err := os.MkdirAll(filepath.Dir(newPath), 0700); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(newPath, []byte("chosen vault"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if path, err := DefaultFile(); err != nil || path != newPath {
 		t.Fatalf("existing default: %q %v", path, err)
 	}
-	t.Setenv("LOCALVAULT_KEYSTORE", filepath.Join(home, "other"))
-	if _, err := DefaultFile(); err == nil || !strings.Contains(err.Error(), fmt.Sprintf("%q", filepath.Join(home, "other", "vault.json"))) {
+	t.Setenv("LOCALVAULT_KEYSTORE", filepath.Join(base, "other"))
+	if _, err := DefaultFile(); err == nil || !strings.Contains(err.Error(), fmt.Sprintf("%q", filepath.Join(base, "other", "vault.json"))) {
 		t.Fatalf("ignored previous override: %v", err)
 	}
 	t.Setenv(EnvFile, "selected.lvault")
@@ -381,5 +390,99 @@ func TestAmbiguousNativeExportIsRejected(t *testing.T) {
 	}
 	if key, err := InspectKey(path); key != nil || err == nil || !strings.Contains(err.Error(), "Web3 v3") {
 		t.Fatal(key, err)
+	}
+}
+
+func TestDefaultFileMovesOnlyTheSavedVault(t *testing.T) {
+	base := testConfigDir(t)
+	old := filepath.Join(base, "LocalVault", "personal.lvault")
+	path := filepath.Join(base, "StealthVault", "personal.lvault")
+	requireDefault := func(want string, cause error) {
+		t.Helper()
+		if got, err := DefaultFile(); got != want || !errors.Is(err, cause) {
+			t.Fatalf("default = %q, %v, want %q, %v", got, err, want, cause)
+		}
+	}
+	requireDefault(path, nil)
+	v, err := (&Store{File: old}).Init(pw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer v.Close()
+	requireDefault("", vaultlock.ErrBusy) // older app still in setup
+	addr, err := v.NewKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireDefault("", vaultlock.ErrBusy)
+	v.Close()
+	unrelated := filepath.Join(filepath.Dir(old), "other.lvault")
+	if err := os.WriteFile(unrelated, []byte("other"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(EnvFile, old)
+	requireDefault(old, nil)
+	t.Setenv(EnvFile, "")
+	// A handle-based Stat captures the file ID before the rename on Windows.
+	f, err := os.Open(old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	original, err := f.Stat()
+	f.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	reserved, err := vaultlock.Acquire(path, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reserved.Close()
+	requireDefault("", vaultlock.ErrBusy)
+	reserved.Close()
+	requireDefault(path, nil)
+	requireDefault(path, nil)
+	if moved, err := os.Stat(path); err != nil || !os.SameFile(original, moved) {
+		t.Fatal("vault was not renamed in place", err)
+	}
+	if _, err := os.Lstat(old); !os.IsNotExist(err) {
+		t.Fatal("old default left behind", err)
+	}
+	if data, err := os.ReadFile(unrelated); err != nil || string(data) != "other" {
+		t.Fatal("changed unrelated file", err)
+	}
+	if got := savedAccounts(t, &Store{File: path}); len(got) != 1 || got[0] != addr {
+		t.Fatal("unexpected migrated accounts", got)
+	}
+}
+
+func TestDefaultFileDoesNotGuessOrOverwrite(t *testing.T) {
+	base := testConfigDir(t)
+	old, path := previousPath(base), defaultPath(base)
+	if err := os.MkdirAll(filepath.Dir(old), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(old, []byte("damaged"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := DefaultFile(); got != "" || err == nil {
+		t.Fatal("offered setup over damaged vault", got, err)
+	}
+	if _, err := os.Lstat(path); !os.IsNotExist(err) {
+		t.Fatal("moved damaged file", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("chosen"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := DefaultFile(); got != "" || err == nil || !strings.Contains(err.Error(), "-vault FILE") {
+		t.Fatal("did not require explicit selection", got, err)
+	}
+	for name, want := range map[string]string{old: "damaged", path: "chosen"} {
+		if data, err := os.ReadFile(name); err != nil || string(data) != want {
+			t.Fatal("changed existing file", name, err)
+		}
 	}
 }

@@ -27,11 +27,18 @@ Place `-vault FILE` before positional arguments.
 
 ## Vault file {#vault-file}
 
-1. `-vault FILE`, if given;
-1. otherwise `$SVAULT_FILE`;
-1. otherwise `LocalVault/personal.lvault` under the user config directory:
-   `~/Library/Application Support` on macOS, `$XDG_CONFIG_HOME` or
-   `~/.config` on Linux.
+1. Use `-vault FILE` if given.
+1. Otherwise use `$SVAULT_FILE` if set.
+1. Otherwise use `StealthVault/personal.lvault` under the user config directory
+   (`~/Library/Application Support` on macOS, `$XDG_CONFIG_HOME` or
+   `~/.config` on Linux, `%APPDATA%` on Windows).
+
+**Upgrading from 0.2.1 or earlier.** These versions use
+`LocalVault/personal.lvault`. Close the older app first. On first use of the
+default, newer builds move that encrypted file into `StealthVault/` and keep
+your backup settings. If both files exist, choose the one you want with
+`-vault FILE` or `SVAULT_FILE`. Explicitly selected files stay where they are.
+If you go back to an older app, select the new path explicitly.
 
 ## Exit codes {#exit-codes}
 
