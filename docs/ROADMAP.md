@@ -23,6 +23,8 @@ Design references are to `docs/DESIGN.md`.
 - [x] **W2 Lint baseline.** The extension passes `pnpm lint` with zero warnings. Both `make extension` and `extension.yml` enforce it.
 - [x] **W3 Quiet extension installs.** Skip the eight known dependency install
   scripts and keep pnpm warnings enabled for newly encountered packages.
+- [x] **W4 Remove diamond-shaped tooltip arrows.** Keep hover and keyboard
+  labels visible in both extension themes.
 
 ## P — Desktop app (DESIGN §17)
 

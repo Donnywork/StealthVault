@@ -23,6 +23,13 @@ try {
       const button = await menu.boundingBox();
       assert.ok(network && button && button.x > network.x + network.width);
       assert.ok(Math.abs(network.y + network.height / 2 - button.y - button.height / 2) < 1);
+      const explorer = page.getByRole("button", { name: "View on explorer", exact: true }).first();
+      await explorer.hover();
+      const tooltip = page.getByRole("tooltip", { name: "View on explorer" });
+      await expect(tooltip).toBeVisible();
+      await expect(tooltip.locator("[data-popper-arrow]")).toBeHidden();
+      await menu.hover();
+      await expect(tooltip).toBeHidden();
       await menu.focus();
       await page.keyboard.press("Enter");
       const sheet = page.getByRole("dialog", {name:"Activity options"});
