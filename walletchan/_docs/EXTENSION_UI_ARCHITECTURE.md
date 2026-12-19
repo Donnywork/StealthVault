@@ -195,21 +195,12 @@ move genuinely shared presentation/model code into the appropriate shared
 layer. Type-only imports from background record definitions are allowed;
 renderer code must not copy security policy from those domains.
 
-## File size and extraction rules
+## File size and extraction
 
-- Keep implementation files below roughly 400 lines.
-- Treat 200-300 lines as the normal review range, not a quota.
-- Before adding code to a file above 300 lines, identify the extraction seam.
-- Existing oversized roots use exact ratcheting budgets. They may shrink but
-  may not grow.
-- Frozen fixtures and generated registries are the routine exceptions; label
-  them explicitly in the size-budget test.
-- Do not split by arbitrary line ranges. Extract a component, hook, model,
-  adapter, or effect boundary with a name that explains ownership.
-
-Line count is a warning signal, not the architecture itself. A 350-line module
-with four effects and five embedded components still needs separation; a
-cohesive 420-line declarative registry may justify a documented exception.
+Keep each module focused. Extract a component, hook, model or adapter when
+it clarifies who owns state or effects. Use the size-budget test to check
+the enforced limits. Keep existing oversized roots at or below their current
+budgets and label generated registries and frozen fixtures in the test.
 
 ## Behavior-neutral migration rules
 

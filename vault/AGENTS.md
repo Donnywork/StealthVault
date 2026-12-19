@@ -2,7 +2,11 @@
 
 StealthVault is the offline Go signer for Sepolia ETH transfers and SA1 stealth profiles. Stealth gas ceilings (`internal/signer/gas_policy.go`) are measured on Sepolia: from `walletchan/`, run `node --env-file=.env.local apps/extension/scripts/sa1-spike.mjs simulate > gas.json`, then `node apps/extension/scripts/sa1-gas-policy.mjs gas.json --write`. Build both
 tools with `make build` or `make build OUT_DIR=path`. Run `make fmt` to format and `make check`
-to run the same checks as CI from this directory.
+to run formatting, lint, Go race tests and the terminal suite from this directory.
+Follow the [root verification guide](../AGENTS.md#verify-before-handoff) for CI.
+For GUI changes, also check the embedded bundle and native window as appropriate.
+For native messaging, registration or pairing changes, run `make extension-ci`
+from the repository root to exercise both install orders and an existing wallet.
 `go run ./cmd/lvtool` provides the request and verification helper's usage.
 
 - Within `internal/cli`, `help.go` lists CLI commands and their entry points in `cli.go`, `history_clear.go`, `tui.go` and `limits.go`. `internal/envelope` parses wire data,
@@ -15,5 +19,5 @@ to run the same checks as CI from this directory.
 - When changing the wire format, check WalletChan's `chrome/localVault`
   implementation against the [envelope specification](docs/ENVELOPE.md).
 - `make test` includes the Python PTY suite for terminal input and signing-session behavior.
-- Keep CLI, TUI and later transports on the same signing core. The
+- Keep the GUI, CLI, TUI and future transports on the same signing core. The
   [README](README.md) describes the current interface and file formats.

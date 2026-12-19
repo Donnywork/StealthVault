@@ -23,9 +23,16 @@ Follow the [build guide](site/content/docs/get-started/build.md) for prerequisit
 ```sh
 make vault       # Desktop checks
 make extension   # Chrome wallet lint, typecheck and integration tests
+make extension-ci # Also rebuild the ZIP twice and test Chromium onboarding, pairing and upgrades
 make site        # Production documentation build
-make check       # All three
+make check       # Desktop, extension and site checks without packaged Chrome tests
 ```
+
+For Chrome changes, run `make extension-ci` on macOS or Linux before handoff.
+It includes `make extension`, installs the Playwright Chromium build, downloads
+two checksum-pinned historical ZIPs and uses disposable browser profiles.
+See [release checks](docs/SEPOLIA_RELEASE_QA.md#automated-check-for-each-proposed-release)
+for prerequisites and troubleshooting.
 
 ## Workflow
 
@@ -33,11 +40,16 @@ Open a PR for each change. Use a Conventional Commit subject and a bullet-point 
 
 CI runs checks for the components a change affects. Changes to shared envelope fixtures run both desktop and Chrome checks. Changes to Hugo pages run the site build.
 
+After each push, confirm the expected checks started for the current PR commit.
+Watch them with `gh pr checks <PR> --watch` and read the first failing step with
+`gh run view <run-id> --log-failed`. Report readiness only after the latest
+commit passes the applicable checks. Record any failed attempt and its resolution.
+
 ### Pulling upstream WalletChan
 
 Start from an up-to-date local `main` and run `make sync-walletchan`. This creates a dated branch and pulls a squashed snapshot directly from upstream `walletchan/walletchan` into `walletchan/`. Pulling from a fork that already contains our changes can revert them.
 
-Resolve conflicts using the [fork change log](walletchan/CHANGES.md). For lockfile conflicts, take the upstream lockfile and run `pnpm install` inside `walletchan/`. Run `make check`, then push the branch and open a PR. Sync monthly or sooner for upstream security fixes.
+Resolve conflicts using the [fork change log](walletchan/CHANGES.md). For lockfile conflicts, take the upstream lockfile and run `pnpm install` inside `walletchan/`. Run `make check` and `make extension-ci`, then push the branch and open a PR. Sync monthly or sooner for upstream security fixes.
 
 ### Sending a fix upstream
 

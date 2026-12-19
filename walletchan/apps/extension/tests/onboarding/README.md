@@ -1,5 +1,7 @@
 # Onboarding initialization tests
 
+- `legacyOnboarding.test.mjs` checks the disposable 0.1.1 setup used by the
+  Chrome upgrade smoke test, including a blocked reset and a missing reply.
 - `initialization.test.ts` exercises begin/status/complete/rollback behavior,
   interrupted setup recovery, ownership, and credential commit atomicity.
 - `architecture.test.ts` freezes the facade identities and one-way dependency

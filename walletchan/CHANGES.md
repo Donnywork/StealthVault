@@ -225,3 +225,7 @@ Private Send checks finalized receipts before a retry and allows users to resolv
 ### 2026-12-17 · W4 · Remove diamond-shaped tooltip arrows
 
 `apps/extension/src/theme/recipes/overlays.ts` hides Chakra’s arrow across both extension themes, including upstream tooltips that request `hasArrow`. `apps/extension/src/components/Activity/ActivityExplorerActions.tsx` and `apps/extension/src/components/Activity/UnshieldActivityItem.tsx` place explorer labels above the buttons. `apps/extension/scripts/activity-view-menu-qa.mjs` checks that the Send ETH label has no visible decorations and clears the confirmation status.
+
+### 2026-12-18 · R16 · Verify extension upgrades before handoff
+
+The fork uses the root workflow for branches, checks and releases. Updated upstream files are `AGENTS.md`, `_docs/DEVELOPMENT.md`, `_docs/EXTENSION_UI_ARCHITECTURE.md`, `_docs/PUBLISHING.md`, `_docs/STYLING.md` and `apps/extension/tests/onboarding/README.md`. The fork's `apps/extension/scripts/stealthvault-pairing-smoke.mjs` calls `stealthvault-legacy-onboarding.mjs` to handle a transient IndexedDB reset during disposable 0.1.1 setup. `apps/extension/tests/onboarding/legacyOnboarding.test.mjs` covers recovery and failure paths. The shipping wallet is unchanged.

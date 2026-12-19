@@ -7,6 +7,7 @@ import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { join, resolve } from "node:path";
 import { chromium, expect } from "@playwright/test";
+import { beginLegacyOnboarding } from "./stealthvault-legacy-onboarding.mjs";
 
 const [binary, version, priorDir, executablePath] = process.argv.slice(2);
 const host = "com.donnywork.stealthvault";
@@ -140,18 +141,18 @@ try {
     assert.equal(await page.evaluate(() => chrome.runtime.getManifest().version), "0.1.1");
     previousID = id;
     install(location.env);
-    await page.evaluate(async ({ address, password }) => {
+    const initializationId = await beginLegacyOnboarding(page);
+    await page.evaluate(async ({ address, password, initializationId }) => {
       const call = async message => {
         const reply = await chrome.runtime.sendMessage(message);
         if (!reply?.success) throw Error(reply?.error || "Could not create disposable legacy account");
         return reply;
       };
-      const { initializationId } = await call({ type: "beginOnboardingInitialization", initializationId: crypto.randomUUID() });
       await call({ type: "initializeOnboardingCredential", initializationId, credential: "pk-only-mode", password });
       await call({ type: "addLocalVaultAccount", address, displayName: "Legacy QA" });
       await call({ type: "completeOnboardingInitialization", initializationId });
       await call({ type: "lockWallet" });
-    }, { address, password });
+    }, { address, password, initializationId });
   });
   // Replace only extension program files while Chrome is closed. Leave its profile untouched.
   for (const entry of await readdir(dir)) await rm(join(dir, entry), { recursive: true, force: true });
