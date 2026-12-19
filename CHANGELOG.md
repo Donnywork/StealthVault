@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.2](https://github.com/Donnywork/StealthVault/compare/vault-v0.2.1...vault-v0.2.2) (2026-12-19)
+
+
+### Bug Fixes
+
+* **vault:** move the default vault into StealthVault ([ca19474](https://github.com/Donnywork/StealthVault/commit/ca194744f6d8c84fdc410d51904a0a3757c9b65c))
+* **vault:** move the default vault into StealthVault ([3dc5120](https://github.com/Donnywork/StealthVault/commit/3dc512029a1456c592d623d58db4f81d1627142d))
+* **wallet:** keep explorer labels clear of activity status ([7348481](https://github.com/Donnywork/StealthVault/commit/734848141a52bb811943bf9ed524c0bf73c8fbaa))
+* **wallet:** remove diamond-shaped tooltip arrows ([8ec4635](https://github.com/Donnywork/StealthVault/commit/8ec46354f297449663c6b51b512abb7f246bd7a6))
+
 ## [0.2.1](https://github.com/Donnywork/StealthVault/compare/vault-v0.2.0...vault-v0.2.1) (2026-12-16)
 
 
