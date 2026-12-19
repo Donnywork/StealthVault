@@ -111,7 +111,7 @@ export default function UnshieldActivityItem({
             </Text>
             {explorerUrl ? (
               <Box position="relative" zIndex={2} pointerEvents="auto">
-                <Tooltip label="View on explorer" fontSize="2xs" openDelay={300} hasArrow>
+                <Tooltip label="View on explorer" placement="top-end" gutter={2} fontSize="2xs" openDelay={300} hasArrow>
                   <IconButton
                     aria-label={`View transaction on ${SHIELDED_ETH_NETWORK_NAME} explorer`}
                     icon={<ExternalLinkIcon boxSize="14px" />}

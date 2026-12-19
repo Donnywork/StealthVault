@@ -40,7 +40,7 @@ export default function ActivityExplorerActions({
   return (
     <HStack spacing={0.5} flexShrink={0} pointerEvents="auto">
       {explorer.hasViewableTx && (
-        <Tooltip label={sourceLabel} fontSize="2xs" openDelay={300} hasArrow>
+        <Tooltip label={sourceLabel} placement="top-end" gutter={2} fontSize="2xs" openDelay={300} hasArrow>
           <IconButton
             aria-label={sourceLabel}
             icon={
@@ -65,6 +65,8 @@ export default function ActivityExplorerActions({
       {explorer.hasBridgeDestLink && tx.bridge && (
         <Tooltip
           label={`View on ${tx.bridge.destinationChainName} explorer`}
+          placement="top-end"
+          gutter={2}
           fontSize="2xs"
           openDelay={300}
           hasArrow

@@ -23,6 +23,20 @@ try {
       const button = await menu.boundingBox();
       assert.ok(network && button && button.x > network.x + network.width);
       assert.ok(Math.abs(network.y + network.height / 2 - button.y - button.height / 2) < 1);
+
+      const send = page.getByRole("listitem").filter({ has: page.getByText("Send ETH", { exact: true }) });
+      const explorer = send.getByRole("button", { name: "View on explorer", exact: true });
+      const tooltip = page.getByRole("tooltip", { name: "View on explorer", exact: true });
+      await explorer.hover();
+      await expect(tooltip).toBeVisible();
+      // This label is plain text. Detect visible decorations independently of Chakra's arrow selector.
+      await expect(tooltip.locator("*:visible")).toHaveCount(0);
+      const label = await tooltip.boundingBox();
+      const status = await send.getByText("Confirmed", { exact: true }).boundingBox();
+      assert.ok(label && status && label.y + label.height <= status.y, "Tooltip must clear the confirmation status");
+      await menu.hover();
+      await expect(tooltip).toBeHidden();
+
       await menu.focus();
       await page.keyboard.press("Enter");
       const sheet = page.getByRole("dialog", {name:"Activity options"});

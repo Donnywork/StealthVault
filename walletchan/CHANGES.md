@@ -221,3 +221,7 @@ The release wallet takes its version from the desktop release manifest or an exp
 ### 2026-12-15 · Reconcile private payment attempts before retry or archive
 
 Private Send checks finalized receipts before a retry and allows users to resolve an interrupted payment without losing later transaction hashes. Fork-owned changes live under `apps/extension/src/chrome/stealth/`, `apps/extension/src/components/Stealth/` and `apps/extension/tests/stealth/`. Updated upstream files are `_docs/IMPLEMENTATION.md`, `_docs/SECURITY.md`, `_docs/STORAGE.md` and `_docs/TX_CONFIRMATION.md`.
+
+### 2026-12-17 · W4 · Remove diamond-shaped tooltip arrows
+
+`apps/extension/src/theme/recipes/overlays.ts` hides Chakra’s arrow across both extension themes, including upstream tooltips that request `hasArrow`. `apps/extension/src/components/Activity/ActivityExplorerActions.tsx` and `apps/extension/src/components/Activity/UnshieldActivityItem.tsx` place explorer labels above the buttons. `apps/extension/scripts/activity-view-menu-qa.mjs` checks that the Send ETH label has no visible decorations and clears the confirmation status.

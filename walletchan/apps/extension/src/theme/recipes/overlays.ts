@@ -142,6 +142,8 @@ export function buildPopover(t: ThemeTokens) {
 export function buildTooltip(t: ThemeTokens) {
   return {
     baseStyle: {
+      // Hide Chakra's rotated square even when upstream tooltips request hasArrow.
+      "& > [data-popper-arrow]": { display: "none" },
       bg: t.colorMode === "dark" ? "surface.raisedHover" : "fg.primary",
       color: t.colorMode === "dark" ? "fg.primary" : "surface.raised",
       border: t.colorMode === "dark" ? t.borders.hairline : "none",
