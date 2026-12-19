@@ -721,7 +721,7 @@ to touch them.
 
 The offline app is **StealthVault** and the browser extension is **StealthVault Wallet**. Both use the same green shield-and-lock artwork. Chrome’s toolbar, onboarding, approvals and dapp wallet pickers use the wallet name and mark. EIP-6963 announces `io.github.donnywork.stealthvault` so a dapp can offer both the upstream wallet and this fork. Downloadable Chrome packages use `StealthVault-Wallet-Chrome-Extension-<extension version>.zip`.
 
-In both wallet themes, tooltips show their labels without an arrow on hover and keyboard focus.
+In both wallet themes, tooltips show their labels without an arrow on hover and keyboard focus. In Activity, explorer labels open above the button to keep the transaction status and time readable.
 
 ### 17.1 Browser link options
 
