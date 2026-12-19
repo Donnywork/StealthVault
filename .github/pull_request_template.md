@@ -9,7 +9,9 @@ Link the roadmap item or issue by its descriptive title when applicable. -->
 
 ## Verification
 
-<!-- List commands and results, the test that covers the change, and any outstanding checks. -->
+<!-- Give exact commands and results, including the regression test.
+For extension changes include make extension-ci. Link CI for the latest
+commit once complete. Record failures, retries and outstanding checks. -->
 
 ## Review notes
 

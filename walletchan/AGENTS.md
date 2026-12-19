@@ -1,5 +1,8 @@
 # WalletChan
 
+This is the StealthVault fork. The [root agent guide](../AGENTS.md) governs
+branches, verification, PRs and releases. Use this guide for component details.
+
 Browser wallet extension + landing page website in a pnpm workspace monorepo.
 
 ## Project Overview
@@ -15,7 +18,7 @@ are defined in `apps/extension/src/constants/chainRegistry.ts`, with additional
 custom EVM chains available to eligible account types. Bankr accounts use a
 smaller explicitly flagged built-in subset.
 
-## Critical: Test ALL Wallet Types
+## Choose tests by the signing paths affected
 
 WalletChan has five direct signer types (`directSigner: true`):
 
@@ -33,22 +36,18 @@ Existing **Safe multisig accounts** (`type: "safe"`) are contract accounts, not
 another direct signer type. Safe proposals are approved or executed through a
 linked eligible owner account and the owner path must be tested independently.
 
-The fork's **LocalVault** account (`type: "localVault"`, `directSigner: false`)
-has one signing flow. Test plain Sepolia ETH transfers through its copy-paste
-route and rejection on shared signing paths. See `apps/extension/tests/localVault/`.
-The manual walkthrough is the website's first-transfer guide (`site/content/docs/get-started/first-transfer.md` in the StealthVault repository).
+The fork's **StealthVault** account (`type: "localVault"`, `directSigner: false`)
+requires local approval in the desktop app or terminal. For changes to this
+account, exercise the affected Sepolia flows and verify that shared direct
+signing paths still reject it. See `apps/extension/tests/localVault/` and the
+[terminal walkthrough](../site/content/docs/get-started/first-transfer.md).
 
-**When implementing ANY feature that touches transactions, signatures, or authentication:**
-
-- **Test with ALL FIVE signing wallet types** before considering it done.
-  Ledger and Trezor require real-device QA in addition to automated no-device
-  coverage.
-- Different wallet types use different code paths (e.g., `confirmTransactionAsync` vs `confirmTransactionAsyncPK`)
-- Verify agent-password signing for each eligible direct signer type.
-- Private key reveal is blocked for agent password regardless of wallet type
-
-**Common mistake**: Fixing something only for Bankr API accounts and forgetting
-that private key/seed phrase/Ledger/Trezor accounts have separate handlers.
+For shared transaction, signature or authentication changes, cover all five
+direct signers and agent-password signing for each eligible type. Verify that
+agent sessions cannot reveal private keys. For an isolated change, test its
+own handlers and the boundaries it shares. Ledger and Trezor changes need
+automated coverage and real-device QA before release. Record outstanding
+device checks explicitly.
 
 ### Adding a future account type
 
@@ -70,22 +69,12 @@ that private key/seed phrase/Ledger/Trezor accounts have separate handlers.
   Hardware additions also need real-device QA. See the account-type extension
   checklist in `_docs/IMPLEMENTATION.md`.
 
-## Git workflow: PR-only master
+## Development in StealthVault
 
-`master` is protected by an active GitHub ruleset requiring a pull request.
-There are no bypass actors, required approvals, or required CI checks.
-
-- Start changes on a `codex/` topic branch from current `origin/master`.
-- Commit and push the topic branch, then open a PR targeting `master`.
-  This applies to documentation and small fixes too.
-- Never push directly to `master`, force-push it, or disable/bypass protection.
-- A request to commit and push means publish the topic branch and PR; it does
-  not authorize merging. Merge only when the user explicitly requests it.
-- After the user merges a PR, return to `master` and update it with a
-  fast-forward pull. Preserve any uncommitted local work.
-- Keep files explicitly requested to stay local out of commits and PRs.
-- The legacy `pnpm release:*` script pushes directly to `master`; do not run
-  it under this rule. Follow the PR-based release steps in `_docs/PUBLISHING.md`.
+Work from the current StealthVault `origin/main` or the branch under review.
+Use the [root workflow](../README.md#workflow) for releases and subtree syncs.
+Upstream `master`, store submissions and `pnpm release:*` belong to the separate
+WalletChan project. Keep the fork change log current when editing upstream files.
 
 ## Cross-surface and storage guardrails
 
@@ -107,25 +96,22 @@ There are no bypass actors, required approvals, or required CI checks.
   Chrome auto-updates silently; audit every reader and writer and use an
   idempotent migration in the owning lifecycle module when required.
 
-## AI Session Workflow
+## Development checks
 
-**At the start of each session**, before writing any code:
+Consult the relevant sections as you work. Use [implementation](./_docs/IMPLEMENTATION.md)
+for background logic, [styling](./_docs/STYLING.md) and [theme](./_docs/THEME.md)
+for visual decisions, [UI architecture](./_docs/EXTENSION_UI_ARCHITECTURE.md)
+for component ownership and [development](./_docs/DEVELOPMENT.md) for builds.
+Use the [security checklist](./_docs/SECURITY.md#pre-commit-security-checklist)
+for affected boundaries before committing. Keep all authorization, storage,
+signing and migration checks that apply to the change.
 
-1. **Read `_docs/IMPLEMENTATION.md`** when working on extension logic, message passing, background handlers, or crypto
-2. **Read `_docs/STYLING.md`** when working on any UI components or styling, and `_docs/THEME.md` when touching theme tokens
-3. **Read `_docs/EXTENSION_UI_ARCHITECTURE.md`** when moving, splitting, or adding extension UI components, hooks, models, or feature folders
-4. **Read `_docs/WEBSITE.md`** when working on the landing page
-5. **Read `_docs/DEVELOPMENT.md`** when working on build/dev commands, Firefox, or Railway
-
-**Before every commit** that touches extension code:
-
-6. **Read `_docs/SECURITY.md`** and verify changes against the pre-commit security checklist. This is critical for any changes to message handlers, storage, crypto, content scripts, or session management.
-
-**Before handing work back to the user, validate the affected application:**
-
-7. **Extension changes:** run `pnpm build:extension` and confirm it succeeds when changes affect extension source, assets, manifest, build configuration, or shared dependencies consumed by the extension. Targeted tests or typechecks do not replace this build, which refreshes every manifest target for reload testing.
-8. **Website-only changes:** do not build the extension or run the combined `pnpm build`. Use the website dev server and proportionate website checks. Verify small copy/style edits in the browser; run relevant website tests/typechecks for behavior changes and `pnpm build:website` for a completed feature or release check. Do not run a full build after every small visual adjustment. Stop the website dev server before a production build because both use the same `.next` directory, then restore the preview.
-9. **Docs-only changes:** check the edited documentation and diff; no application build is required. For cross-application changes, validate each affected consumer.
+- For extension changes, follow [Testing extension changes](#testing-extension-changes).
+- For changes limited to the upstream website, use its preview and tests.
+  Run `pnpm build:website` for a completed feature or release. Stop its dev
+  server first because both share `.next`. StealthVault's own site uses Hugo.
+- For documentation, verify the edited guidance and links. For shared changes,
+  test each affected consumer.
 
 **After making significant changes:**
 
@@ -203,11 +189,8 @@ pnpm test:extension-ui  # UI architecture, facade, pure-model, and size guardrai
 # Foundry library installation (ALWAYS use git submodules)
 cd /path/to/contracts && forge install <org>/<repo>   # Do NOT use --no-git
 
-# Release: use the PR-based workflow in _docs/PUBLISHING.md.
-# Do not run legacy pnpm release:* commands; they push directly to master.
-
-# Store artifacts (required after every extension version bump)
-pnpm zip:cws            # Fresh Chrome Web Store zip + Firefox zip for store uploads
+# StealthVault packaged checks from this workspace
+make -C .. extension-ci
 ```
 
 ## Extension Architecture
@@ -771,9 +754,8 @@ and "confirmed onchain", in user-facing copy, docs, comments, and identifiers.
 
 ### File Size & Modularity
 
-- **Keep implementation files under ~400 lines.** If a file approaches that
-  limit, split it before adding more behavior. Do not treat 400 lines as a
-  target. Generated data and frozen fixtures are the only routine exceptions.
+- Aim for readable modules with one responsibility. Split where it clarifies
+  ownership, especially at security boundaries. Follow enforced size budgets.
 - **Oversized composition roots are ratchets.** Existing transitional roots
   such as `txSimulation.ts` and `App.tsx` may remain
   above the limit only while being decomposed. Every change to one must keep or
@@ -852,7 +834,7 @@ and "confirmed onchain", in user-facing copy, docs, comments, and identifiers.
 
 ### Reuse Over Duplication
 
-- **Extract shared utilities** when the same logic appears in 2+ files. See `cryptoUtils.ts` for the pattern (shared constants + functions used by both `crypto.ts` and `vault/entryCrypto.ts`).
+- Extract shared utilities when callers share a contract and the common implementation improves clarity.
 - **Search before building** any component, hook, utility, storage helper, or
   handler. Extend an existing implementation when it already covers most of
   the behavior. Shared primitives include `CopyButton`, `useCachedAvatarSrc`,
@@ -879,9 +861,8 @@ and "confirmed onchain", in user-facing copy, docs, comments, and identifiers.
   switch or import domain implementations into the entrypoint.
 - If a feature doesn't fit an existing domain, create a focused domain folder
   and audit map rather than growing an unrelated module or the `chrome/` root.
-- Before adding code to a file above 300 lines, identify the extraction seam
-  first. Reviewability and a linear security story take precedence over fewer files.
-- Update `_docs/IMPLEMENTATION.md` and this file's Key Extension Files section if you add new modules.
+- Keep domain maps and implementation guidance accurate when ownership or
+  entry points change. Use the file lists above as a starting point.
 
 ### When Adding New Handlers That Need Credentials
 
@@ -1028,16 +1009,18 @@ const isOnStake = isOnPage("/stake");            // → true on /stake path OR s
 Only `apps/domain-reputation` remains deployed from this monorepo. Use its
 Dockerfile and `railway.toml`; see [`_docs/RAILWAY.md`](./_docs/RAILWAY.md).
 
-## Testing Extension Changes
+## Testing extension changes
 
-1. `pnpm build:extension`
-2. Go to `chrome://extensions`
-3. Click refresh icon on WalletChan card
-4. Test in a dapp (e.g., app.aave.com)
-
-Always run the full `pnpm build:extension` before reloading the unpacked
-Chrome extension. Do not use package-level partial builds such as
-`pnpm --filter @walletchan/extension build:web` for reload testing: they only
-refresh part of `apps/extension/build/` and can leave manifest-referenced
-scripts like `static/js/inject.js`, `static/js/inpage.js`, or
-`static/js/background.js` missing or stale.
+- During development use `make -C .. extension` and the regression test for
+  the affected path. For UI work, exercise the actual interaction in a fixture
+  preview or disposable browser profile. Use the relevant signing matrix
+  when changing signing, transaction or authentication behavior.
+- Run `pnpm build:extension` before reloading an unpacked build. A partial Vite
+  build can leave manifest scripts stale. The packaged check below already
+  builds every extension target.
+- Before handoff run `make -C .. extension-ci` on macOS or Linux. This also
+  checks reproducible packaging, onboarding, fresh pairing in both install
+  orders and upgrades from published wallets. See the
+  [Chrome release check](./_docs/DEVELOPMENT.md#stealthvault-chrome-release-check).
+- After pushing, follow the [root CI procedure](../AGENTS.md#verify-before-handoff).
+  Report unverified hardware or platform coverage explicitly.

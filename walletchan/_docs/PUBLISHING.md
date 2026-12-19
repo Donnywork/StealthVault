@@ -1,5 +1,10 @@
 # Publishing & Distribution
 
+> These branch, tag and store instructions describe upstream WalletChan.
+> In this fork follow the [StealthVault release workflow](../../README.md#releases)
+> and [packaged Chrome checks](./DEVELOPMENT.md#stealthvault-chrome-release-check).
+> Keep using the migration and compatibility checklists below.
+
 WalletChan is distributed through two channels.
 
 ## Distribution Channels

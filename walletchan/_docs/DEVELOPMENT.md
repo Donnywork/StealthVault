@@ -4,15 +4,10 @@ This pnpm workspace contains the browser extension, website, docs site, and doma
 
 ## Contributing changes
 
-`master` requires a PR for every change, including documentation. No approval
-or CI check is currently required by GitHub; repository validation requirements
-still apply. There are no bypass actors.
-
-Start a `codex/` branch from current `origin/master`, commit and push the topic
-branch, and open a PR targeting `master`. Never push directly to `master` or
-bypass its protection. Merge only when explicitly requested. After a merge,
-return to `master` and fast-forward it while preserving uncommitted local work.
-Leave files requested to stay local out of the PR.
+This checkout is part of StealthVault. Follow the [root workflow](../../README.md#workflow)
+and [agent guide](../../AGENTS.md#verify-before-handoff). Use the StealthVault
+`main` base for new work and continue review fixes on the existing PR branch.
+Use the component guides below for the affected app.
 
 ## Extension validation types and onboarding
 
@@ -63,26 +58,12 @@ set `ERC7828_QA_OUTPUT` to choose another artifact directory.
 
 ## Agent instructions
 
-`AGENTS.md` is the shared repository instruction file; do not maintain a
-separate duplicate `CLAUDE.md`. Claude Code v2.1.277 and later supports it
-natively through the built-in AGENTS.md plugin. Use a current Claude Code
-version and keep that plugin enabled.
-
-The default Project instructions mode loads `AGENTS.md` only when no
-`CLAUDE.md` or `CLAUDE.local.md` exists in the working directory or its
-ancestors. If your environment has such a file, choose
-`claude-md-and-agents-md` in `/config` → Project instructions. Confirm loading
-with `/context` in a fresh session. The option is user-scoped; setting it in
-this repo's `.claude/settings.json` does not take effect. See the
-[official Claude Code instructions guide](https://code.claude.com/docs/en/memory#read-agentsmd-files).
-
-### Shared skills
-
-Keep shared skill content under `.agents/skills/<name>/SKILL.md`. Claude's
-`.claude/skills/<name>` entries are relative symlinks to the canonical folders,
-so edits and supporting references have one owner. Edit the files in `.agents`,
-not a second copy. The shipping workflow is now a skill rather than a legacy
-`.claude/commands` file; Claude keeps the `/ship-extension` name.
+Use the [StealthVault guide](../../AGENTS.md) and the
+[extension guide](../AGENTS.md) together. The root `CLAUDE.md` imports the
+shared guide. Keep shared skills in `.agents/skills/` and use the existing
+relative links in `.claude/skills/`. The upstream `ship-extension` skill
+targets WalletChan store releases. For this fork, use the
+[StealthVault Chrome release check](#stealthvault-chrome-release-check).
 
 ## Contract address updates
 
@@ -169,11 +150,11 @@ pnpm sign:firefox              # Build + submit to AMO (requires WEB_EXT_API_KEY
 # Foundry library installation (ALWAYS use git submodules)
 cd /path/to/contracts && forge install <org>/<repo>   # Do NOT use --no-git
 
-# Release: prepare a PR, then tag the merged commit (see PUBLISHING.md).
-# Legacy pnpm release:* commands push directly to master; do not run them.
+# Check a StealthVault Chrome candidate without publishing it.
+make -C .. extension-ci
 ```
 
-See [`PUBLISHING.md`](./PUBLISHING.md) for the full release workflow.
+See the [StealthVault release workflow](../../README.md#releases).
 
 ## Extension Build Modes: Development vs Production
 
@@ -295,33 +276,24 @@ Domain reputation requires:
 
 ## Releasing & Publishing
 
-See [`PUBLISHING.md`](./PUBLISHING.md) for the full release workflow, Chrome Web Store upload process, and self-hosted auto-update system. Storage migration rules and the pre-release checklist live there too.
-
-The legacy `pnpm release:*` commands push directly to `master` and must not be
-used with PR-only protection. Prepare version changes in a release PR, then tag
-the merged commit as described in `PUBLISHING.md`.
+StealthVault uses [Release Please and the root workflows](../../README.md#releases).
+The [upstream checklist](./PUBLISHING.md) still applies to storage migrations.
+The upstream release scripts and store uploads target WalletChan.
 
 ## Deploying long-running services (Railway)
 
 See [`RAILWAY.md`](./RAILWAY.md). Use a Dockerfile + `railway.toml` — Nixpacks does not work with this pnpm workspace.
 
-### StealthVault Chrome release check
+## StealthVault Chrome release check
 
-Run `pnpm zip` in this directory from a clean checkout of the release commit.
-The default ZIP version comes from the root `.release-please-manifest.json`.
-For a local candidate use `SVAULT_VERSION=0.1.2 pnpm zip`. Tag builds reject
-a conflicting explicit version. The unpacked development build keeps its
-upstream version and folder identity.
+Run `make extension-ci` from the repository root on macOS or Linux. It runs
+the extension checks, builds the Chrome ZIP twice and verifies the revision
+and SHA-256. It then exercises the built wallet and historical ZIPs in
+disposable Chromium profiles with a temporary desktop binary. See the
+[release QA guide](../../docs/SEPOLIA_RELEASE_QA.md#automated-check-for-each-proposed-release)
+for requirements and how to repeat one step.
 
-To repeat the pairing test, download the two Chrome ZIPs from the
-`vault-v0.1.0` and `vault-v0.1.1` releases into a separate directory.
-Install Playwright Chromium, then run the following from `apps/extension`.
-
-```sh
-node scripts/stealthvault-pairing-smoke.mjs /absolute/path/to/svault-nogui 0.1.2 /absolute/path/to/old-zips
-```
-
-The test authenticates each historical ZIP against a pinned SHA-256 before
-unpacking it. It checks both install orders, the folder identity of the 4.4.0
-asset shipped with desktop 0.1.0 and a real upgrade from the fixed-ID 0.1.1
-wallet. A fourth argument can override the Chromium executable.
+For packaging alone, run `pnpm zip` in `walletchan/`. The default version
+comes from the root `.release-please-manifest.json`. Tag builds reject a
+conflicting explicit `SVAULT_VERSION`. The unpacked development build keeps
+its upstream version and folder identity.

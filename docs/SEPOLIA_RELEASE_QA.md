@@ -28,13 +28,31 @@ These walkthroughs cover an arm64 Mac and Chrome with real receipts. Windows and
 
 ### Automated check for each proposed release
 
-From `walletchan/`, run the following commands. The test creates an ephemeral Chromium profile and a disposable password, checks the welcome, completion and lock artwork in the built extension, and opens the Sepolia explorer link and Send screen for the enrolled public address. It needs no vault file, faucet, RPC credential or deposited funds. The Extension workflow runs it on pull requests and release tags.
+Run `make extension-ci` from the repository root on macOS or Linux with Go,
+Node, pnpm, Python 3, Bash, Make, curl, unzip and shasum. Linux needs the
+Playwright Chromium system libraries. The command installs the project’s
+Chromium version and downloads the two historical ZIPs from GitHub.
+All browser profiles, vaults and credentials are disposable. No live RPC,
+real keys or funds are needed.
 
-```sh
-pnpm build:extension
-pnpm --filter @walletchan/extension exec playwright install chromium
-node apps/extension/scripts/stealthvault-onboarding-smoke.mjs
-```
+The [Extension workflow](../.github/workflows/extension.yml) uses the same
+checks. To diagnose a failure, rerun the affected step from the root after
+its prerequisites have succeeded.
+
+| Command | What it verifies |
+| --- | --- |
+| `make extension` | Frozen install, lint, types, integration tests and the 0.1.1 setup regression tests |
+| `bash .github/release/check-extension.sh package` | Build two ZIPs for the manifest version, check the source commit and compare SHA-256 |
+| `node walletchan/apps/extension/scripts/stealthvault-onboarding-smoke.mjs` | Check onboarding, artwork, lock, explorer and Sepolia Send routing in the built wallet |
+| `bash .github/release/check-extension.sh pairing` | Build the desktop test host, verify both install orders, check the distinct 0.1.0 origin and upgrade the stable 0.1.1 wallet in place |
+
+During 0.1.1 setup a blocked IndexedDB reset can outlive its error response.
+The test waits for the welcome screen and retries only that specific initial
+request once, using the same session ID within a shared ten-second deadline.
+A second failure or timeout stops the check. Credential setup, account creation,
+upgrade and unlock must each succeed on the first attempt. See the
+[verification procedure](../AGENTS.md#verify-before-handoff) before reporting
+a PR ready.
 
 ### December 5 · automatic pairing and in-place upgrades
 

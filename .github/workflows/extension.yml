@@ -31,6 +31,7 @@ on:
       - 'walletchan/apps/extension/src/chrome/**/README.md'
       - 'walletchan/apps/extension/src/components/**/README.md'
       - 'walletchan/apps/extension/tests/**/README.md'
+      - '.github/release/check-extension.sh'
       - '.github/workflows/extension.yml'
   push:
     branches: [main]
@@ -46,7 +47,7 @@ concurrency:
 
 jobs:
   check:
-    name: Install and typecheck
+    name: Extension tests, packaging and Chrome upgrades
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -65,28 +66,16 @@ jobs:
           node-version-file: walletchan/.nvmrc
           cache: pnpm
           cache-dependency-path: walletchan/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm typecheck:extension
-      - run: pnpm --filter @walletchan/extension test:sa1
+      - name: Install, lint, typecheck and test the extension
+        working-directory: .
+        run: make extension
       - name: Build the version-matched Chrome ZIP
         id: wallet
-        shell: bash
+        working-directory: .
         env:
           RELEASE_VERSION: ${{ inputs.release_version }}
           RELEASE_SHA: ${{ inputs.release_sha }}
-        run: |
-          version=$(node -p "require('../.release-please-manifest.json')['.']")
-          test "${RELEASE_VERSION:-$version}" = "$version"
-          revision=$(git rev-parse HEAD)
-          test "${RELEASE_SHA:-$revision}" = "$revision"
-          archive="apps/extension/zip/StealthVault-Wallet-Chrome-Extension-$version.zip"
-          SVAULT_VERSION="$version" pnpm zip
-          unzip -p "$archive" SOURCE_CODE.txt | grep -Fx "Corresponding source: https://github.com/Donnywork/StealthVault/tree/$revision/walletchan"
-          sha256sum "$archive" > "$RUNNER_TEMP/wallet.sha256"
-          SVAULT_VERSION="$version" pnpm zip
-          sha256sum -c "$RUNNER_TEMP/wallet.sha256"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+        run: bash .github/release/check-extension.sh package
       - name: Test onboarding, artwork and Sepolia routing in Chromium
         run: |
           pnpm --filter @walletchan/extension exec playwright install --with-deps chromium
@@ -97,16 +86,7 @@ jobs:
           cache-dependency-path: vault/go.sum
       - name: Verify fresh pairing and existing release wallet storage
         working-directory: .
-        run: |
-          make -C vault release-nogui VERSION=pairing-test OUT_DIR="$RUNNER_TEMP/pairing"
-          cd walletchan/apps/extension
-          releases=https://github.com/Donnywork/StealthVault/releases/download
-          mkdir "$RUNNER_TEMP/prior"
-          for pair in 0.1.0:4.4.0 0.1.1:0.1.1; do
-            file="StealthVault-Wallet-Chrome-Extension-${pair#*:}.zip"
-            curl -fsSL --retry 3 "$releases/vault-v${pair%:*}/$file" -o "$RUNNER_TEMP/prior/$file"
-          done
-          node scripts/stealthvault-pairing-smoke.mjs "$RUNNER_TEMP/pairing/linux-$(go env GOARCH)/svault-nogui" "${{ steps.wallet.outputs.version }}" "$RUNNER_TEMP/prior"
+        run: bash .github/release/check-extension.sh pairing
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: chrome-extension

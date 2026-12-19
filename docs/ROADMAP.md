@@ -1,8 +1,9 @@
 # Roadmap
 
-The agent work queue. Pick the first unchecked task whose dependencies are
-done, or a task the maintainer assigns. Tasks in one **lane** run in order;
-tasks in different lanes may run in parallel.
+Use this queue to find related work and dependencies. Start with the
+maintainer’s request, even if it has no entry yet. Otherwise pick a ready
+task. Lanes help coordinate parallel work. Check dependencies and shared
+files before splitting work across branches.
 
 Design references are to `docs/DESIGN.md`.
 
@@ -88,7 +89,7 @@ mobile and desktop in light and dark mode.
 
 ## Reliability follow-ups
 
-Each item has a separate branch and review. A check mark records implementation. The [release notes](../site/content/release/) identify published builds.
+Group related fixes in one review. A check mark records implementation. The [release notes](../site/content/release/) identify published builds.
 
 - [x] **R1 Recover a private payment after nonce replacement.**
 - [x] **R10 Recover private sends after account removal or a missing payment event.**
@@ -102,3 +103,4 @@ Each item has a separate branch and review. A check mark records implementation.
 - [x] **R7 Align the product guides, names and roadmap with current behaviour.**
 - [x] **R13 Correct the recovery guides and remove duplicate draft release notes.**
 - [x] **R15 Automate verified Sepolia prereleases and website PRs.** (`.github/`, release configuration, release and packaging guides)
+- [x] **R16 Align agent guidance and verify packaged Chrome upgrades locally and in CI.**

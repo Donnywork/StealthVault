@@ -4,19 +4,19 @@ This file applies to every agent (Claude Code, Codex, OpenCode, …) working in
 this repository. Component rules are in `vault/AGENTS.md` and
 `walletchan/AGENTS.md`; read the one for the directory you change.
 
-## What this repository is
+## Start with the requested outcome
 
-| Directory | Product | Check command |
-| --- | --- | --- |
-| `vault/` | StealthVault desktop app (Go): offline signer, GUI/TUI/CLI, native-messaging host | `make vault` |
-| `walletchan/` | StealthVault Wallet: Chrome extension based on upstream WalletChan (pnpm workspace) | `make extension` |
-| `site/` | Website (Hugo + OINK, pinned in `site/go.mod`) | `make site` |
-| `fixtures/envelope/` | Envelope vectors shared by Go and TS tests | `make check` |
+Use the [design](docs/DESIGN.md#17-target-architecture-desktop-gui-cli-and-native-messaging)
+for product boundaries, the [roadmap](docs/ROADMAP.md) for dependencies and
+the [workflow](README.md#workflow) for branches and releases. A user request
+can start work without a pre-existing roadmap entry. Read the relevant parts
+of each guide and check them against the code and active workflows.
 
-Read before changing anything substantial:
-- `docs/DESIGN.md` — architecture, invariants, target design (§17).
-- `docs/ROADMAP.md` — the task queue. Work on one task at a time.
-- `README.md` (Workflow) — branches, upstream sync, releases.
+Choose the approach, tools and level of refactoring that best serve the task.
+Include necessary changes across components, tests, CI and docs. Investigate
+failures and fix their causes within scope. Keep unrelated work separate and
+preserve local edits. Ask for a decision only when it affects user intent,
+authority, protected data or a consequential tradeoff you cannot resolve.
 
 ## Non-negotiable rules
 
@@ -33,32 +33,29 @@ Read before changing anything substantial:
 4. **Do not rename stored identifiers**: file magic `LVVAULT`/`LVKEYEX`,
    `localvault/...` HKDF/AAD labels, `.lvault`, `type: "localVault"`.
    User-facing names are StealthVault.
-5. **`walletchan/` is upstream code.** Keep changes in new files with thin
-   hooks into upstream files, list every changed upstream file in
-   `walletchan/CHANGES.md`, and don't touch its lockfile, `patches/`,
-   `pnpm-workspace.yaml` or `.github/` except during a sync.
+5. **Keep WalletChan syncable.** Prefer focused upstream edits and isolate
+   fork-specific logic where it helps future syncs. Record changed upstream
+   files in `walletchan/CHANGES.md`. Keep upstream infrastructure, patches and
+   lockfiles intact unless the task specifically requires changing them.
 6. **Sync WalletChan only from upstream** with
-   `git subtree pull --prefix=walletchan … --squash`, never from a fork
-   branch: that silently reverts our changes.
-7. **Keep it simple.** Minimal, readable changes; no new layers, frameworks
-   or dependencies without a reason written in the PR. New Go or npm
-   dependencies need explicit approval.
+   `git subtree pull --prefix=walletchan … --squash`. Pulling from a fork
+   branch can silently revert our changes.
 
 ## How to work
 
-- One roadmap task per worktree, branch and PR:
-  `git worktree add ../sv-<ID> -b task/<ID>-<short-name> main`
-  (e.g. `task/P1-core`). Run tasks in parallel only if their roadmap lanes
-  differ.
-- Stay inside the task's listed directories. If you need to change something
-  outside them, stop and say so in the PR.
-- Run the check command for every component you touched, plus
-  `make check` when touching `fixtures/` or the envelope. Report the exact
-  commands and results; never claim a check you did not run.
-- Update docs in the same PR: `docs/DESIGN.md` for behaviour or architecture,
-  `vault/docs/ENVELOPE.md` for wire changes, `walletchan/CHANGES.md` for
-  upstream-file edits, and tick the task in `docs/ROADMAP.md`.
-- Agents open PRs; **only the human maintainer merges.** An unfinished task
+- Fetch the latest base and start an isolated worktree for a new change.
+  For example, run `git fetch origin main` then
+  `git worktree add --no-track ../sv-<ID> -b task/<ID>-<short-name> origin/main`.
+  Use a descriptive slug when there is no ID. Continue review fixes on the
+  existing branch. Independent work can proceed in parallel.
+- Keep a PR focused on one outcome. Combine related fixes and verification.
+  Use existing libraries when practical. Explain new dependencies, their
+  maintenance cost and security implications. Obtain explicit approval for
+  new runtime Go or npm dependencies in the wallet or signer.
+- Update the docs that change with the work. Record architecture and behaviour
+  in `docs/DESIGN.md`, wire changes in `vault/docs/ENVELOPE.md` and progress on
+  tracked tasks in `docs/ROADMAP.md`.
+- Agents open PRs. **Only the human maintainer merges.** An unfinished task
   ends as a draft PR whose review notes say where to resume.
 - PRs land with GitHub's **Create a merge commit**, never squash or
   rebase-merge. Merging keeps each commit's ID, so stacked PRs retarget to
@@ -73,7 +70,37 @@ Read before changing anything substantial:
   other task's branch and name that dependency in the review notes. GitHub
   retargets it to `main` when the first PR merges.
 
-### Commit messages
+## Verify before handoff
+
+Run focused tests during development. Reproduce a reported defect and check
+the fix against the original failure. For UI changes, exercise the real
+interaction in a disposable browser profile or a fixture preview.
+
+| Change | Local checks from the repository root |
+| --- | --- |
+| Offline desktop signer, GUI, TUI or CLI in `vault/` | `make vault` plus affected platform checks |
+| Chrome wallet in `walletchan/` or its build, pairing or CI | `make extension` while iterating, then `make extension-ci` before handoff |
+| Hugo website in `site/` | `make site` and inspect affected pages |
+| Shared fixtures or envelope | `make check` and `make extension-ci` |
+| Documentation only | Verify examples, links and `git diff --check` |
+
+1. Check the affected [workflows](.github/workflows). Run applicable checks,
+   including packaging and upgrades. Report exact commands and outcomes.
+   If a platform is unavailable locally, identify the corresponding CI result
+   or state the remaining gap.
+2. After each push, confirm the PR head matches `git rev-parse HEAD` and the
+   expected workflows have started. Use `gh pr checks <PR> --watch`. Recheck
+   the head and results before reporting readiness. A missing expected run,
+   pending job or success on an earlier commit leaves verification incomplete.
+3. On failure, read the failed step with `gh run view <run-id> --log-failed`.
+   Reproduce it, fix the cause and add regression coverage. If the logs show
+   a transient failure, rerun that commit to confirm the diagnosis. Record
+   the original failure and the rerun. Keep assertions and release gates intact.
+4. Report the verified commit and link the PR and CI results. Distinguish
+   local progress from readiness. If checks are blocked, report what remains
+   and why. Never claim a check you did not run.
+
+## Commit messages
 
 Every commit: subject `type(scope): description`, then a body of `- `
 bullet points only (attribution trailers go after the bullets).
@@ -104,7 +131,7 @@ upstream base) and imported upstream history.
 For a WalletChan sync, pass the merge subject with `-m "chore(wallet): sync
 WalletChan to <sha>"`.
 
-### PR description
+## PR description
 
 Use the [pull request template](.github/pull_request_template.md) for web,
 CLI and agent-created PRs. Give the PR a title that names the change.
